@@ -23,6 +23,8 @@ const OVERLAY_EXIT_MS = 600;
 const SIDES = ['home', 'away'];
 const KIT_PATTERNS = new Set(['solid', 'stripes', 'hoops', 'halves']);
 const EVENT_OVERLAY_KEYS = new Set(['goal', 'card', 'substitution', 'var', 'lowerThird']);
+const SPONSOR_POSITIONS = new Set(['top-right', 'bottom-left', 'bottom-right']);
+const CUSTOM_OVERLAY_VARIANTS = new Set(['lower-third', 'title-card', 'full-time']);
 
 const ASSET_TYPES = new Map([
   ['image/png', ['.png']],
@@ -72,6 +74,66 @@ function sideDefaults(formation = '4-3-3') {
     kitPattern: 'solid',
     events: [],
   };
+}
+
+function defaultCustomOverlays() {
+  return [
+    { id: 'preset-match-title', name: 'Match Title Card', variant: 'title-card', tag: 'MATCHDAY', title: 'Man City vs Real Madrid', sub: 'UEFA Champions League', logoUrl: '', venue: 'Etihad Stadium', kickoff: '20:00', duration: 8000, hold: false },
+    { id: 'preset-commentators', name: 'Commentator Names', variant: 'lower-third', tag: 'COMMENTARY', title: 'Your Commentators', sub: 'Lead commentator · Co-commentator', logoUrl: '', venue: '', kickoff: '', duration: 7000, hold: false },
+    { id: 'preset-full-time', name: 'Full-Time Summary', variant: 'full-time', tag: 'FULL-TIME', title: 'Full-Time Summary', sub: 'Thanks for watching — catch the highlights next.', logoUrl: '', venue: '', kickoff: '', duration: 9000, hold: false },
+  ];
+}
+
+function clampTextValue(value, max) {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+function normalizeEventAssets(state) {
+  if (!isPlainObject(state.eventAssets)) state.eventAssets = {};
+  if (!isPlainObject(state.eventAssets.goalStinger)) state.eventAssets.goalStinger = {};
+  for (const side of SIDES) {
+    state.eventAssets.goalStinger[side] = clampTextValue(state.eventAssets.goalStinger[side], 1000);
+  }
+  state.eventAssets.competitionLogo = clampTextValue(state.eventAssets.competitionLogo, 1000);
+  const sb = isPlainObject(state.eventAssets.sponsorBug) ? state.eventAssets.sponsorBug : {};
+  const scale = Number(sb.scale);
+  state.eventAssets.sponsorBug = {
+    url: clampTextValue(sb.url, 1000),
+    position: SPONSOR_POSITIONS.has(sb.position) ? sb.position : 'top-right',
+    scale: Number.isFinite(scale) ? Math.max(40, Math.min(200, scale)) : 100,
+    visible: !!sb.visible,
+  };
+}
+
+function normalizeCustomOverlays(state) {
+  if (!Array.isArray(state.customOverlays)) {
+    state.customOverlays = defaultCustomOverlays();
+    return;
+  }
+  const seen = new Set();
+  let counter = 0;
+  state.customOverlays = state.customOverlays
+    .filter((p) => isPlainObject(p))
+    .slice(0, 24)
+    .map((p) => {
+      let id = clampTextValue(p.id, 80);
+      if (!id || seen.has(id)) id = `preset-${++counter}-${crypto.randomUUID()}`;
+      seen.add(id);
+      const duration = Number(p.duration);
+      return {
+        id,
+        name: clampTextValue(p.name, 60) || clampTextValue(p.title, 60) || 'Custom overlay',
+        variant: CUSTOM_OVERLAY_VARIANTS.has(p.variant) ? p.variant : 'lower-third',
+        tag: clampTextValue(p.tag, 40),
+        title: clampTextValue(p.title, 120),
+        sub: clampTextValue(p.sub, 200),
+        logoUrl: clampTextValue(p.logoUrl, 1000),
+        venue: clampTextValue(p.venue, 120),
+        kickoff: clampTextValue(p.kickoff, 40),
+        duration: Number.isFinite(duration) ? Math.max(1000, Math.min(60000, duration)) : 7000,
+        hold: !!p.hold,
+      };
+    });
 }
 
 function defaultMatchState() {
@@ -125,7 +187,12 @@ function defaultMatchState() {
 
     lineupView: 'home',
     autoUpdateLineup: true,
-    eventAssets: { goalStinger: { home: '', away: '' } },
+    eventAssets: {
+      goalStinger: { home: '', away: '' },
+      competitionLogo: '',
+      sponsorBug: { url: '', position: 'top-right', scale: 100, visible: false },
+    },
+    customOverlays: defaultCustomOverlays(),
 
     activeOverlayTriggers: {
       goal: null,
@@ -243,11 +310,8 @@ function ensureStateShape(state) {
 
   if (!['home', 'away', 'both'].includes(state.lineupView)) state.lineupView = 'home';
   state.autoUpdateLineup = state.autoUpdateLineup !== false;
-  if (!isPlainObject(state.eventAssets)) state.eventAssets = {};
-  if (!isPlainObject(state.eventAssets.goalStinger)) state.eventAssets.goalStinger = {};
-  for (const side of SIDES) {
-    if (typeof state.eventAssets.goalStinger[side] !== 'string') state.eventAssets.goalStinger[side] = '';
-  }
+  normalizeEventAssets(state);
+  normalizeCustomOverlays(state);
 
   return state;
 }
@@ -688,6 +752,8 @@ function applyMessage(message) {
   }
 
   normalizeRosters(matchState, patch);
+  normalizeEventAssets(matchState);
+  normalizeCustomOverlays(matchState);
 
   if (patch.activeOverlay === null) {
     clearOverlayTimers();
@@ -858,7 +924,7 @@ app.get('/api/assets', async (_req, res) => {
   try {
     const entries = await fsp.readdir(ASSET_DIR, { withFileTypes: true });
     const assets = await Promise.all(entries
-      .filter((entry) => entry.isFile())
+      .filter((entry) => entry.isFile() && !entry.name.startsWith('.'))
       .map(async (entry) => {
         const stat = await fsp.stat(path.join(ASSET_DIR, entry.name));
         return {

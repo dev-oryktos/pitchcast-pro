@@ -295,6 +295,7 @@ body.is-obs.live-output .obs-toolbar{display:none}
 #layer-lineup{z-index:24}
 #layer-stats{z-index:18}
 #layer-scorebug{z-index:20}
+#layer-sponsorbug{z-index:28}
 #layer-event{z-index:30}
 
 /* Premier League / LaLiga tactical lineup slate */
@@ -472,6 +473,55 @@ body.is-obs.live-output .obs-toolbar{display:none}
 .sub-arrow{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:9px;font-size:19px;font-weight:1000;background:rgba(255,255,255,.1)}
 .sub-player.out .sub-arrow{background:rgba(255,59,78,.18)}
 .sub-player.in .sub-arrow{background:rgba(34,211,138,.18)}
+
+/* Floating sponsor bug (persistent OBS layer) */
+.sponsor-bug{pointer-events:none;z-index:28;display:flex;filter:drop-shadow(0 12px 26px rgba(0,0,0,.5));animation:sponsorBugIn .45s cubic-bezier(.2,.9,.2,1) both}
+@keyframes sponsorBugIn{0%{opacity:0;transform:translate3d(0,-14px,0) scale(.94)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+.sponsor-bug.pos-top-right{top:var(--safe-top);right:var(--safe-x);justify-content:flex-end}
+.sponsor-bug.pos-bottom-left{left:var(--safe-x);bottom:var(--safe-bottom);justify-content:flex-start}
+.sponsor-bug.pos-bottom-right{right:var(--safe-x);bottom:var(--safe-bottom);justify-content:flex-end}
+.sponsor-bug-media{display:block;width:100%;height:auto;max-height:240px;object-fit:contain}
+
+/* Custom lower-third variants: title card / full-time intro */
+.lt-logo{width:58px;height:58px;flex:none;align-self:center;object-fit:contain;margin:0 14px}
+.custom-intro{left:50%;bottom:104px;transform:translateX(-50%);z-index:30;animation:customIntroIn .55s cubic-bezier(.16,.9,.22,1) both}
+.custom-intro.exiting{animation:customIntroOut .45s ease forwards}
+@keyframes customIntroIn{0%{opacity:0;transform:translate(-50%,46px) scale(.96)}100%{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes customIntroOut{to{opacity:0;transform:translate(-50%,54px) scale(.97)}}
+.custom-intro-inner{display:flex;align-items:center;gap:24px;min-width:760px;max-width:1320px;padding:22px 32px;border-radius:10px 22px 22px 10px;background:linear-gradient(100deg,rgba(5,11,22,.96),rgba(5,11,22,.88));border-left:9px solid var(--skin-accent);border-top:1px solid rgba(255,255,255,.18);box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.custom-intro.variant-full-time .custom-intro-inner{border-left-color:var(--skin-accent2)}
+.custom-intro-logo{width:104px;height:104px;flex:none;object-fit:contain}
+.custom-intro-copy{min-width:0}
+.custom-intro-tag{font-size:14px;font-weight:1000;letter-spacing:.3em;text-transform:uppercase;color:var(--skin-accent)}
+.variant-full-time .custom-intro-tag{color:var(--skin-accent2)}
+.custom-intro-title{margin-top:5px;font-size:46px;font-weight:1000;line-height:1.04;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.custom-intro-sub{margin-top:6px;font-size:20px;opacity:.86}
+.custom-intro-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.custom-intro-meta span{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);font-size:14px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+.custom-intro-score{margin-left:auto;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 20px;border-radius:16px;background:var(--skin-fg);color:#050a13;flex:none}
+.custom-intro-score .ci-score-line{display:flex;align-items:center;gap:12px;font-size:52px;font-weight:1000;line-height:1;font-variant-numeric:tabular-nums}
+.custom-intro-score small{font-size:12px;font-weight:1000;letter-spacing:.18em;text-transform:uppercase;opacity:.65}
+
+/* Director: Assets & Custom Overlays tab */
+.check{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--ink)}
+.check input{width:auto;accent-color:var(--accent)}
+input[type=range]{accent-color:var(--accent);padding:0;height:38px}
+.asset-library{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.asset-item{border:1px solid var(--line);border-radius:13px;background:rgba(0,0,0,.16);padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.asset-thumb{height:88px;border-radius:9px;background:rgba(255,255,255,.05);display:grid;place-items:center;overflow:hidden}
+.asset-thumb img,.asset-thumb video{width:100%;height:100%;object-fit:contain}
+.asset-thumb-icon{font-size:30px}
+.asset-name{font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.asset-actions{display:flex;flex-wrap:wrap;gap:5px}
+.sponsor-preview{min-height:74px;margin-top:10px;border:1px dashed rgba(255,255,255,.2);border-radius:12px;display:grid;place-items:center;background:rgba(0,0,0,.18);padding:10px}
+.sponsor-preview img,.sponsor-preview video{max-width:280px;max-height:120px;object-fit:contain}
+.sponsor-preview .empty{font-size:11px;color:var(--muted)}
+.preset-list{display:flex;flex-direction:column;gap:8px}
+.preset-item{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:13px;background:rgba(0,0,0,.16);padding:11px 13px;flex-wrap:wrap}
+.preset-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.preset-copy strong{font-size:13px}
+.preset-copy span{font-size:11px;color:var(--skin-accent);font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+.preset-copy small{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:520px}
 
 /* Touch roster modals */
 .roster-modal{width:min(880px,100%)}
@@ -2860,7 +2910,12 @@ function defaultState(){
     kitPattern:{home:'solid',away:'solid'},
     lineupView:'home',
     autoUpdateLineup:true,
-    eventAssets:{goalStinger:{home:'',away:''}},
+    eventAssets:{goalStinger:{home:'',away:''},competitionLogo:'',sponsorBug:{url:'',position:'top-right',scale:100,visible:false}},
+    customOverlays:[
+      {id:'preset-match-title',name:'Match Title Card',variant:'title-card',tag:'MATCHDAY',title:'Man City vs Real Madrid',sub:'UEFA Champions League',logoUrl:'',venue:'Etihad Stadium',kickoff:'20:00',duration:8000,hold:false},
+      {id:'preset-commentators',name:'Commentator Names',variant:'lower-third',tag:'COMMENTARY',title:'Your Commentators',sub:'Lead commentator · Co-commentator',logoUrl:'',venue:'',kickoff:'',duration:7000,hold:false},
+      {id:'preset-full-time',name:'Full-Time Summary',variant:'full-time',tag:'FULL-TIME',title:'Full-Time Summary',sub:'Thanks for watching — catch the highlights next.',logoUrl:'',venue:'',kickoff:'',duration:9000,hold:false},
+    ],
     stats:{possession:{home:50,away:50},shots:{home:0,away:0},shotsOnTarget:{home:0,away:0},corners:{home:0,away:0},fouls:{home:0,away:0},offsides:{home:0,away:0},yellowCards:{home:0,away:0},redCards:{home:0,away:0},saves:{home:0,away:0}},
     activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,lineup:false,stats:false,scoreboard:true},
     lastEvent:null,updatedAt:new Date().toISOString()
@@ -3182,12 +3237,30 @@ function displayPlayer(ref,fallback='Player'){
   const match=text.match(/^#?(\d+)\s+(.+)$/);
   return match?{num:match[1],name:match[2]}:{num:'',name:text||fallback};
 }
-function stingerLayer(url){
+function mediaLayer(url,cls){
   if(!url) return '';
   if(/\.(webm|mp4)(?:\?|$)/i.test(url)){
-    return `<video class="goal-stinger" src="${esc(url)}" autoplay muted loop playsinline></video>`;
+    return `<video class="${esc(cls)}" src="${esc(url)}" autoplay muted loop playsinline preload="auto"></video>`;
   }
-  return `<img class="goal-stinger" src="${esc(url)}" alt="">`;
+  return `<img class="${esc(cls)}" src="${esc(url)}" alt="">`;
+}
+function stingerLayer(url){ return mediaLayer(url,'goal-stinger'); }
+const SPONSOR_POSITIONS=['top-right','bottom-left','bottom-right'];
+function sponsorBugConfig(){
+  const sb=isObj(state.eventAssets?.sponsorBug)?state.eventAssets.sponsorBug:{};
+  const scale=Number(sb.scale);
+  return {
+    url:String(sb.url||''),
+    position:SPONSOR_POSITIONS.includes(sb.position)?sb.position:'top-right',
+    scale:Number.isFinite(scale)?Math.max(40,Math.min(200,scale)):100,
+    visible:!!sb.visible,
+  };
+}
+function gfxSponsorBug(){
+  const sb=sponsorBugConfig();
+  if(!sb.visible||!sb.url) return '';
+  const width=Math.round(220*sb.scale/100);
+  return `<div class="gfx sponsor-bug pos-${sb.position}" style="width:${width}px">${mediaLayer(sb.url,'sponsor-bug-media')}</div>`;
 }
 function gfxGoal(g){
   const side=g.side==='away'?'away':'home';
@@ -3253,7 +3326,25 @@ function gfxSub(s){
   </div>`;
 }
 function gfxLowerThird(lt){
-  return `<div class="gfx lower-third show${overlayExitClass('lowerThird')}"><div class="lt-inner"><div class="lt-tag">${esc(lt.tag||'LIVE')}</div><div class="lt-body"><div class="lt-title">${esc(lt.title||'')}</div><div class="lt-sub">${esc(lt.sub||'')}</div></div></div></div>`;
+  const variant=['title-card','full-time'].includes(lt.variant)?lt.variant:'lower-third';
+  const logoUrl=String(lt.logoUrl||'');
+  if(variant==='lower-third'){
+    return `<div class="gfx lower-third show${overlayExitClass('lowerThird')}"><div class="lt-inner">${logoUrl?`<img class="lt-logo" src="${esc(logoUrl)}" alt="">`:''}<div class="lt-tag">${esc(lt.tag||'LIVE')}</div><div class="lt-body"><div class="lt-title">${esc(lt.title||'')}</div><div class="lt-sub">${esc(lt.sub||'')}</div></div></div></div>`;
+  }
+  const meta=[lt.venue?esc(lt.venue):'',lt.kickoff?`Kick-off ${esc(lt.kickoff)}`:''].filter(Boolean);
+  const sc=state.scores||{};
+  return `<div class="gfx custom-intro variant-${variant} show${overlayExitClass('lowerThird')}">
+    <div class="custom-intro-inner">
+      ${logoUrl?`<img class="custom-intro-logo" src="${esc(logoUrl)}" alt="">`:''}
+      <div class="custom-intro-copy">
+        <div class="custom-intro-tag">${esc(lt.tag||(variant==='full-time'?'FULL-TIME':'MATCHDAY'))}</div>
+        <div class="custom-intro-title">${esc(lt.title||'')}</div>
+        ${lt.sub?`<div class="custom-intro-sub">${esc(lt.sub)}</div>`:''}
+        ${meta.length?`<div class="custom-intro-meta">${meta.map(m=>`<span>${m}</span>`).join('')}</div>`:''}
+      </div>
+      ${variant==='full-time'?`<div class="custom-intro-score"><div class="ci-score-line"><span>${esc(sc.home??0)}</span><span>-</span><span>${esc(sc.away??0)}</span></div><small>${esc(abbrev('home'))} · ${esc(abbrev('away'))}</small></div>`:''}
+    </div>
+  </div>`;
 }
 function gfxVar(v){
   return `<div class="gfx var-banner show${overlayExitClass('var')}"><div class="var-inner">VAR · ${esc(v.text||'CHECK IN PROGRESS')}</div></div>`;
@@ -3344,11 +3435,36 @@ function gfxStats(){
     <div class="stat-row" style="display:none"></div>${rows}
   </div></div>`;
 }
+function mediaNodeKey(node){
+  return `${node.tagName}|${node.getAttribute('src')||''}|${node.className||''}`;
+}
+function preserveMediaNodes(el){
+  // Called right after innerHTML replacement: transplant still-live media nodes
+  // (videos keep playing from the same currentTime instead of restarting).
+  const fresh=[...el.querySelectorAll('video,img')];
+  if(!fresh.length||!preserveMediaNodes._old?.length) return;
+  for(const node of fresh){
+    if(preserveMediaNodes._old.includes(node)) continue;
+    const key=mediaNodeKey(node);
+    const idx=preserveMediaNodes._old.findIndex(o=>mediaNodeKey(o)===key);
+    if(idx<0) continue;
+    const [old]=preserveMediaNodes._old.splice(idx,1);
+    for(const attr of node.getAttributeNames()) old.setAttribute(attr,node.getAttribute(attr));
+    node.replaceWith(old);
+    if(old.tagName==='VIDEO'&&old.paused) old.play?.().catch(()=>{});
+  }
+  preserveMediaNodes._old=[];
+}
 function setGfxLayer(name,selector,html){
   if(layerHtml[name]===html) return;
-  const el=$(selector);
+  const el=typeof selector==='string'?$(selector):selector;
   if(!el) return;
+  // Identical HTML never reaches here (clock ticks only change the scorebug
+  // layer). When a layer does change, carry live <video>/<img> nodes over so
+  // animated WebM/MP4/GIF graphics never flicker or restart mid-play.
+  preserveMediaNodes._old=[...el.querySelectorAll('video,img')];
   el.innerHTML=html;
+  preserveMediaNodes(el);
   layerHtml[name]=html;
 }
 function renderObs(){
@@ -3358,6 +3474,7 @@ function renderObs(){
   setGfxLayer('event','#layer-event',gfxEvent());
   setGfxLayer('lineup','#layer-lineup',gfxLineup());
   setGfxLayer('stats','#layer-stats',gfxStats());
+  setGfxLayer('sponsorbug','#layer-sponsorbug',gfxSponsorBug());
   scaleObs();
 }
 
@@ -3382,6 +3499,7 @@ function directorTemplate(){
           <button class="tab" data-tab="events">Events</button>
           <button class="tab" data-tab="lineups">Lineups</button>
           <button class="tab" data-tab="stats">Stats</button>
+          <button class="tab" data-tab="assets">Assets & Custom Overlays</button>
           <button class="tab" data-tab="skins">Broadcast skins</button>
         </div>
         <section class="tab-pane active" data-pane="match">
@@ -3445,6 +3563,76 @@ function directorTemplate(){
           <div class="grid2">${statFields()}</div>
           <div class="sep"></div>
           <button class="btn" id="toggle-stats">Show HT / FT stats card</button>
+        </section>
+        <section class="tab-pane" data-pane="assets">
+          <h3>Upload assets</h3>
+          <div class="grid2">
+            <div class="field"><label>Asset file — crest, sponsor bug, transparent .webm/.gif</label><input type="file" id="asset-file" accept="image/png,image/jpeg,image/svg+xml,image/gif,image/webp,video/mp4,video/webm"></div>
+            <div class="field"><label>Assign uploaded file to</label><select id="asset-assign-target">
+              <option value="none">Library only</option>
+              <option value="homeLogo">Home Logo</option>
+              <option value="awayLogo">Away Logo</option>
+              <option value="goalHome">Home Goal Stinger</option>
+              <option value="goalAway">Away Goal Stinger</option>
+              <option value="sponsorBug">Floating Sponsor Bug</option>
+              <option value="competitionLogo">Competition Logo</option>
+            </select></div>
+          </div>
+          <div class="row" style="margin-top:8px"><button class="btn primary" id="asset-upload">Upload asset</button><button class="btn sm" id="refresh-assets-tab">Refresh library</button><span class="tiny muted" id="asset-upload-status">PNG / JPG / SVG / GIF / WebP / MP4 / WebM, up to 25 MB. Files are served from the local Asset Manager.</span></div>
+          <div class="sep"></div>
+          <h3>Asset library</h3>
+          <div id="asset-library" class="asset-library"><div class="tiny muted">No assets uploaded yet. Upload a crest, sponsor bug or transparent animation above.</div></div>
+          <div class="tiny muted" style="margin-top:6px">Use the small buttons on any asset to assign it instantly to a logo, stinger, sponsor bug or competition logo.</div>
+          <div class="sep"></div>
+          <h3>Assignments</h3>
+          <div class="grid3">
+            <div class="field"><label>Home Logo</label><input id="asset-home-logo" list="asset-urls" placeholder="/assets/home-crest.png"></div>
+            <div class="field"><label>Away Logo</label><input id="asset-away-logo" list="asset-urls" placeholder="/assets/away-crest.png"></div>
+            <div class="field"><label>Competition Logo</label><input id="asset-competition-logo" list="asset-urls" placeholder="/assets/competition.png"></div>
+            <div class="field"><label>Home Goal Stinger</label><input id="asset-goal-home" list="asset-urls" placeholder="/assets/goal-home.webm"></div>
+            <div class="field"><label>Away Goal Stinger</label><input id="asset-goal-away" list="asset-urls" placeholder="/assets/goal-away.webm"></div>
+            <div class="field"><label>Sponsor Bug asset</label><input id="asset-sponsor-url" list="asset-urls" placeholder="/assets/sponsor.png"></div>
+          </div>
+          <div class="sep"></div>
+          <h3>Floating sponsor bug</h3>
+          <div class="grid3">
+            <div class="field"><label>Corner position</label><select id="sponsor-bug-position">
+              <option value="top-right">Top-Right</option>
+              <option value="bottom-left">Bottom-Left</option>
+              <option value="bottom-right">Bottom-Right</option>
+            </select></div>
+            <div class="field"><label>Scale — <span id="sponsor-bug-scale-val">100%</span></label><input type="range" id="sponsor-bug-scale" min="40" max="180" step="5" value="100"></div>
+            <div class="field"><label>Visibility</label><div class="row"><button class="btn sm" id="sponsor-bug-toggle">Show sponsor bug</button><span class="tiny muted">Hidden in OBS until shown.</span></div></div>
+          </div>
+          <div class="sponsor-preview" id="sponsor-preview"><span class="empty">No sponsor bug assigned yet.</span></div>
+          <div class="sep"></div>
+          <h3>Custom Lower-Third &amp; Scoreboard Intro builder</h3>
+          <div class="grid3">
+            <div class="field"><label>Preset name</label><input id="preset-name" placeholder="e.g. Match Title Card"></div>
+            <div class="field"><label>Template</label><select id="preset-variant">
+              <option value="lower-third">Custom Lower-Third</option>
+              <option value="title-card">Match Title Card / Scoreboard Intro</option>
+              <option value="full-time">Full-Time Summary</option>
+            </select></div>
+            <div class="field"><label>Tag / kicker</label><input id="preset-tag" placeholder="MATCHDAY"></div>
+          </div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field"><label>Title</label><input id="preset-title" placeholder="Man City vs Real Madrid"></div>
+            <div class="field"><label>Subtitle / details</label><input id="preset-sub" placeholder="UEFA Champions League"></div>
+          </div>
+          <div class="grid3" style="margin-top:10px">
+            <div class="field"><label>Logo URL (competition / team)</label><input id="preset-logo" list="asset-urls" placeholder="/assets/competition.png"></div>
+            <div class="field"><label>Stadium</label><input id="preset-venue" placeholder="Etihad Stadium"></div>
+            <div class="field"><label>Kick-off time</label><input id="preset-kickoff" placeholder="20:00"></div>
+          </div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field"><label>Duration (seconds)</label><input id="preset-duration" type="number" min="1" max="60" value="7"></div>
+            <label class="check"><input type="checkbox" id="preset-hold"> Hold on screen until cleared</label>
+          </div>
+          <div class="row" style="margin-top:10px"><button class="btn primary" id="preset-save">Save preset</button><button class="btn sm" id="preset-clear-form">Clear form</button><span class="tiny muted" id="preset-status">Presets sync to every device and survive server restarts. Trigger them with one click below.</span></div>
+          <div class="sep"></div>
+          <h3>Saved presets — one-click trigger</h3>
+          <div id="preset-list" class="preset-list"></div>
         </section>
         <section class="tab-pane" data-pane="skins">
           <div class="grid4">
@@ -3537,6 +3725,25 @@ function renderDirector(){
   const stingerH=$('#goal-stinger-home'),stingerA=$('#goal-stinger-away');
   if(stingerH && document.activeElement!==stingerH) stingerH.value=state.eventAssets?.goalStinger?.home||'';
   if(stingerA && document.activeElement!==stingerA) stingerA.value=state.eventAssets?.goalStinger?.away||'';
+  const assetSet=(sel,val)=>{const el=$(sel); if(el && document.activeElement!==el) el.value=val||'';};
+  assetSet('#asset-home-logo',state.logos?.home);
+  assetSet('#asset-away-logo',state.logos?.away);
+  assetSet('#asset-competition-logo',state.eventAssets?.competitionLogo);
+  assetSet('#asset-goal-home',state.eventAssets?.goalStinger?.home);
+  assetSet('#asset-goal-away',state.eventAssets?.goalStinger?.away);
+  const sb=sponsorBugConfig();
+  assetSet('#asset-sponsor-url',sb.url);
+  const sbPos=$('#sponsor-bug-position'); if(sbPos && document.activeElement!==sbPos) sbPos.value=sb.position;
+  const sbScale=$('#sponsor-bug-scale'); if(sbScale && document.activeElement!==sbScale) sbScale.value=sb.scale;
+  const sbVal=$('#sponsor-bug-scale-val'); if(sbVal) sbVal.textContent=`${Math.round(sb.scale)}%`;
+  const sbToggle=$('#sponsor-bug-toggle');
+  if(sbToggle){ sbToggle.textContent=sb.visible?'Hide sponsor bug':'Show sponsor bug'; sbToggle.disabled=!sb.url; }
+  const sbPreview=$('#sponsor-preview');
+  if(sbPreview && sbPreview.dataset.url!==(sb.url||'')){
+    sbPreview.dataset.url=sb.url||'';
+    sbPreview.innerHTML=sb.url?mediaLayer(sb.url,'sponsor-preview-media'):'<span class="empty">No sponsor bug assigned yet.</span>';
+  }
+  renderPresetList();
   $$('[data-lineup-view]').forEach(b=>b.classList.toggle('active',b.dataset.lineupView===(state.lineupView||'home')));
   const autoUpdate=$('#auto-update-lineup'); if(autoUpdate) autoUpdate.checked=state.autoUpdateLineup!==false;
   $$('[data-stat]').forEach(el=>{ const v=state.stats?.[el.dataset.stat]?.[el.dataset.side]; if(document.activeElement!==el) el.value=v??0; });
@@ -3861,6 +4068,37 @@ function wireDirector(){
   });
   $('#refresh-assets')?.addEventListener('click',refreshAssetUrls);
   refreshAssetUrls();
+
+  /* Assets & Custom Overlays tab */
+  $('#asset-upload')?.addEventListener('click',uploadSelectedAsset);
+  $('#refresh-assets-tab')?.addEventListener('click',refreshAssetUrls);
+  $('#asset-library')?.addEventListener('click',e=>{
+    const b=e.target.closest?.('[data-asset-assign]'); if(!b) return;
+    assignAssetUrl(b.dataset.assetAssign,b.dataset.assetUrl);
+    const s=$('#asset-upload-status'); if(s) s.textContent='Asset assigned from the library.';
+  });
+  [['#asset-home-logo','homeLogo'],['#asset-away-logo','awayLogo'],['#asset-goal-home','goalHome'],['#asset-goal-away','goalAway'],['#asset-sponsor-url','sponsorBug'],['#asset-competition-logo','competitionLogo']].forEach(([sel,kind])=>{
+    $(sel)?.addEventListener('change',e=>assignAssetUrl(kind,e.target.value.trim()));
+  });
+  $('#sponsor-bug-position')?.addEventListener('change',e=>sync.update({eventAssets:{sponsorBug:{position:e.target.value}}}));
+  const sbScaleEl=$('#sponsor-bug-scale');
+  sbScaleEl?.addEventListener('input',e=>{ const v=$('#sponsor-bug-scale-val'); if(v) v.textContent=`${e.target.value}%`; });
+  sbScaleEl?.addEventListener('change',e=>sync.update({eventAssets:{sponsorBug:{scale:Number(e.target.value)||100}}}));
+  $('#sponsor-bug-toggle')?.addEventListener('click',()=>sync.update({eventAssets:{sponsorBug:{visible:!sponsorBugConfig().visible}}}));
+  $('#preset-save')?.addEventListener('click',savePresetFromForm);
+  $('#preset-clear-form')?.addEventListener('click',()=>{
+    ['#preset-name','#preset-tag','#preset-title','#preset-sub','#preset-logo','#preset-venue','#preset-kickoff'].forEach(sel=>{const el=$(sel); if(el) el.value='';});
+    const v=$('#preset-variant'); if(v) v.value='lower-third';
+    const d=$('#preset-duration'); if(d) d.value='7';
+    const h=$('#preset-hold'); if(h) h.checked=false;
+    const s=$('#preset-status'); if(s) s.textContent='Form cleared. Presets sync to every device and survive server restarts.';
+  });
+  $('#preset-list')?.addEventListener('click',e=>{
+    const trig=e.target.closest?.('[data-trigger-preset]');
+    if(trig){ triggerCustomOverlayById(trig.dataset.triggerPreset); return; }
+    const del=e.target.closest?.('[data-delete-preset]');
+    if(del) deleteCustomOverlay(del.dataset.deletePreset);
+  });
   const toggleStats=()=>sync.update({activeOverlayTriggers:{stats:!state.activeOverlayTriggers?.stats}});
   $('#toggle-stats')?.addEventListener('click',toggleStats);
   $('#toggle-stats-side')?.addEventListener('click',toggleStats);
@@ -3894,12 +4132,128 @@ function wirePhone(){
   $('#phone-stats')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{stats:!state.activeOverlayTriggers?.stats}}));
   refreshAssetUrls();
 }
+/* ============================================================
+   ASSETS & CUSTOM OVERLAYS (Director tab + OBS sponsor bug)
+   ============================================================ */
+let assetLibrary=[];
+function customOverlays(){ return Array.isArray(state.customOverlays)?state.customOverlays:[]; }
+function presetVariantLabel(v){
+  return {'lower-third':'Custom Lower-Third','title-card':'Match Title / Scoreboard Intro','full-time':'Full-Time Summary'}[v]||'Custom Lower-Third';
+}
+function makePresetId(){
+  return `preset-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;
+}
+function assignAssetUrl(kind,url){
+  const value=String(url||'');
+  if(kind==='homeLogo') sync.update({logos:{home:value}});
+  else if(kind==='awayLogo') sync.update({logos:{away:value}});
+  else if(kind==='goalHome') sync.update({eventAssets:{goalStinger:{home:value}}});
+  else if(kind==='goalAway') sync.update({eventAssets:{goalStinger:{away:value}}});
+  else if(kind==='sponsorBug') sync.update({eventAssets:{sponsorBug:{url:value,visible:!!value}}});
+  else if(kind==='competitionLogo'){
+    sync.update({eventAssets:{competitionLogo:value}});
+    const logoInput=$('#preset-logo'); if(logoInput) logoInput.value=value;
+  }
+}
+function assetUrlOf(a){
+  return a?.url||`/assets/${encodeURIComponent(a?.filename||a?.id||a?.name||'')}`;
+}
+function renderAssetLibrary(){
+  const box=$('#asset-library'); if(!box) return;
+  if(!assetLibrary.length){
+    box.innerHTML=`<div class="tiny muted">No assets uploaded yet. Upload a crest, sponsor bug or transparent animation above.</div>`;
+    return;
+  }
+  box.innerHTML=assetLibrary.map(a=>{
+    const url=assetUrlOf(a), name=a.name||a.id||url, type=String(a.type||'');
+    const isVideo=/\.(webm|mp4)(?:\?|$)/i.test(url)||type.startsWith('video/');
+    const isImage=/\.(png|jpe?g|svg|gif|webp)(?:\?|$)/i.test(url)||type.startsWith('image/');
+    const thumb=isVideo
+      ? `<video src="${esc(url)}" autoplay muted loop playsinline preload="metadata"></video>`
+      : isImage?`<img src="${esc(url)}" alt="" loading="lazy">`:`<div class="asset-thumb-icon">📁</div>`;
+    const btn=(action,label)=>`<button class="btn sm" data-asset-assign="${action}" data-asset-url="${esc(url)}">${label}</button>`;
+    return `<div class="asset-item"><div class="asset-thumb">${thumb}</div><div class="asset-name" title="${esc(name)}">${esc(name)}</div><div class="asset-actions">${btn('homeLogo','Home logo')}${btn('awayLogo','Away logo')}${btn('goalHome','Goal H')}${btn('goalAway','Goal A')}${btn('sponsorBug','Sponsor')}${btn('competitionLogo','Comp logo')}</div></div>`;
+  }).join('');
+}
+function renderPresetList(){
+  const box=$('#preset-list'); if(!box) return;
+  const list=customOverlays();
+  box.innerHTML=list.length?list.map(p=>`<div class="preset-item">
+    <div class="preset-copy"><strong>${esc(p.name||p.title||'Custom overlay')}</strong><span>${esc(presetVariantLabel(p.variant))}${p.title?` · ${esc(p.title)}`:''}</span>${p.sub?`<small>${esc(p.sub)}</small>`:''}</div>
+    <div class="row"><button class="btn sm primary" data-trigger-preset="${esc(p.id)}">▶ Trigger</button><button class="btn sm bad" data-delete-preset="${esc(p.id)}">Delete</button></div>
+  </div>`).join(''):`<div class="tiny muted">No saved presets yet. Build one above and press “Save preset”.</div>`;
+}
+function savePresetFromForm(){
+  const status=$('#preset-status');
+  const val=(sel)=>{const el=$(sel); return el?el.value.trim():'';};
+  const variant=['lower-third','title-card','full-time'].includes(val('#preset-variant'))?val('#preset-variant'):'lower-third';
+  const preset={
+    id:makePresetId(),
+    name:val('#preset-name'),
+    variant,
+    tag:val('#preset-tag'),
+    title:val('#preset-title'),
+    sub:val('#preset-sub'),
+    logoUrl:val('#preset-logo'),
+    venue:val('#preset-venue'),
+    kickoff:val('#preset-kickoff'),
+    duration:Math.max(1000,Math.min(60000,(Number(val('#preset-duration'))||7)*1000)),
+    hold:!!$('#preset-hold')?.checked,
+  };
+  if(!preset.name) preset.name=preset.title||preset.tag||'Custom overlay';
+  if(!preset.title&&!preset.sub&&!preset.tag){ if(status) status.textContent='Add a title, subtitle or tag before saving.'; return; }
+  sync.update({customOverlays:[...customOverlays(),preset]});
+  if(status) status.textContent=`Saved “${preset.name}” — trigger it with one click below.`;
+}
+function deleteCustomOverlay(id){
+  sync.update({customOverlays:customOverlays().filter(p=>p.id!==id)});
+}
+function triggerCustomOverlay(preset){
+  if(!preset) return;
+  const variant=['lower-third','title-card','full-time'].includes(preset.variant)?preset.variant:'lower-third';
+  if(variant==='title-card'&&state.activeOverlayTriggers?.scoreboard===false){
+    sync.update({activeOverlayTriggers:{scoreboard:true}});
+  }
+  const payload={
+    type:'lowerThird',overlay:'lowerThird',presetId:preset.id,variant,
+    tag:String(preset.tag||''),title:String(preset.title||''),sub:String(preset.sub||''),
+    logoUrl:String(preset.logoUrl||''),venue:String(preset.venue||''),kickoff:String(preset.kickoff||''),
+  };
+  if(preset.hold) payload.hold=true;
+  else if(Number(preset.duration)>0) payload.duration=Number(preset.duration);
+  sync.trigger(payload);
+}
+function triggerCustomOverlayById(id){
+  triggerCustomOverlay(customOverlays().find(p=>p.id===id));
+}
+async function uploadSelectedAsset(){
+  const fileInput=$('#asset-file'), status=$('#asset-upload-status');
+  const file=fileInput?.files?.[0];
+  if(!file){ if(status) status.textContent='Choose a file first, then upload.'; return; }
+  const target=$('#asset-assign-target')?.value||'none';
+  if(status) status.textContent=`Uploading ${file.name}…`;
+  try{
+    const fd=new FormData(); fd.append('file',file);
+    const r=await fetch('/api/assets',{method:'POST',body:fd});
+    const data=await r.json().catch(()=>null);
+    if(!r.ok||!data?.url) throw new Error(data?.error||`Upload failed (${r.status})`);
+    if(target!=='none') assignAssetUrl(target,data.url);
+    if(fileInput) fileInput.value='';
+    await refreshAssetUrls();
+    if(status) status.textContent=`Uploaded ${data.name||file.name}${target!=='none'?' and assigned.':' — assign it from the library below.'}`;
+  }catch(err){
+    if(status) status.textContent=`Upload failed: ${err.message}`;
+  }
+}
 async function refreshAssetUrls(){
-  const list=$('#asset-urls'); if(!list) return;
+  const list=$('#asset-urls');
+  if(!list&&!$('#asset-library')) return;
   try{
     const r=await fetch('/api/assets'); if(!r.ok) throw new Error('bad response');
-    const assets=await r.json();
-    list.innerHTML=(Array.isArray(assets)?assets:[]).map(a=>`<option value="/assets/${esc(a.filename||a.name||'')}"></option>`).join('');
+    const data=await r.json().catch(()=>null);
+    assetLibrary=(Array.isArray(data)?data:(Array.isArray(data?.assets)?data.assets:[])).filter(a=>!String(a?.name||a?.id||a?.filename||'').startsWith('.'));
+    if(list) list.innerHTML=assetLibrary.map(a=>`<option value="${esc(assetUrlOf(a))}"></option>`).join('');
+    renderAssetLibrary();
   }catch{}
 }
 async function loadNetworkInfo(){
@@ -3937,6 +4291,7 @@ document.getElementById('app').innerHTML = IS_OBS
        <div class="gfx-layer" id="layer-lineup"></div>
        <div class="gfx-layer" id="layer-stats"></div>
        <div class="gfx-layer" id="layer-scorebug"></div>
+       <div class="gfx-layer" id="layer-sponsorbug"></div>
        <div class="gfx-layer" id="layer-event"></div>
      </div></div>
      <div class="obs-toolbar"><a class="btn sm" href="/">Director</a><a class="btn sm" href="/?mode=phone">Phone</a></div>`
