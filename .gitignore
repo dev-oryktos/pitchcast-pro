@@ -1,0 +1,7 @@
+node_modules/
+match_state.json
+match_state.json.tmp
+assets/*
+!assets/.gitkeep
+.DS_Store
+*.log

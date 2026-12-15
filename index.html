@@ -1,0 +1,3949 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>PitchCast Pro — Broadcast Control</title>
+<style>
+:root{
+  --bg:#070b14; --panel:#101726; --panel-2:#172033; --line:rgba(255,255,255,.11);
+  --ink:#f6f8fb; --muted:#93a0b5; --accent:#4cc9ff; --accent-2:#7c5cff;
+  --good:#22d38a; --bad:#ff4d5e; --warn:#ffc247;
+  --home:#0b1f3a; --home2:#ffffff; --away:#c8102e; --away2:#ffffff;
+  --skin-bg:#0a1a33; --skin-fg:#ffffff; --skin-accent:#37b7ff; --skin-accent2:#ffcf5a;
+  --safe-top:48px; --safe-x:48px; --safe-bottom:54px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;width:100%;height:100%;}
+html{background:var(--bg);overflow:hidden;}
+body{
+  background:radial-gradient(1200px 700px at 15% -10%,rgba(76,201,255,.13),transparent 55%),
+             radial-gradient(900px 600px at 100% 100%,rgba(124,92,255,.12),transparent 55%),var(--bg);
+  color:var(--ink); font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  overflow:auto;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent)}
+.hidden{display:none !important}
+
+/* ---------------- Sync badge ---------------- */
+.sync-badge{
+  display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border-radius:999px;
+  border:1px solid var(--line);background:rgba(255,255,255,.045);font-size:11px;font-weight:800;
+  letter-spacing:.09em;text-transform:uppercase;white-space:nowrap;
+}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 3px rgba(255,77,94,.14)}
+.sync-badge.is-live .sync-dot{background:var(--good);box-shadow:0 0 0 3px rgba(34,211,138,.14);animation:pulse 1.8s infinite}
+.sync-badge.is-local .sync-dot{background:var(--warn);box-shadow:0 0 0 3px rgba(255,194,71,.14)}
+.sync-count{color:var(--muted);font-weight:700}
+@keyframes pulse{50%{opacity:.45;transform:scale(.85)}}
+
+/* ---------------- Director / phone shells ---------------- */
+.app-header{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  padding:16px 22px;border-bottom:1px solid var(--line);
+  background:rgba(7,11,20,.86);backdrop-filter:blur(18px);
+}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:.02em}
+.brand-mark{
+  width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#06101e;font-weight:1000;
+  box-shadow:0 8px 24px rgba(76,201,255,.22)
+}
+.brand-sub{font-size:10px;font-weight:800;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;margin-top:-2px}
+.header-spacer{flex:1}
+.btn{
+  border:1px solid var(--line);background:rgba(255,255,255,.055);color:var(--ink);
+  border-radius:11px;padding:9px 13px;font-weight:750;transition:.16s ease;
+}
+.btn:hover{background:rgba(255,255,255,.11);transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent;color:#06101e;font-weight:900}
+.btn.good{background:rgba(34,211,138,.14);border-color:rgba(34,211,138,.35);color:#8effc8}
+.btn.bad{background:rgba(255,77,94,.14);border-color:rgba(255,77,94,.35);color:#ff9aa5}
+.btn.sm{padding:7px 10px;border-radius:9px;font-size:12px}
+.btn.icon{width:36px;height:36px;display:grid;place-items:center;padding:0;font-size:17px}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn.active,.phone-big.active{border-color:var(--accent);background:rgba(76,201,255,.18);box-shadow:0 0 0 2px rgba(76,201,255,.16);color:#dff3ff}
+
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px 34px;max-width:1600px;margin:0 auto}
+@media (max-width:1100px){.layout{grid-template-columns:1fr}.side-col{order:-1}}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.24)}
+.card h2{margin:0 0 12px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.card h3{margin:18px 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field > label{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+input,select,textarea{
+  width:100%;background:rgba(3,7,14,.6);border:1px solid var(--line);border-radius:10px;
+  padding:9px 10px;outline:none;min-width:0;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(76,201,255,.1)}
+input[type=color]{padding:3px;height:38px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sep{height:1px;background:var(--line);margin:14px 0}
+.muted{color:var(--muted)}
+.tiny{font-size:11px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.pill{padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid var(--line);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{border:1px solid var(--line);background:transparent;border-radius:10px;padding:8px 12px;color:var(--muted);font-weight:800;font-size:12px}
+.tab.active{background:rgba(76,201,255,.14);border-color:rgba(76,201,255,.4);color:#bdeaff}
+.tab-pane{display:none}.tab-pane.active{display:block}
+
+/* Director scoreboard preview */
+.director-preview{
+  position:relative;min-height:210px;border-radius:16px;overflow:hidden;margin-bottom:14px;
+  background:linear-gradient(135deg,rgba(76,201,255,.12),rgba(124,92,255,.1)),#08101e;
+  border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+}
+.mini-scorebug{display:flex;align-items:stretch;gap:2px;transform:scale(.9);transform-origin:center}
+.mini-team{display:flex;align-items:center;gap:9px;padding:12px 15px;background:rgba(4,10,20,.82);backdrop-filter:blur(8px)}
+.mini-team.away{flex-direction:row-reverse}
+.mini-badge{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-weight:1000;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+.mini-badge img{width:100%;height:100%;object-fit:contain;border-radius:inherit}
+.mini-code{font-size:20px;font-weight:950;letter-spacing:.04em}
+.mini-score{display:flex;align-items:center;gap:8px;padding:12px 17px;background:#f7f9fc;color:#07101d;font-weight:1000;font-size:30px}
+.mini-clock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#0f1d34;color:white;padding:8px 12px;font-weight:900}
+.mini-clock small{font-size:9px;color:#9bb6d6;letter-spacing:.12em}
+.mini-extra{font-size:10px;color:#ffcf5a}
+
+/* Event cards in director */
+.event-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.event-card{
+  text-align:left;border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:13px;padding:12px;
+  display:flex;flex-direction:column;gap:9px;min-height:92px;
+}
+.event-card:hover{background:rgba(255,255,255,.09)}
+.event-card .emoji{font-size:22px}
+.event-card strong{font-size:13px}.event-card small{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+.event-card.goal{border-color:rgba(34,211,138,.35)}.event-card.card-ev{border-color:rgba(255,194,71,.35)}
+.event-card.sub{border-color:rgba(76,201,255,.35)}.event-card.var{border-color:rgba(124,92,255,.4)}
+
+/* Lineups builder */
+.lineup-editor{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.side-editor{border:1px solid var(--line);border-radius:13px;padding:12px;background:rgba(0,0,0,.14)}
+.player-row{display:grid;grid-template-columns:34px 1fr 1fr 30px;gap:6px;align-items:center;margin-bottom:6px}
+.player-row input{padding:7px 8px;font-size:12px}
+.player-row .num{width:34px;height:34px;border-radius:9px;text-align:center;padding:7px 2px}
+.player-row .remove{width:30px;height:30px;padding:0;border-radius:8px;border:1px solid var(--line);background:rgba(255,77,94,.12);color:#ff9aa5}
+
+/* Modal */
+.modal-backdrop{position:fixed;inset:0;z-index:100;background:rgba(2,5,10,.78);backdrop-filter:blur(10px);display:grid;place-items:center;padding:18px}
+.modal{width:min(520px,100%);max-height:90vh;overflow:auto;border-radius:20px;border:1px solid var(--line);background:#0d1423;box-shadow:0 30px 90px rgba(0,0,0,.6);padding:20px}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.modal h2{margin:0;font-size:18px}
+.qr-wrap{display:grid;place-items:center;padding:14px;border-radius:16px;background:#fff;margin:12px 0}
+.qr-wrap svg{width:230px;height:230px;image-rendering:pixelated}
+.pair-url{display:block;word-break:break-all;font-size:13px;padding:11px;border-radius:10px;background:rgba(0,0,0,.35);border:1px solid var(--line)}
+
+/* Phone UI */
+.phone-shell{min-height:100%;max-width:560px;margin:0 auto;padding-bottom:30px}
+.phone-header{position:sticky;top:0;z-index:20;padding:14px 16px;background:rgba(7,11,20,.9);backdrop-filter:blur(16px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.phone-body{padding:14px 16px}
+.phone-score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:14px;border-radius:16px;background:rgba(255,255,255,.045);border:1px solid var(--line);margin-bottom:14px}
+.phone-team{text-align:center;font-weight:900;font-size:18px}
+.phone-score-num{font-size:34px;font-weight:1000;text-align:center;min-width:70px}
+.phone-clock{font-size:12px;color:var(--warn);font-weight:900;letter-spacing:.08em;text-align:center}
+.phone-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.phone-stepper{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border-radius:13px;background:rgba(255,255,255,.045);border:1px solid var(--line)}
+.phone-stepper strong{font-size:20px}
+.phone-big{width:100%;padding:16px;border-radius:14px;font-weight:950;font-size:16px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink)}
+.phone-big.accent{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#06101e;border-color:transparent}
+.phone-big.good{background:rgba(34,211,138,.17);border-color:rgba(34,211,138,.4);color:#9dffcf}
+.phone-big.bad{background:rgba(255,77,94,.15);border-color:rgba(255,77,94,.4);color:#ff9da7}
+.phone-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.phone-grid .phone-big{padding:13px;font-size:14px}
+.phone-section{margin-top:16px}
+.phone-section h3{margin:0 0 9px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.quick-events{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.quick-events button{padding:12px 5px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-size:16px}
+
+/* ---------------- OBS / Broadcast stage ---------------- */
+html.is-obs,body.is-obs{
+  background:transparent !important;
+  background-image:none !important;
+  overflow:hidden !important;
+  width:1920px;height:1080px;margin:0;padding:0;
+}
+body.is-obs::before,body.is-obs::after{display:none !important}
+.obs-root{position:fixed;inset:0;width:1920px;height:1080px;overflow:hidden;background:transparent !important;transform-origin:top left;will-change:transform;translate:0 0}
+.obs-stage{
+  position:absolute;inset:0;width:1920px;height:1080px;
+  padding:var(--safe-top) var(--safe-x) var(--safe-bottom);
+  background:transparent !important;overflow:hidden;
+  transform:translate3d(0,0,0);will-change:transform;
+}
+.obs-stage *{backface-visibility:hidden}
+.gfx{position:absolute;transform:translate3d(0,0,0);will-change:transform,opacity}
+
+/* Scorebug */
+.scorebug{top:48px;left:48px;display:flex;align-items:stretch;gap:3px;filter:drop-shadow(0 18px 30px rgba(0,0,0,.45));z-index:20}
+.sb-team{display:flex;align-items:center;gap:16px;padding:16px 24px;background:rgba(5,11,22,.9);backdrop-filter:blur(9px)}
+.sb-team.away{flex-direction:row-reverse}
+.sb-badge{width:64px;height:64px;border-radius:16px;display:grid;place-items:center;font-weight:1000;font-size:21px;box-shadow:inset 0 0 0 3px rgba(255,255,255,.35),0 6px 18px rgba(0,0,0,.3);overflow:hidden;flex:none}
+.sb-badge img{width:100%;height:100%;object-fit:contain}
+.sb-code{font-size:34px;font-weight:1000;letter-spacing:.03em;line-height:1}
+.sb-name{font-size:13px;letter-spacing:.12em;text-transform:uppercase;opacity:.8;margin-top:4px;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-score{display:flex;align-items:center;justify-content:center;gap:20px;min-width:142px;background:var(--skin-fg);color:#050a13;font-weight:1000;font-size:54px;line-height:1}
+.sb-score .dash{font-size:30px;opacity:.35}
+.sb-meta{display:flex;flex-direction:column;justify-content:center;gap:5px;padding:11px 17px;background:var(--skin-bg);color:var(--skin-fg);min-width:130px}
+.sb-period{font-size:13px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:var(--skin-accent)}
+.sb-clock{font-size:32px;font-weight:1000;font-variant-numeric:tabular-nums;line-height:1}
+.sb-stop{display:inline-block;padding:2px 7px;border-radius:7px;background:var(--skin-accent2);color:#161007;font-size:15px;font-weight:1000}
+.sb-cards{display:flex;gap:4px;margin-top:3px;min-height:10px}
+.sb-card-tick{width:7px;height:10px;border-radius:2px;background:#ff4d5e;box-shadow:0 0 7px rgba(255,77,94,.5)}
+.sb-kit{display:flex;gap:4px;margin-top:7px}
+.sb-kit i{width:22px;height:7px;border-radius:4px;display:block;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.sb-team.away .sb-kit{justify-content:flex-end}
+
+/* Event popouts */
+.event-pop{top:210px;left:48px;min-width:720px;max-width:1080px;opacity:0;pointer-events:none;transform:translate3d(-80px,0,0);transition:transform .38s cubic-bezier(.2,.9,.2,1),opacity .3s ease;z-index:30}
+.event-pop.show{opacity:1;transform:translate3d(0,0,0);animation:popIn .42s cubic-bezier(.2,.9,.2,1)}
+@keyframes popIn{0%{opacity:0;transform:translate3d(-120px,0,0) scale(.94)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+.event-pop.show.exiting{animation:popOut .55s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes popOut{0%{opacity:1;transform:translate3d(0,0,0) scale(1)}100%{opacity:0;transform:translate3d(120px,0,0) scale(.97)}}
+.event-inner{display:flex;align-items:center;gap:20px;padding:20px 28px;background:rgba(5,11,22,.92);border-left:8px solid var(--skin-accent);border-radius:6px 18px 18px 6px;box-shadow:0 18px 45px rgba(0,0,0,.5)}
+.event-icon{font-size:54px;line-height:1;filter:drop-shadow(0 4px 10px rgba(0,0,0,.4))}
+.event-kicker{font-size:14px;letter-spacing:.24em;text-transform:uppercase;color:var(--skin-accent);font-weight:1000}
+.event-title{font-size:38px;font-weight:1000;line-height:1.05;margin:4px 0}
+.event-sub{font-size:18px;opacity:.86}
+.event-minute{margin-left:auto;font-size:28px;font-weight:1000;color:var(--skin-accent2)}
+.event-pop.card .event-inner{border-left-color:#ffc247}
+.event-pop.card.red .event-inner{border-left-color:#ff4d5e;animation:cardFlash .7s ease}
+@keyframes cardFlash{0%,60%{background:rgba(255,77,94,.85)}100%{background:rgba(5,11,22,.92)}}
+.event-pop.sub .event-inner{border-left-color:#4cc9ff}
+.event-pop.var .event-inner{border-left-color:#b07bff;background:linear-gradient(90deg,rgba(55,20,90,.94),rgba(5,11,22,.94))}
+.sub-row{display:flex;align-items:center;gap:12px;font-size:19px;font-weight:800}
+.sub-arrow{font-weight:1000}.sub-in{color:#35e29c}.sub-out{color:#ff6b78}
+
+/* Lower third and VAR banner */
+.lower-third{bottom:120px;left:48px;opacity:0;transform:translate3d(0,50px,0);transition:.35s ease;z-index:25}
+.lower-third.show{opacity:1;transform:translate3d(0,0,0)}
+.lower-third.show.exiting{animation:lowerThirdOut .5s ease forwards}
+@keyframes lowerThirdOut{0%{opacity:1;transform:translate3d(0,0,0)}100%{opacity:0;transform:translate3d(0,50px,0)}}
+.lt-inner{display:flex;align-items:stretch;border-radius:8px 16px 16px 8px;overflow:hidden;box-shadow:0 15px 35px rgba(0,0,0,.4)}
+.lt-tag{background:var(--skin-accent);color:#06101e;padding:14px 20px;font-weight:1000;letter-spacing:.14em;text-transform:uppercase;display:grid;place-items:center}
+.lt-body{background:rgba(5,11,22,.92);padding:13px 25px}
+.lt-title{font-size:27px;font-weight:1000}.lt-sub{font-size:15px;opacity:.8}
+.var-banner{top:48px;left:50%;opacity:0;transform:translate3d(-50%,-30px,0);transition:.3s ease;z-index:26}
+.var-banner.show{opacity:1;transform:translate3d(-50%,0,0)}
+.var-banner.show.exiting{animation:varBannerOut .5s ease forwards}
+@keyframes varBannerOut{0%{opacity:1;transform:translate3d(-50%,0,0)}100%{opacity:0;transform:translate3d(-50%,-30px,0)}}
+.var-inner{padding:14px 30px;border-radius:12px;background:linear-gradient(90deg,#2b0c55,#0d1230);border:2px solid #a970ff;font-weight:1000;font-size:25px;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 0 40px rgba(169,112,255,.35);white-space:nowrap}
+
+/* Tactical pitch lineup */
+.lineup-overlay{inset:var(--safe-top) var(--safe-x) var(--safe-bottom);display:flex;gap:18px;opacity:0;pointer-events:none;transition:.35s ease;z-index:15}
+.lineup-overlay.show{opacity:1}
+.pitch{
+  flex:1;position:relative;border-radius:18px;overflow:hidden;
+  background:linear-gradient(180deg,#0e7a42,#0b6538 50%,#0e7a42);
+  box-shadow:inset 0 0 0 3px rgba(255,255,255,.75),0 20px 50px rgba(0,0,0,.35);
+}
+.pitch::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 120px,transparent 120px 240px)}
+.pitch-line{position:absolute;border:2px solid rgba(255,255,255,.6)}
+.pitch-center{left:50%;top:0;bottom:0;width:0;border-left:2px solid rgba(255,255,255,.6)}
+.pitch-circle{left:50%;top:50%;width:180px;height:180px;border-radius:50%;transform:translate(-50%,-50%)}
+.pitch-box{left:50%;top:50%;width:340px;height:490px;transform:translate(-50%,-50%);border-radius:2px}
+.pitch-six{left:50%;top:50%;width:170px;height:210px;transform:translate(-50%,-50%)}
+.pitch-spot{left:50%;top:50%;width:9px;height:9px;background:rgba(255,255,255,.8);border-radius:50%;transform:translate(-50%,-50%)}
+.pitch-side-label{position:absolute;top:18px;left:20px;color:rgba(255,255,255,.8);font-weight:1000;font-size:17px;letter-spacing:.2em;text-transform:uppercase}
+.pitch-players{position:absolute;inset:42px 28px 32px}
+.player-pin{position:absolute;width:64px;height:64px;transform:translate(-50%,-50%);display:grid;place-items:center;border-radius:50%;font-weight:1000;font-size:18px;box-shadow:0 5px 14px rgba(0,0,0,.45),inset 0 0 0 3px rgba(255,255,255,.7);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+.player-pin small{position:absolute;bottom:-24px;white-space:nowrap;font-size:11px;letter-spacing:.06em;text-transform:uppercase;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:8px}
+.bench-panel{width:360px;background:rgba(5,11,22,.9);border-radius:18px;padding:20px;border:1px solid rgba(255,255,255,.13);display:flex;flex-direction:column;min-height:0}
+.bench-panel h4{margin:0 0 4px;font-size:18px;letter-spacing:.14em;text-transform:uppercase;color:var(--skin-accent)}
+.bench-list{display:flex;flex-direction:column;gap:6px;overflow:hidden;margin-top:10px}
+.bench-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.06);font-size:15px}
+.bench-row b{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;background:rgba(255,255,255,.12);font-size:13px}
+.manager{margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.14);font-size:15px}
+.manager span{display:block;color:var(--skin-accent);font-size:11px;letter-spacing:.16em;text-transform:uppercase}
+.formation-badge{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:rgba(0,0,0,.45);font-size:13px;letter-spacing:.16em;text-transform:uppercase;font-weight:900}
+
+/* Stats card */
+.stats-overlay{inset:var(--safe-top) var(--safe-x) var(--safe-bottom);display:grid;place-items:center;opacity:0;pointer-events:none;transition:.35s ease;z-index:18}
+.stats-overlay.show{opacity:1}
+.stats-card{width:1120px;border-radius:24px;background:rgba(6,12,23,.94);border:1px solid rgba(255,255,255,.16);padding:30px 36px;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.stats-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.stats-head h2{margin:0;font-size:38px;letter-spacing:.06em;text-transform:uppercase}
+.stats-head .pill{font-size:14px;padding:7px 16px}
+.stats-teams{display:flex;align-items:center;justify-content:space-between;font-size:24px;font-weight:1000;margin-bottom:16px}
+.stats-poss{display:flex;align-items:center;gap:14px;font-size:22px;font-weight:1000;margin-bottom:22px}
+.poss-bar{height:16px;flex:1;border-radius:999px;overflow:hidden;display:flex;background:rgba(255,255,255,.1)}
+.poss-home,.poss-away{height:100%;transition:width .5s ease}
+.stat-row{display:grid;grid-template-columns:1fr 100px 1fr;align-items:center;gap:20px;padding:12px 0;border-top:1px solid rgba(255,255,255,.1);font-size:23px}
+.stat-row strong{font-size:28px}
+.stat-row .left{text-align:right}.stat-row .label{text-align:center;color:rgba(255,255,255,.65);font-size:16px;letter-spacing:.12em;text-transform:uppercase}
+
+/* OBS toolbar (hidden in output; useful in preview) */
+.obs-toolbar{position:fixed;top:12px;right:12px;z-index:200;display:flex;gap:6px;opacity:0;transition:.2s}
+body:hover .obs-toolbar{opacity:.9}
+body.is-obs.live-output .obs-toolbar{display:none}
+
+/* Skin presets */
+[data-skin="pl"]{--skin-bg:#37003c;--skin-fg:#fff;--skin-accent:#00ff85;--skin-accent2:#e90052}
+[data-skin="laliga"]{--skin-bg:#ff4b44;--skin-fg:#fff;--skin-accent:#ffd100;--skin-accent2:#ffffff}
+[data-skin="ucl"]{--skin-bg:#0b123c;--skin-fg:#fff;--skin-accent:#3ea6ff;--skin-accent2:#d7e8ff}
+[data-skin="custom"]{--skin-bg:#111827;--skin-fg:#fff;--skin-accent:#4cc9ff;--skin-accent2:#ffcf5a}
+
+/* ---------------- Layered broadcast graphics engine ---------------- */
+.gfx-layer{position:absolute;inset:0;pointer-events:none}
+#layer-lineup{z-index:24}
+#layer-stats{z-index:18}
+#layer-scorebug{z-index:20}
+#layer-event{z-index:30}
+
+/* Premier League / LaLiga tactical lineup slate */
+.lineup-overlay{inset:0;opacity:1;pointer-events:none;overflow:hidden;transition:none}
+.lineup-overlay.show{opacity:1}
+.lineup-slate{
+  position:absolute;inset:var(--safe-top) var(--safe-x) var(--safe-bottom);
+  border-radius:24px;overflow:hidden;display:flex;flex-direction:column;
+  border:1px solid rgba(255,255,255,.22);
+  background:linear-gradient(135deg,rgba(5,9,18,.97),rgba(9,15,28,.95));
+  box-shadow:0 34px 90px rgba(0,0,0,.62);
+}
+.lineup-slate::before{
+  content:"";position:absolute;inset:-25%;z-index:0;
+  background:
+    radial-gradient(circle at 8% 12%,var(--team) 0,transparent 42%),
+    radial-gradient(circle at 92% 88%,var(--team2) 0,transparent 38%),
+    repeating-linear-gradient(45deg,rgba(255,255,255,.035) 0 2px,transparent 2px 26px);
+  opacity:.5;animation:meshDrift 13s ease-in-out infinite alternate;
+}
+@keyframes meshDrift{0%{transform:translate3d(-2%,-1%,0) scale(1.03)}100%{transform:translate3d(3%,2%,0) scale(1.09)}}
+.lineup-overlay.exiting .lineup-slate{animation:slateOut .38s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes slateOut{0%{opacity:1;transform:translate3d(0,0,0) scale(1)}100%{opacity:0;transform:translate3d(0,34px,0) scale(.985)}}
+.lineup-head{
+  position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:20px;
+  padding:20px 34px;border-bottom:1px solid rgba(255,255,255,.14);
+  background:linear-gradient(90deg,rgba(0,0,0,.42),rgba(0,0,0,.12));
+}
+.lineup-id{display:flex;align-items:center;gap:18px;min-width:0}
+.lineup-crest{
+  width:76px;height:76px;border-radius:18px;flex:none;display:grid;place-items:center;
+  font-size:24px;font-weight:1000;box-shadow:inset 0 0 0 3px rgba(255,255,255,.4),0 12px 30px rgba(0,0,0,.45);overflow:hidden;
+}
+.lineup-crest img{width:100%;height:100%;object-fit:contain}
+.lineup-id h2{margin:0;font-size:34px;line-height:1.05;font-weight:1000;letter-spacing:.01em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lineup-id span{display:block;margin-top:5px;font-size:12px;font-weight:900;letter-spacing:.22em;text-transform:uppercase;color:var(--skin-accent)}
+.formation-pill{
+  padding:11px 22px;border-radius:999px;background:var(--skin-accent);color:#07101d;
+  font-size:17px;font-weight:1000;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;
+  box-shadow:0 10px 28px rgba(0,0,0,.32);
+}
+.lineup-body{position:relative;z-index:2;flex:1;display:flex;gap:22px;padding:26px 34px 30px;min-height:0}
+.pitch-wrap{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;perspective:1200px}
+.pitch-3d{
+  position:relative;width:100%;height:100%;max-height:760px;border-radius:16px;overflow:hidden;
+  transform:perspective(1200px) rotateX(24deg);transform-origin:50% 58%;
+  box-shadow:0 30px 70px rgba(0,0,0,.5),inset 0 0 0 3px rgba(255,255,255,.78);
+  background:linear-gradient(180deg,#11834a,#0b6b3c 55%,#0d7a43);
+}
+.pitch-3d::before{
+  content:"";position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.055) 0 9%,rgba(0,0,0,.025) 9% 18%);
+  opacity:.85;
+}
+.pitch-mark{position:absolute;border:2px solid rgba(255,255,255,.72);pointer-events:none}
+.mark-half{left:0;right:0;top:50%;height:0;border-width:2px 0 0}
+.mark-circle{left:50%;top:50%;width:210px;height:210px;border-radius:50%;transform:translate(-50%,-50%)}
+.mark-box{left:50%;width:520px;height:230px;transform:translateX(-50%)}
+.mark-box.top{top:0;border-top:0}
+.mark-box.bottom{bottom:0;border-bottom:0}
+.mark-six{left:50%;width:230px;height:92px;transform:translateX(-50%)}
+.mark-six.top{top:0;border-top:0}
+.mark-six.bottom{bottom:0;border-bottom:0}
+.mark-spot{left:50%;width:10px;height:10px;border:0;border-radius:50%;background:rgba(255,255,255,.9);transform:translateX(-50%)}
+.mark-spot.top{top:145px}.mark-spot.bottom{bottom:145px}
+.mark-arc{left:50%;width:250px;height:100px;border-color:rgba(255,255,255,.72) transparent transparent;transform:translateX(-50%)}
+.mark-arc.top{top:230px}.mark-arc.bottom{bottom:230px;transform:translateX(-50%) rotate(180deg)}
+.pitch-side-label{position:absolute;top:16px;left:20px;font-size:15px;font-weight:1000;letter-spacing:.24em;text-transform:uppercase;color:rgba(255,255,255,.8)}
+.pitch-players{position:absolute;inset:36px 24px 30px;transform-style:preserve-3d}
+.pitch-player{
+  position:absolute;width:92px;display:flex;flex-direction:column;align-items:center;gap:2px;
+  transform:translate(-50%,-50%);animation:playerIn .46s cubic-bezier(.18,.9,.24,1.1) both;
+  animation-delay:calc(var(--i) * 65ms);
+}
+@keyframes playerIn{0%{opacity:0;transform:translate(-50%,-15%) translate3d(0,-44px,0) scale(.82)}100%{opacity:1;transform:translate(-50%,-50%) translate3d(0,0,0) scale(1)}}
+.lineup-overlay.exiting .pitch-player{animation:playerOut .3s ease both;animation-delay:calc((10 - var(--i)) * 25ms)}
+@keyframes playerOut{0%{opacity:1;transform:translate(-50%,-50%) translate3d(0,0,0) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) translate3d(0,52px,0) scale(.86)}}
+.jersey-wrap{width:76px;height:76px;filter:drop-shadow(0 8px 12px rgba(0,0,0,.55))}
+.jersey-svg{width:100%;height:100%;display:block}
+.player-plate{
+  max-width:160px;padding:5px 10px;border-radius:999px;white-space:nowrap;
+  background:rgba(4,9,18,.88);border:1px solid rgba(255,255,255,.32);
+  font-size:13px;font-weight:900;letter-spacing:.02em;color:#fff;
+  box-shadow:0 6px 16px rgba(0,0,0,.45);
+}
+.player-plate .captain{margin-left:5px;color:var(--skin-accent2);font-size:11px}
+.card-indicator{display:inline-block;width:9px;height:13px;border-radius:2px;margin-left:6px;vertical-align:-2px;box-shadow:0 0 8px currentColor}
+.card-indicator.yellow{background:#ffd400;color:#ffd400}
+.card-indicator.red{background:#ff3b4e;color:#ff3b4e}
+.subs-column{
+  width:320px;flex:none;display:flex;flex-direction:column;min-height:0;padding:20px;
+  border-radius:18px;border:1px solid rgba(255,255,255,.24);
+  background:rgba(7,12,24,.58);backdrop-filter:blur(18px);
+  box-shadow:0 20px 50px rgba(0,0,0,.4);animation:subsIn .5s .34s cubic-bezier(.2,.9,.2,1) both;
+}
+@keyframes subsIn{0%{opacity:0;transform:translate3d(60px,0,0)}100%{opacity:1;transform:translate3d(0,0,0)}}
+.lineup-overlay.exiting .subs-column{animation:subsOut .3s ease both}
+@keyframes subsOut{to{opacity:0;transform:translate3d(70px,0,0)}}
+.subs-column h4{margin:0;font-size:19px;letter-spacing:.16em;text-transform:uppercase;color:var(--skin-accent)}
+.subs-column .subs-sub{margin:6px 0 12px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.bench-list{display:flex;flex-direction:column;gap:7px;overflow:hidden;min-height:0}
+.bench-row{display:flex;align-items:center;gap:11px;padding:8px 11px;border-radius:10px;background:rgba(255,255,255,.075);font-size:15px;font-weight:750}
+.bench-row b{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:8px;background:rgba(255,255,255,.13);font-size:13px}
+.bench-row.empty{color:rgba(255,255,255,.45);font-style:italic}
+.manager-bar{margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.16)}
+.manager-bar span{display:block;font-size:11px;font-weight:900;letter-spacing:.2em;text-transform:uppercase;color:var(--skin-accent)}
+.manager-bar strong{display:block;margin-top:5px;font-size:22px;font-weight:1000;text-transform:uppercase}
+.lineup-overlay.mode-both .lineup-slate::before{background:linear-gradient(90deg,var(--team-home) 0 49.5%,#0b1220 49.5% 50.5%,var(--team-away) 50.5% 100%);opacity:.4}
+.lineup-overlay.mode-both .lineup-body{gap:16px;padding:20px 24px 24px}
+.team-panel{flex:1;min-width:0;display:flex;flex-direction:column}
+.team-panel .pitch-wrap{min-height:0}
+.team-panel.compact .lineup-head{padding:14px 20px;gap:10px}
+.team-panel.compact .lineup-crest{width:54px;height:54px;border-radius:13px;font-size:17px}
+.team-panel.compact .lineup-id h2{font-size:22px}
+.team-panel.compact .formation-pill{padding:7px 13px;font-size:12px}
+.team-panel.compact .subs-column{width:210px;padding:13px}
+.team-panel.compact .bench-row{font-size:12px;padding:6px 8px}
+.team-panel.compact .manager-bar strong{font-size:16px}
+.mode-both .body-split{position:relative;z-index:2;flex:1;display:flex;gap:16px;padding:20px 24px 24px;min-height:0}
+
+/* Goal celebration */
+.goal-banner{left:0;right:0;bottom:96px;height:250px;overflow:hidden;z-index:31}
+.goal-stripe{position:absolute;inset:0;background:linear-gradient(90deg,var(--team) 0 62%,var(--team2) 62% 100%);clip-path:polygon(0 18%,100% 0,100% 82%,0 100%);animation:goalWipe .62s cubic-bezier(.16,.9,.22,1) both}
+.goal-banner.exiting .goal-stripe{animation:goalWipeOut .5s ease forwards}
+@keyframes goalWipe{0%{transform:translate3d(-102%,0,0)}100%{transform:translate3d(0,0,0)}}
+@keyframes goalWipeOut{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(102%,0,0)}}
+.goal-stinger{position:absolute;inset:-15%;width:130%;height:130%;object-fit:cover;opacity:.7;mix-blend-mode:screen;pointer-events:none}
+.goal-inner{position:relative;z-index:2;display:flex;align-items:center;gap:26px;height:100%;padding:22px 62px;color:#fff;text-shadow:0 4px 16px rgba(0,0,0,.55)}
+.goal-word{font-size:104px;font-weight:1000;font-style:italic;letter-spacing:-.04em;line-height:.9;animation:goalFlash .5s steps(2,end) 4;color:var(--skin-fg)}
+@keyframes goalFlash{0%,100%{opacity:1}50%{opacity:.34}}
+.goal-copy{min-width:0}
+.goal-kicker{font-size:15px;font-weight:1000;letter-spacing:.3em;text-transform:uppercase;opacity:.86}
+.goal-scorer{font-size:50px;font-weight:1000;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.goal-assist{margin-top:4px;font-size:18px;opacity:.9}
+.goal-score{margin-left:auto;display:flex;align-items:center;gap:14px;font-size:62px;font-weight:1000;font-variant-numeric:tabular-nums}
+.goal-score .flip{display:inline-grid;place-items:center;min-width:66px;height:74px;border-radius:12px;background:rgba(0,0,0,.38);animation:scoreFlip .6s cubic-bezier(.2,.9,.2,1) both}
+.goal-score .sep{font-size:34px;opacity:.7}
+@keyframes scoreFlip{0%{transform:rotateX(-90deg) scale(.8);opacity:0}100%{transform:rotateX(0) scale(1);opacity:1}}
+.goal-minute{display:grid;place-items:center;min-width:86px;height:86px;border-radius:50%;background:#fff;color:#0a1020;font-size:27px;font-weight:1000;box-shadow:0 10px 28px rgba(0,0,0,.4)}
+
+/* Card pop-out */
+.card-slate{top:214px;right:48px;width:700px;min-height:170px;z-index:32;animation:cardSlateIn .5s cubic-bezier(.18,.9,.22,1) both}
+.card-slate.exiting{animation:cardSlateOut .42s ease forwards}
+@keyframes cardSlateIn{0%{opacity:0;transform:translate3d(100px,0,0)}100%{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes cardSlateOut{to{opacity:0;transform:translate3d(110px,0,0)}}
+.card-slate-inner{display:flex;align-items:center;gap:22px;padding:18px 24px;border-radius:8px 20px 20px 8px;background:rgba(5,10,20,.94);border-left:8px solid var(--card-color);box-shadow:0 22px 55px rgba(0,0,0,.55)}
+.card-crest{width:68px;height:68px;border-radius:15px;flex:none;display:grid;place-items:center;font-weight:1000;overflow:hidden;box-shadow:inset 0 0 0 3px rgba(255,255,255,.3)}
+.card-crest img{width:100%;height:100%;object-fit:contain}
+.card-icon3d{width:80px;height:112px;flex:none;position:relative;transform-style:preserve-3d;animation:cardFlip3d .85s cubic-bezier(.2,.85,.25,1.05) both}
+@keyframes cardFlip3d{0%{transform:rotateY(180deg) scale(.72)}70%{transform:rotateY(-12deg) scale(1.04)}100%{transform:rotateY(0) scale(1)}}
+.card-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.5),inset 0 0 0 3px rgba(255,255,255,.35)}
+.card-face.front{background:var(--card-color)}
+.card-face.back{transform:rotateY(180deg);background:linear-gradient(145deg,#f5f7fb,#aeb8c8)}
+.card-slate.yellow{--card-color:#ffd400}.card-slate.red{--card-color:#ff3b4e}
+.card-kicker{font-size:13px;font-weight:1000;letter-spacing:.28em;text-transform:uppercase;color:var(--card-color)}
+.card-player{margin-top:4px;font-size:38px;font-weight:1000;line-height:1.05}
+.card-reason{margin-top:5px;font-size:17px;opacity:.82}
+
+/* Multi-substitution slate */
+.sub-slate{top:206px;left:48px;width:850px;z-index:33;animation:subSlateIn .48s cubic-bezier(.18,.9,.22,1) both}
+.sub-slate.exiting{animation:subSlateOut .4s ease forwards}
+@keyframes subSlateIn{0%{opacity:0;transform:translate3d(-90px,0,0)}100%{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes subSlateOut{to{opacity:0;transform:translate3d(-100px,0,0)}}
+.sub-slate-inner{overflow:hidden;border-radius:10px 22px 22px 10px;background:rgba(5,10,20,.94);border-left:9px solid var(--team);box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.sub-slate-head{display:flex;align-items:center;gap:16px;padding:14px 22px;background:linear-gradient(90deg,var(--team),rgba(255,255,255,.04));}
+.sub-crest{width:54px;height:54px;border-radius:13px;display:grid;place-items:center;font-weight:1000;overflow:hidden;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+.sub-crest img{width:100%;height:100%;object-fit:contain}
+.sub-head-kicker{font-size:12px;font-weight:1000;letter-spacing:.26em;text-transform:uppercase;opacity:.86}
+.sub-head-title{font-size:27px;font-weight:1000;text-transform:uppercase}
+.sub-minute{margin-left:auto;display:grid;place-items:center;min-width:70px;height:70px;border-radius:50%;background:#fff;color:#08101e;font-size:25px;font-weight:1000}
+.sub-exchange-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:11px 22px;border-top:1px solid rgba(255,255,255,.1);animation:subRowIn .42s cubic-bezier(.18,.9,.22,1) both;animation-delay:calc(var(--i) * 90ms)}
+@keyframes subRowIn{0%{opacity:0;transform:translate3d(0,30px,0)}100%{opacity:1;transform:translate3d(0,0,0)}}
+.sub-player{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:850}
+.sub-player.out{color:#ff9ba5}.sub-player.in{color:#8effc8}
+.sub-arrow{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:9px;font-size:19px;font-weight:1000;background:rgba(255,255,255,.1)}
+.sub-player.out .sub-arrow{background:rgba(255,59,78,.18)}
+.sub-player.in .sub-arrow{background:rgba(34,211,138,.18)}
+
+/* Touch roster modals */
+.roster-modal{width:min(880px,100%)}
+.roster-modal .modal-head{margin-bottom:10px}
+.roster-note{font-size:12px;color:var(--muted);margin-bottom:12px}
+.roster-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.roster-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:280px;overflow:auto;padding-right:3px}
+.roster-tile{min-height:62px;padding:9px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.055);color:var(--ink);text-align:left;font-weight:800;line-height:1.15}
+.roster-tile:hover{background:rgba(255,255,255,.12)}
+.roster-tile.selected{border-color:var(--good);background:rgba(34,211,138,.18);box-shadow:0 0 0 2px rgba(34,211,138,.18)}
+.roster-tile b{display:block;font-size:11px;color:var(--skin-accent);letter-spacing:.08em}
+.roster-tile span{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.roster-custom{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
+.roster-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;flex-wrap:wrap}
+@media (max-width:700px){
+  .roster-modal{width:100%;padding:15px}
+  .roster-cols{grid-template-columns:1fr}
+  .roster-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:220px}
+  .lineup-body,.mode-both .body-split{padding:14px;gap:12px}
+  .subs-column{width:220px}
+}
+</style>
+</head>
+<body data-skin="pl">
+<div id="app"></div>
+
+<script>
+'use strict';
+
+/* ============================================================
+   QR CODE GENERATOR — inline, zero-dependency, byte mode, ECC M/Q
+   Bundled from qrcode-generator (MIT), adapted to emit QR SVGs.
+   ============================================================ */
+//---------------------------------------------------------------------
+//
+// QR Code Generator for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//  http://www.opensource.org/licenses/mit-license.php
+//
+// The word 'QR Code' is registered trademark of
+// DENSO WAVE INCORPORATED
+//  http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+
+var qrcode = function() {
+
+  //---------------------------------------------------------------------
+  // qrcode
+  //---------------------------------------------------------------------
+
+  /**
+   * qrcode
+   * @param typeNumber 1 to 40
+   * @param errorCorrectionLevel 'L','M','Q','H'
+   */
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
+        }
+        return modules;
+      }(_moduleCount);
+
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+
+      if (_typeNumber >= 7) {
+        setupTypeNumber(test);
+      }
+
+      if (_dataCache == null) {
+        _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      }
+
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+
+      for (var r = -1; r <= 7; r += 1) {
+
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+
+        for (var c = -1; c <= 7; c += 1) {
+
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+
+          if ( (0 <= r && r <= 6 && (c == 0 || c == 6) )
+              || (0 <= c && c <= 6 && (r == 0 || r == 6) )
+              || (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var getBestMaskPattern = function() {
+
+      var minLostPoint = 0;
+      var pattern = 0;
+
+      for (var i = 0; i < 8; i += 1) {
+
+        makeImpl(true, i);
+
+        var lostPoint = QRUtil.getLostPoint(_this);
+
+        if (i == 0 || minLostPoint > lostPoint) {
+          minLostPoint = lostPoint;
+          pattern = i;
+        }
+      }
+
+      return pattern;
+    };
+
+    var setupTimingPattern = function() {
+
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) {
+          continue;
+        }
+        _modules[r][6] = (r % 2 == 0);
+      }
+
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) {
+          continue;
+        }
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+
+      for (var i = 0; i < pos.length; i += 1) {
+
+        for (var j = 0; j < pos.length; j += 1) {
+
+          var row = pos[i];
+          var col = pos[j];
+
+          if (_modules[row][col] != null) {
+            continue;
+          }
+
+          for (var r = -2; r <= 2; r += 1) {
+
+            for (var c = -2; c <= 2; c += 1) {
+
+              if (r == -2 || r == 2 || c == -2 || c == 2
+                  || (r == 0 && c == 0) ) {
+                _modules[row + r][col + c] = true;
+              } else {
+                _modules[row + r][col + c] = false;
+              }
+            }
+          }
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+
+      // vertical
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 6) {
+          _modules[i][8] = mod;
+        } else if (i < 8) {
+          _modules[i + 1][8] = mod;
+        } else {
+          _modules[_moduleCount - 15 + i][8] = mod;
+        }
+      }
+
+      // horizontal
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 8) {
+          _modules[8][_moduleCount - i - 1] = mod;
+        } else if (i < 9) {
+          _modules[8][15 - i - 1 + 1] = mod;
+        } else {
+          _modules[8][15 - i - 1] = mod;
+        }
+      }
+
+      // fixed module
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+
+      var inc = -1;
+      var row = _moduleCount - 1;
+      var bitIndex = 7;
+      var byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+
+        if (col == 6) col -= 1;
+
+        while (true) {
+
+          for (var c = 0; c < 2; c += 1) {
+
+            if (_modules[row][col - c] == null) {
+
+              var dark = false;
+
+              if (byteIndex < data.length) {
+                dark = ( ( (data[byteIndex] >>> bitIndex) & 1) == 1);
+              }
+
+              var mask = maskFunc(row, col - c);
+
+              if (mask) {
+                dark = !dark;
+              }
+
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+
+              if (bitIndex == -1) {
+                byteIndex += 1;
+                bitIndex = 7;
+              }
+            }
+          }
+
+          row += inc;
+
+          if (row < 0 || _moduleCount <= row) {
+            row -= inc;
+            inc = -inc;
+            break;
+          }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+
+      var offset = 0;
+
+      var maxDcCount = 0;
+      var maxEcCount = 0;
+
+      var dcdata = new Array(rsBlocks.length);
+      var ecdata = new Array(rsBlocks.length);
+
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+
+        dcdata[r] = new Array(dcCount);
+
+        for (var i = 0; i < dcdata[r].length; i += 1) {
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        }
+        offset += dcCount;
+
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0)? modPoly.getAt(modIndex) : 0;
+        }
+      }
+
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalCodeCount += rsBlocks[i].totalCount;
+      }
+
+      var data = new Array(totalCodeCount);
+      var index = 0;
+
+      for (var i = 0; i < maxDcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < dcdata[r].length) {
+            data[index] = dcdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      for (var i = 0; i < maxEcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < ecdata[r].length) {
+            data[index] = ecdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+
+      var buffer = qrBitBuffer();
+
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+        data.write(buffer);
+      }
+
+      // calc num max data.
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalDataCount += rsBlocks[i].dataCount;
+      }
+
+      if (buffer.getLengthInBits() > totalDataCount * 8) {
+        throw 'code length overflow. ('
+          + buffer.getLengthInBits()
+          + '>'
+          + totalDataCount * 8
+          + ')';
+      }
+
+      // end code
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+        buffer.put(0, 4);
+      }
+
+      // padding
+      while (buffer.getLengthInBits() % 8 != 0) {
+        buffer.putBit(false);
+      }
+
+      // padding
+      while (true) {
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD0, 8);
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD1, 8);
+      }
+
+      return createBytes(buffer, rsBlocks);
+    };
+
+    _this.addData = function(data, mode) {
+
+      mode = mode || 'Byte';
+
+      var newData = null;
+
+      switch(mode) {
+      case 'Numeric' :
+        newData = qrNumber(data);
+        break;
+      case 'Alphanumeric' :
+        newData = qrAlphaNum(data);
+        break;
+      case 'Byte' :
+        newData = qr8BitByte(data);
+        break;
+      case 'Kanji' :
+        newData = qrKanji(data);
+        break;
+      default :
+        throw 'mode:' + mode;
+      }
+
+      _dataList.push(newData);
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
+        throw row + ',' + col;
+      }
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() {
+      return _moduleCount;
+    };
+
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+            data.write(buffer);
+          }
+
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) {
+            totalDataCount += rsBlocks[i].dataCount;
+          }
+
+          if (buffer.getLengthInBits() <= totalDataCount * 8) {
+            break;
+          }
+        }
+
+        _typeNumber = typeNumber;
+      }
+
+      makeImpl(false, getBestMaskPattern() );
+    };
+
+    _this.createTableTag = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var qrHtml = '';
+
+      qrHtml += '<table style="';
+      qrHtml += ' border-width: 0px; border-style: none;';
+      qrHtml += ' border-collapse: collapse;';
+      qrHtml += ' padding: 0px; margin: ' + margin + 'px;';
+      qrHtml += '">';
+      qrHtml += '<tbody>';
+
+      for (var r = 0; r < _this.getModuleCount(); r += 1) {
+
+        qrHtml += '<tr>';
+
+        for (var c = 0; c < _this.getModuleCount(); c += 1) {
+          qrHtml += '<td style="';
+          qrHtml += ' border-width: 0px; border-style: none;';
+          qrHtml += ' border-collapse: collapse;';
+          qrHtml += ' padding: 0px; margin: 0px;';
+          qrHtml += ' width: ' + cellSize + 'px;';
+          qrHtml += ' height: ' + cellSize + 'px;';
+          qrHtml += ' background-color: ';
+          qrHtml += _this.isDark(r, c)? '#000000' : '#ffffff';
+          qrHtml += ';';
+          qrHtml += '"/>';
+        }
+
+        qrHtml += '</tr>';
+      }
+
+      qrHtml += '</tbody>';
+      qrHtml += '</table>';
+
+      return qrHtml;
+    };
+
+    _this.createSvgTag = function(cellSize, margin, alt, title) {
+
+      var opts = {};
+      if (typeof arguments[0] == 'object') {
+        // Called by options.
+        opts = arguments[0];
+        // overwrite cellSize and margin.
+        cellSize = opts.cellSize;
+        margin = opts.margin;
+        alt = opts.alt;
+        title = opts.title;
+      }
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      // Compose alt property surrogate
+      alt = (typeof alt === 'string') ? {text: alt} : alt || {};
+      alt.text = alt.text || null;
+      alt.id = (alt.text) ? alt.id || 'qrcode-description' : null;
+
+      // Compose title property surrogate
+      title = (typeof title === 'string') ? {text: title} : title || {};
+      title.text = title.text || null;
+      title.id = (title.text) ? title.id || 'qrcode-title' : null;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var c, mc, r, mr, qrSvg='', rect;
+
+      rect = 'l' + cellSize + ',0 0,' + cellSize +
+        ' -' + cellSize + ',0 0,-' + cellSize + 'z ';
+
+      qrSvg += '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"';
+      qrSvg += !opts.scalable ? ' width="' + size + 'px" height="' + size + 'px"' : '';
+      qrSvg += ' viewBox="0 0 ' + size + ' ' + size + '" ';
+      qrSvg += ' preserveAspectRatio="xMinYMin meet"';
+      qrSvg += (title.text || alt.text) ? ' role="img" aria-labelledby="' +
+          escapeXml([title.id, alt.id].join(' ').trim() ) + '"' : '';
+      qrSvg += '>';
+      qrSvg += (title.text) ? '<title id="' + escapeXml(title.id) + '">' +
+          escapeXml(title.text) + '</title>' : '';
+      qrSvg += (alt.text) ? '<description id="' + escapeXml(alt.id) + '">' +
+          escapeXml(alt.text) + '</description>' : '';
+      qrSvg += '<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>';
+      qrSvg += '<path d="';
+
+      for (r = 0; r < _this.getModuleCount(); r += 1) {
+        mr = r * cellSize + margin;
+        for (c = 0; c < _this.getModuleCount(); c += 1) {
+          if (_this.isDark(r, c) ) {
+            mc = c*cellSize+margin;
+            qrSvg += 'M' + mc + ',' + mr + rect;
+          }
+        }
+      }
+
+      qrSvg += '" stroke="transparent" fill="black"/>';
+      qrSvg += '</svg>';
+
+      return qrSvg;
+    };
+
+    _this.createDataURL = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      return createDataURL(size, size, function(x, y) {
+        if (min <= x && x < max && min <= y && y < max) {
+          var c = Math.floor( (x - min) / cellSize);
+          var r = Math.floor( (y - min) / cellSize);
+          return _this.isDark(r, c)? 0 : 1;
+        } else {
+          return 1;
+        }
+      } );
+    };
+
+    _this.createImgTag = function(cellSize, margin, alt) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+
+      var img = '';
+      img += '<img';
+      img += '\u0020src="';
+      img += _this.createDataURL(cellSize, margin);
+      img += '"';
+      img += '\u0020width="';
+      img += size;
+      img += '"';
+      img += '\u0020height="';
+      img += size;
+      img += '"';
+      if (alt) {
+        img += '\u0020alt="';
+        img += escapeXml(alt);
+        img += '"';
+      }
+      img += '/>';
+
+      return img;
+    };
+
+    var escapeXml = function(s) {
+      var escaped = '';
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charAt(i);
+        switch(c) {
+        case '<': escaped += '&lt;'; break;
+        case '>': escaped += '&gt;'; break;
+        case '&': escaped += '&amp;'; break;
+        case '"': escaped += '&quot;'; break;
+        default : escaped += c; break;
+        }
+      }
+      return escaped;
+    };
+
+    var _createHalfASCII = function(margin) {
+      var cellSize = 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r1, r2, p;
+
+      var blocks = {
+        '██': '█',
+        '█ ': '▀',
+        ' █': '▄',
+        '  ': ' '
+      };
+
+      var blocksLastLineNoMargin = {
+        '██': '▀',
+        '█ ': '▀',
+        ' █': ' ',
+        '  ': ' '
+      };
+
+      var ascii = '';
+      for (y = 0; y < size; y += 2) {
+        r1 = Math.floor((y - min) / cellSize);
+        r2 = Math.floor((y + 1 - min) / cellSize);
+        for (x = 0; x < size; x += 1) {
+          p = '█';
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r1, Math.floor((x - min) / cellSize))) {
+            p = ' ';
+          }
+
+          if (min <= x && x < max && min <= y+1 && y+1 < max && _this.isDark(r2, Math.floor((x - min) / cellSize))) {
+            p += ' ';
+          }
+          else {
+            p += '█';
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          ascii += (margin < 1 && y+1 >= max) ? blocksLastLineNoMargin[p] : blocks[p];
+        }
+
+        ascii += '\n';
+      }
+
+      if (size % 2 && margin > 0) {
+        return ascii.substring(0, ascii.length - size - 1) + Array(size+1).join('▀');
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.createASCII = function(cellSize, margin) {
+      cellSize = cellSize || 1;
+
+      if (cellSize < 2) {
+        return _createHalfASCII(margin);
+      }
+
+      cellSize -= 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r, p;
+
+      var white = Array(cellSize+1).join('██');
+      var black = Array(cellSize+1).join('  ');
+
+      var ascii = '';
+      var line = '';
+      for (y = 0; y < size; y += 1) {
+        r = Math.floor( (y - min) / cellSize);
+        line = '';
+        for (x = 0; x < size; x += 1) {
+          p = 1;
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r, Math.floor((x - min) / cellSize))) {
+            p = 0;
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          line += p ? white : black;
+        }
+
+        for (r = 0; r < cellSize; r += 1) {
+          ascii += line + '\n';
+        }
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.renderTo2dContext = function(context, cellSize) {
+      cellSize = cellSize || 2;
+      var length = _this.getModuleCount();
+      for (var row = 0; row < length; row++) {
+        for (var col = 0; col < length; col++) {
+          context.fillStyle = _this.isDark(row, col) ? 'black' : 'white';
+          context.fillRect(col * cellSize, row * cellSize, cellSize, cellSize);
+        }
+      }
+    }
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrcode.stringToBytes
+  //---------------------------------------------------------------------
+
+  qrcode.stringToBytesFuncs = {
+    'default' : function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        bytes.push(c & 0xff);
+      }
+      return bytes;
+    }
+  };
+
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+
+  //---------------------------------------------------------------------
+  // qrcode.createStringToBytes
+  //---------------------------------------------------------------------
+
+  /**
+   * @param unicodeData base64 string of byte array.
+   * [16bit Unicode],[16bit Bytes], ...
+   * @param numChars
+   */
+  qrcode.createStringToBytes = function(unicodeData, numChars) {
+
+    // create conversion map.
+
+    var unicodeMap = function() {
+
+      var bin = base64DecodeInputStream(unicodeData);
+      var read = function() {
+        var b = bin.read();
+        if (b == -1) throw 'eof';
+        return b;
+      };
+
+      var count = 0;
+      var unicodeMap = {};
+      while (true) {
+        var b0 = bin.read();
+        if (b0 == -1) break;
+        var b1 = read();
+        var b2 = read();
+        var b3 = read();
+        var k = String.fromCharCode( (b0 << 8) | b1);
+        var v = (b2 << 8) | b3;
+        unicodeMap[k] = v;
+        count += 1;
+      }
+      if (count != numChars) {
+        throw count + ' != ' + numChars;
+      }
+
+      return unicodeMap;
+    }();
+
+    var unknownChar = '?'.charCodeAt(0);
+
+    return function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        if (c < 128) {
+          bytes.push(c);
+        } else {
+          var b = unicodeMap[s.charAt(i)];
+          if (typeof b == 'number') {
+            if ( (b & 0xff) == b) {
+              // 1byte
+              bytes.push(b);
+            } else {
+              // 2bytes
+              bytes.push(b >>> 8);
+              bytes.push(b & 0xff);
+            }
+          } else {
+            bytes.push(unknownChar);
+          }
+        }
+      }
+      return bytes;
+    };
+  };
+
+  //---------------------------------------------------------------------
+  // QRMode
+  //---------------------------------------------------------------------
+
+  var QRMode = {
+    MODE_NUMBER :    1 << 0,
+    MODE_ALPHA_NUM : 1 << 1,
+    MODE_8BIT_BYTE : 1 << 2,
+    MODE_KANJI :     1 << 3
+  };
+
+  //---------------------------------------------------------------------
+  // QRErrorCorrectionLevel
+  //---------------------------------------------------------------------
+
+  var QRErrorCorrectionLevel = {
+    L : 1,
+    M : 0,
+    Q : 3,
+    H : 2
+  };
+
+  //---------------------------------------------------------------------
+  // QRMaskPattern
+  //---------------------------------------------------------------------
+
+  var QRMaskPattern = {
+    PATTERN000 : 0,
+    PATTERN001 : 1,
+    PATTERN010 : 2,
+    PATTERN011 : 3,
+    PATTERN100 : 4,
+    PATTERN101 : 5,
+    PATTERN110 : 6,
+    PATTERN111 : 7
+  };
+
+  //---------------------------------------------------------------------
+  // QRUtil
+  //---------------------------------------------------------------------
+
+  var QRUtil = function() {
+
+    var PATTERN_POSITION_TABLE = [
+      [],
+      [6, 18],
+      [6, 22],
+      [6, 26],
+      [6, 30],
+      [6, 34],
+      [6, 22, 38],
+      [6, 24, 42],
+      [6, 26, 46],
+      [6, 28, 50],
+      [6, 30, 54],
+      [6, 32, 58],
+      [6, 34, 62],
+      [6, 26, 46, 66],
+      [6, 26, 48, 70],
+      [6, 26, 50, 74],
+      [6, 30, 54, 78],
+      [6, 30, 56, 82],
+      [6, 30, 58, 86],
+      [6, 34, 62, 90],
+      [6, 28, 50, 72, 94],
+      [6, 26, 50, 74, 98],
+      [6, 30, 54, 78, 102],
+      [6, 28, 54, 80, 106],
+      [6, 32, 58, 84, 110],
+      [6, 30, 58, 86, 114],
+      [6, 34, 62, 90, 118],
+      [6, 26, 50, 74, 98, 122],
+      [6, 30, 54, 78, 102, 126],
+      [6, 26, 52, 78, 104, 130],
+      [6, 30, 56, 82, 108, 134],
+      [6, 34, 60, 86, 112, 138],
+      [6, 30, 58, 86, 114, 142],
+      [6, 34, 62, 90, 118, 146],
+      [6, 30, 54, 78, 102, 126, 150],
+      [6, 24, 50, 76, 102, 128, 154],
+      [6, 28, 54, 80, 106, 132, 158],
+      [6, 32, 58, 84, 110, 136, 162],
+      [6, 26, 54, 82, 110, 138, 166],
+      [6, 30, 58, 86, 114, 142, 170]
+    ];
+    var G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+    var G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+    var G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+
+    var _this = {};
+
+    var getBCHDigit = function(data) {
+      var digit = 0;
+      while (data != 0) {
+        digit += 1;
+        data >>>= 1;
+      }
+      return digit;
+    };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
+        d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15) ) );
+      }
+      return ( (data << 10) | d) ^ G15_MASK;
+    };
+
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
+        d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18) ) );
+      }
+      return (data << 12) | d;
+    };
+
+    _this.getPatternPosition = function(typeNumber) {
+      return PATTERN_POSITION_TABLE[typeNumber - 1];
+    };
+
+    _this.getMaskFunction = function(maskPattern) {
+
+      switch (maskPattern) {
+
+      case QRMaskPattern.PATTERN000 :
+        return function(i, j) { return (i + j) % 2 == 0; };
+      case QRMaskPattern.PATTERN001 :
+        return function(i, j) { return i % 2 == 0; };
+      case QRMaskPattern.PATTERN010 :
+        return function(i, j) { return j % 3 == 0; };
+      case QRMaskPattern.PATTERN011 :
+        return function(i, j) { return (i + j) % 3 == 0; };
+      case QRMaskPattern.PATTERN100 :
+        return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 == 0; };
+      case QRMaskPattern.PATTERN101 :
+        return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case QRMaskPattern.PATTERN110 :
+        return function(i, j) { return ( (i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case QRMaskPattern.PATTERN111 :
+        return function(i, j) { return ( (i * j) % 3 + (i + j) % 2) % 2 == 0; };
+
+      default :
+        throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) {
+        a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0) );
+      }
+      return a;
+    };
+
+    _this.getLengthInBits = function(mode, type) {
+
+      if (1 <= type && type < 10) {
+
+        // 1 - 9
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 10;
+        case QRMode.MODE_ALPHA_NUM : return 9;
+        case QRMode.MODE_8BIT_BYTE : return 8;
+        case QRMode.MODE_KANJI     : return 8;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 27) {
+
+        // 10 - 26
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 12;
+        case QRMode.MODE_ALPHA_NUM : return 11;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 10;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 41) {
+
+        // 27 - 40
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 14;
+        case QRMode.MODE_ALPHA_NUM : return 13;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 12;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else {
+        throw 'type:' + type;
+      }
+    };
+
+    _this.getLostPoint = function(qrcode) {
+
+      var moduleCount = qrcode.getModuleCount();
+
+      var lostPoint = 0;
+
+      // LEVEL1
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount; col += 1) {
+
+          var sameCount = 0;
+          var dark = qrcode.isDark(row, col);
+
+          for (var r = -1; r <= 1; r += 1) {
+
+            if (row + r < 0 || moduleCount <= row + r) {
+              continue;
+            }
+
+            for (var c = -1; c <= 1; c += 1) {
+
+              if (col + c < 0 || moduleCount <= col + c) {
+                continue;
+              }
+
+              if (r == 0 && c == 0) {
+                continue;
+              }
+
+              if (dark == qrcode.isDark(row + r, col + c) ) {
+                sameCount += 1;
+              }
+            }
+          }
+
+          if (sameCount > 5) {
+            lostPoint += (3 + sameCount - 5);
+          }
+        }
+      };
+
+      // LEVEL2
+
+      for (var row = 0; row < moduleCount - 1; row += 1) {
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col) ) count += 1;
+          if (qrcode.isDark(row + 1, col) ) count += 1;
+          if (qrcode.isDark(row, col + 1) ) count += 1;
+          if (qrcode.isDark(row + 1, col + 1) ) count += 1;
+          if (count == 0 || count == 4) {
+            lostPoint += 3;
+          }
+        }
+      }
+
+      // LEVEL3
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount - 6; col += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row, col + 1)
+              &&  qrcode.isDark(row, col + 2)
+              &&  qrcode.isDark(row, col + 3)
+              &&  qrcode.isDark(row, col + 4)
+              && !qrcode.isDark(row, col + 5)
+              &&  qrcode.isDark(row, col + 6) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount - 6; row += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row + 1, col)
+              &&  qrcode.isDark(row + 2, col)
+              &&  qrcode.isDark(row + 3, col)
+              &&  qrcode.isDark(row + 4, col)
+              && !qrcode.isDark(row + 5, col)
+              &&  qrcode.isDark(row + 6, col) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      // LEVEL4
+
+      var darkCount = 0;
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount; row += 1) {
+          if (qrcode.isDark(row, col) ) {
+            darkCount += 1;
+          }
+        }
+      }
+
+      var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+      lostPoint += ratio * 10;
+
+      return lostPoint;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // QRMath
+  //---------------------------------------------------------------------
+
+  var QRMath = function() {
+
+    var EXP_TABLE = new Array(256);
+    var LOG_TABLE = new Array(256);
+
+    // initialize tables
+    for (var i = 0; i < 8; i += 1) {
+      EXP_TABLE[i] = 1 << i;
+    }
+    for (var i = 8; i < 256; i += 1) {
+      EXP_TABLE[i] = EXP_TABLE[i - 4]
+        ^ EXP_TABLE[i - 5]
+        ^ EXP_TABLE[i - 6]
+        ^ EXP_TABLE[i - 8];
+    }
+    for (var i = 0; i < 255; i += 1) {
+      LOG_TABLE[EXP_TABLE[i] ] = i;
+    }
+
+    var _this = {};
+
+    _this.glog = function(n) {
+
+      if (n < 1) {
+        throw 'glog(' + n + ')';
+      }
+
+      return LOG_TABLE[n];
+    };
+
+    _this.gexp = function(n) {
+
+      while (n < 0) {
+        n += 255;
+      }
+
+      while (n >= 256) {
+        n -= 255;
+      }
+
+      return EXP_TABLE[n];
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrPolynomial
+  //---------------------------------------------------------------------
+
+  function qrPolynomial(num, shift) {
+
+    if (typeof num.length == 'undefined') {
+      throw num.length + '/' + shift;
+    }
+
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) {
+        offset += 1;
+      }
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) {
+        _num[i] = num[i + offset];
+      }
+      return _num;
+    }();
+
+    var _this = {};
+
+    _this.getAt = function(index) {
+      return _num[index];
+    };
+
+    _this.getLength = function() {
+      return _num.length;
+    };
+
+    _this.multiply = function(e) {
+
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        for (var j = 0; j < e.getLength(); j += 1) {
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
+        }
+      }
+
+      return qrPolynomial(num, 0);
+    };
+
+    _this.mod = function(e) {
+
+      if (_this.getLength() - e.getLength() < 0) {
+        return _this;
+      }
+
+      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
+
+      var num = new Array(_this.getLength() );
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        num[i] = _this.getAt(i);
+      }
+
+      for (var i = 0; i < e.getLength(); i += 1) {
+        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
+      }
+
+      // recursive call
+      return qrPolynomial(num, 0).mod(e);
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // QRRSBlock
+  //---------------------------------------------------------------------
+
+  var QRRSBlock = function() {
+
+    var RS_BLOCK_TABLE = [
+
+      // L
+      // M
+      // Q
+      // H
+
+      // 1
+      [1, 26, 19],
+      [1, 26, 16],
+      [1, 26, 13],
+      [1, 26, 9],
+
+      // 2
+      [1, 44, 34],
+      [1, 44, 28],
+      [1, 44, 22],
+      [1, 44, 16],
+
+      // 3
+      [1, 70, 55],
+      [1, 70, 44],
+      [2, 35, 17],
+      [2, 35, 13],
+
+      // 4
+      [1, 100, 80],
+      [2, 50, 32],
+      [2, 50, 24],
+      [4, 25, 9],
+
+      // 5
+      [1, 134, 108],
+      [2, 67, 43],
+      [2, 33, 15, 2, 34, 16],
+      [2, 33, 11, 2, 34, 12],
+
+      // 6
+      [2, 86, 68],
+      [4, 43, 27],
+      [4, 43, 19],
+      [4, 43, 15],
+
+      // 7
+      [2, 98, 78],
+      [4, 49, 31],
+      [2, 32, 14, 4, 33, 15],
+      [4, 39, 13, 1, 40, 14],
+
+      // 8
+      [2, 121, 97],
+      [2, 60, 38, 2, 61, 39],
+      [4, 40, 18, 2, 41, 19],
+      [4, 40, 14, 2, 41, 15],
+
+      // 9
+      [2, 146, 116],
+      [3, 58, 36, 2, 59, 37],
+      [4, 36, 16, 4, 37, 17],
+      [4, 36, 12, 4, 37, 13],
+
+      // 10
+      [2, 86, 68, 2, 87, 69],
+      [4, 69, 43, 1, 70, 44],
+      [6, 43, 19, 2, 44, 20],
+      [6, 43, 15, 2, 44, 16],
+
+      // 11
+      [4, 101, 81],
+      [1, 80, 50, 4, 81, 51],
+      [4, 50, 22, 4, 51, 23],
+      [3, 36, 12, 8, 37, 13],
+
+      // 12
+      [2, 116, 92, 2, 117, 93],
+      [6, 58, 36, 2, 59, 37],
+      [4, 46, 20, 6, 47, 21],
+      [7, 42, 14, 4, 43, 15],
+
+      // 13
+      [4, 133, 107],
+      [8, 59, 37, 1, 60, 38],
+      [8, 44, 20, 4, 45, 21],
+      [12, 33, 11, 4, 34, 12],
+
+      // 14
+      [3, 145, 115, 1, 146, 116],
+      [4, 64, 40, 5, 65, 41],
+      [11, 36, 16, 5, 37, 17],
+      [11, 36, 12, 5, 37, 13],
+
+      // 15
+      [5, 109, 87, 1, 110, 88],
+      [5, 65, 41, 5, 66, 42],
+      [5, 54, 24, 7, 55, 25],
+      [11, 36, 12, 7, 37, 13],
+
+      // 16
+      [5, 122, 98, 1, 123, 99],
+      [7, 73, 45, 3, 74, 46],
+      [15, 43, 19, 2, 44, 20],
+      [3, 45, 15, 13, 46, 16],
+
+      // 17
+      [1, 135, 107, 5, 136, 108],
+      [10, 74, 46, 1, 75, 47],
+      [1, 50, 22, 15, 51, 23],
+      [2, 42, 14, 17, 43, 15],
+
+      // 18
+      [5, 150, 120, 1, 151, 121],
+      [9, 69, 43, 4, 70, 44],
+      [17, 50, 22, 1, 51, 23],
+      [2, 42, 14, 19, 43, 15],
+
+      // 19
+      [3, 141, 113, 4, 142, 114],
+      [3, 70, 44, 11, 71, 45],
+      [17, 47, 21, 4, 48, 22],
+      [9, 39, 13, 16, 40, 14],
+
+      // 20
+      [3, 135, 107, 5, 136, 108],
+      [3, 67, 41, 13, 68, 42],
+      [15, 54, 24, 5, 55, 25],
+      [15, 43, 15, 10, 44, 16],
+
+      // 21
+      [4, 144, 116, 4, 145, 117],
+      [17, 68, 42],
+      [17, 50, 22, 6, 51, 23],
+      [19, 46, 16, 6, 47, 17],
+
+      // 22
+      [2, 139, 111, 7, 140, 112],
+      [17, 74, 46],
+      [7, 54, 24, 16, 55, 25],
+      [34, 37, 13],
+
+      // 23
+      [4, 151, 121, 5, 152, 122],
+      [4, 75, 47, 14, 76, 48],
+      [11, 54, 24, 14, 55, 25],
+      [16, 45, 15, 14, 46, 16],
+
+      // 24
+      [6, 147, 117, 4, 148, 118],
+      [6, 73, 45, 14, 74, 46],
+      [11, 54, 24, 16, 55, 25],
+      [30, 46, 16, 2, 47, 17],
+
+      // 25
+      [8, 132, 106, 4, 133, 107],
+      [8, 75, 47, 13, 76, 48],
+      [7, 54, 24, 22, 55, 25],
+      [22, 45, 15, 13, 46, 16],
+
+      // 26
+      [10, 142, 114, 2, 143, 115],
+      [19, 74, 46, 4, 75, 47],
+      [28, 50, 22, 6, 51, 23],
+      [33, 46, 16, 4, 47, 17],
+
+      // 27
+      [8, 152, 122, 4, 153, 123],
+      [22, 73, 45, 3, 74, 46],
+      [8, 53, 23, 26, 54, 24],
+      [12, 45, 15, 28, 46, 16],
+
+      // 28
+      [3, 147, 117, 10, 148, 118],
+      [3, 73, 45, 23, 74, 46],
+      [4, 54, 24, 31, 55, 25],
+      [11, 45, 15, 31, 46, 16],
+
+      // 29
+      [7, 146, 116, 7, 147, 117],
+      [21, 73, 45, 7, 74, 46],
+      [1, 53, 23, 37, 54, 24],
+      [19, 45, 15, 26, 46, 16],
+
+      // 30
+      [5, 145, 115, 10, 146, 116],
+      [19, 75, 47, 10, 76, 48],
+      [15, 54, 24, 25, 55, 25],
+      [23, 45, 15, 25, 46, 16],
+
+      // 31
+      [13, 145, 115, 3, 146, 116],
+      [2, 74, 46, 29, 75, 47],
+      [42, 54, 24, 1, 55, 25],
+      [23, 45, 15, 28, 46, 16],
+
+      // 32
+      [17, 145, 115],
+      [10, 74, 46, 23, 75, 47],
+      [10, 54, 24, 35, 55, 25],
+      [19, 45, 15, 35, 46, 16],
+
+      // 33
+      [17, 145, 115, 1, 146, 116],
+      [14, 74, 46, 21, 75, 47],
+      [29, 54, 24, 19, 55, 25],
+      [11, 45, 15, 46, 46, 16],
+
+      // 34
+      [13, 145, 115, 6, 146, 116],
+      [14, 74, 46, 23, 75, 47],
+      [44, 54, 24, 7, 55, 25],
+      [59, 46, 16, 1, 47, 17],
+
+      // 35
+      [12, 151, 121, 7, 152, 122],
+      [12, 75, 47, 26, 76, 48],
+      [39, 54, 24, 14, 55, 25],
+      [22, 45, 15, 41, 46, 16],
+
+      // 36
+      [6, 151, 121, 14, 152, 122],
+      [6, 75, 47, 34, 76, 48],
+      [46, 54, 24, 10, 55, 25],
+      [2, 45, 15, 64, 46, 16],
+
+      // 37
+      [17, 152, 122, 4, 153, 123],
+      [29, 74, 46, 14, 75, 47],
+      [49, 54, 24, 10, 55, 25],
+      [24, 45, 15, 46, 46, 16],
+
+      // 38
+      [4, 152, 122, 18, 153, 123],
+      [13, 74, 46, 32, 75, 47],
+      [48, 54, 24, 14, 55, 25],
+      [42, 45, 15, 32, 46, 16],
+
+      // 39
+      [20, 147, 117, 4, 148, 118],
+      [40, 75, 47, 7, 76, 48],
+      [43, 54, 24, 22, 55, 25],
+      [10, 45, 15, 67, 46, 16],
+
+      // 40
+      [19, 148, 118, 6, 149, 119],
+      [18, 75, 47, 31, 76, 48],
+      [34, 54, 24, 34, 55, 25],
+      [20, 45, 15, 61, 46, 16]
+    ];
+
+    var qrRSBlock = function(totalCount, dataCount) {
+      var _this = {};
+      _this.totalCount = totalCount;
+      _this.dataCount = dataCount;
+      return _this;
+    };
+
+    var _this = {};
+
+    var getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
+
+      switch(errorCorrectionLevel) {
+      case QRErrorCorrectionLevel.L :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+      case QRErrorCorrectionLevel.M :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+      case QRErrorCorrectionLevel.Q :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+      case QRErrorCorrectionLevel.H :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+      default :
+        return undefined;
+      }
+    };
+
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+
+      var rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
+
+      if (typeof rsBlock == 'undefined') {
+        throw 'bad rs block @ typeNumber:' + typeNumber +
+            '/errorCorrectionLevel:' + errorCorrectionLevel;
+      }
+
+      var length = rsBlock.length / 3;
+
+      var list = [];
+
+      for (var i = 0; i < length; i += 1) {
+
+        var count = rsBlock[i * 3 + 0];
+        var totalCount = rsBlock[i * 3 + 1];
+        var dataCount = rsBlock[i * 3 + 2];
+
+        for (var j = 0; j < count; j += 1) {
+          list.push(qrRSBlock(totalCount, dataCount) );
+        }
+      }
+
+      return list;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrBitBuffer
+  //---------------------------------------------------------------------
+
+  var qrBitBuffer = function() {
+
+    var _buffer = [];
+    var _length = 0;
+
+    var _this = {};
+
+    _this.getBuffer = function() {
+      return _buffer;
+    };
+
+    _this.getAt = function(index) {
+      var bufIndex = Math.floor(index / 8);
+      return ( (_buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+    };
+
+    _this.put = function(num, length) {
+      for (var i = 0; i < length; i += 1) {
+        _this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+      }
+    };
+
+    _this.getLengthInBits = function() {
+      return _length;
+    };
+
+    _this.putBit = function(bit) {
+
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) {
+        _buffer.push(0);
+      }
+
+      if (bit) {
+        _buffer[bufIndex] |= (0x80 >>> (_length % 8) );
+      }
+
+      _length += 1;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrNumber
+  //---------------------------------------------------------------------
+
+  var qrNumber = function(data) {
+
+    var _mode = QRMode.MODE_NUMBER;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _data;
+
+      var i = 0;
+
+      while (i + 2 < data.length) {
+        buffer.put(strToNum(data.substring(i, i + 3) ), 10);
+        i += 3;
+      }
+
+      if (i < data.length) {
+        if (data.length - i == 1) {
+          buffer.put(strToNum(data.substring(i, i + 1) ), 4);
+        } else if (data.length - i == 2) {
+          buffer.put(strToNum(data.substring(i, i + 2) ), 7);
+        }
+      }
+    };
+
+    var strToNum = function(s) {
+      var num = 0;
+      for (var i = 0; i < s.length; i += 1) {
+        num = num * 10 + chatToNum(s.charAt(i) );
+      }
+      return num;
+    };
+
+    var chatToNum = function(c) {
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      }
+      throw 'illegal char :' + c;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrAlphaNum
+  //---------------------------------------------------------------------
+
+  var qrAlphaNum = function(data) {
+
+    var _mode = QRMode.MODE_ALPHA_NUM;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var s = _data;
+
+      var i = 0;
+
+      while (i + 1 < s.length) {
+        buffer.put(
+          getCode(s.charAt(i) ) * 45 +
+          getCode(s.charAt(i + 1) ), 11);
+        i += 2;
+      }
+
+      if (i < s.length) {
+        buffer.put(getCode(s.charAt(i) ), 6);
+      }
+    };
+
+    var getCode = function(c) {
+
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      } else if ('A' <= c && c <= 'Z') {
+        return c.charCodeAt(0) - 'A'.charCodeAt(0) + 10;
+      } else {
+        switch (c) {
+        case ' ' : return 36;
+        case '$' : return 37;
+        case '%' : return 38;
+        case '*' : return 39;
+        case '+' : return 40;
+        case '-' : return 41;
+        case '.' : return 42;
+        case '/' : return 43;
+        case ':' : return 44;
+        default :
+          throw 'illegal char :' + c;
+        }
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qr8BitByte
+  //---------------------------------------------------------------------
+
+  var qr8BitByte = function(data) {
+
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _data = data;
+    var _bytes = qrcode.stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _bytes.length;
+    };
+
+    _this.write = function(buffer) {
+      for (var i = 0; i < _bytes.length; i += 1) {
+        buffer.put(_bytes[i], 8);
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrKanji
+  //---------------------------------------------------------------------
+
+  var qrKanji = function(data) {
+
+    var _mode = QRMode.MODE_KANJI;
+    var _data = data;
+
+    var stringToBytes = qrcode.stringToBytesFuncs['SJIS'];
+    if (!stringToBytes) {
+      throw 'sjis not supported.';
+    }
+    !function(c, code) {
+      // self test for sjis support.
+      var test = stringToBytes(c);
+      if (test.length != 2 || ( (test[0] << 8) | test[1]) != code) {
+        throw 'sjis not supported.';
+      }
+    }('\u53cb', 0x9746);
+
+    var _bytes = stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return ~~(_bytes.length / 2);
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _bytes;
+
+      var i = 0;
+
+      while (i + 1 < data.length) {
+
+        var c = ( (0xff & data[i]) << 8) | (0xff & data[i + 1]);
+
+        if (0x8140 <= c && c <= 0x9FFC) {
+          c -= 0x8140;
+        } else if (0xE040 <= c && c <= 0xEBBF) {
+          c -= 0xC140;
+        } else {
+          throw 'illegal char at ' + (i + 1) + '/' + c;
+        }
+
+        c = ( (c >>> 8) & 0xff) * 0xC0 + (c & 0xff);
+
+        buffer.put(c, 13);
+
+        i += 2;
+      }
+
+      if (i < data.length) {
+        throw 'illegal char at ' + (i + 1);
+      }
+    };
+
+    return _this;
+  };
+
+  //=====================================================================
+  // GIF Support etc.
+  //
+
+  //---------------------------------------------------------------------
+  // byteArrayOutputStream
+  //---------------------------------------------------------------------
+
+  var byteArrayOutputStream = function() {
+
+    var _bytes = [];
+
+    var _this = {};
+
+    _this.writeByte = function(b) {
+      _bytes.push(b & 0xff);
+    };
+
+    _this.writeShort = function(i) {
+      _this.writeByte(i);
+      _this.writeByte(i >>> 8);
+    };
+
+    _this.writeBytes = function(b, off, len) {
+      off = off || 0;
+      len = len || b.length;
+      for (var i = 0; i < len; i += 1) {
+        _this.writeByte(b[i + off]);
+      }
+    };
+
+    _this.writeString = function(s) {
+      for (var i = 0; i < s.length; i += 1) {
+        _this.writeByte(s.charCodeAt(i) );
+      }
+    };
+
+    _this.toByteArray = function() {
+      return _bytes;
+    };
+
+    _this.toString = function() {
+      var s = '';
+      s += '[';
+      for (var i = 0; i < _bytes.length; i += 1) {
+        if (i > 0) {
+          s += ',';
+        }
+        s += _bytes[i];
+      }
+      s += ']';
+      return s;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64EncodeOutputStream
+  //---------------------------------------------------------------------
+
+  var base64EncodeOutputStream = function() {
+
+    var _buffer = 0;
+    var _buflen = 0;
+    var _length = 0;
+    var _base64 = '';
+
+    var _this = {};
+
+    var writeEncoded = function(b) {
+      _base64 += String.fromCharCode(encode(b & 0x3f) );
+    };
+
+    var encode = function(n) {
+      if (n < 0) {
+        // error.
+      } else if (n < 26) {
+        return 0x41 + n;
+      } else if (n < 52) {
+        return 0x61 + (n - 26);
+      } else if (n < 62) {
+        return 0x30 + (n - 52);
+      } else if (n == 62) {
+        return 0x2b;
+      } else if (n == 63) {
+        return 0x2f;
+      }
+      throw 'n:' + n;
+    };
+
+    _this.writeByte = function(n) {
+
+      _buffer = (_buffer << 8) | (n & 0xff);
+      _buflen += 8;
+      _length += 1;
+
+      while (_buflen >= 6) {
+        writeEncoded(_buffer >>> (_buflen - 6) );
+        _buflen -= 6;
+      }
+    };
+
+    _this.flush = function() {
+
+      if (_buflen > 0) {
+        writeEncoded(_buffer << (6 - _buflen) );
+        _buffer = 0;
+        _buflen = 0;
+      }
+
+      if (_length % 3 != 0) {
+        // padding
+        var padlen = 3 - _length % 3;
+        for (var i = 0; i < padlen; i += 1) {
+          _base64 += '=';
+        }
+      }
+    };
+
+    _this.toString = function() {
+      return _base64;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64DecodeInputStream
+  //---------------------------------------------------------------------
+
+  var base64DecodeInputStream = function(str) {
+
+    var _str = str;
+    var _pos = 0;
+    var _buffer = 0;
+    var _buflen = 0;
+
+    var _this = {};
+
+    _this.read = function() {
+
+      while (_buflen < 8) {
+
+        if (_pos >= _str.length) {
+          if (_buflen == 0) {
+            return -1;
+          }
+          throw 'unexpected end of file./' + _buflen;
+        }
+
+        var c = _str.charAt(_pos);
+        _pos += 1;
+
+        if (c == '=') {
+          _buflen = 0;
+          return -1;
+        } else if (c.match(/^\s$/) ) {
+          // ignore if whitespace.
+          continue;
+        }
+
+        _buffer = (_buffer << 6) | decode(c.charCodeAt(0) );
+        _buflen += 6;
+      }
+
+      var n = (_buffer >>> (_buflen - 8) ) & 0xff;
+      _buflen -= 8;
+      return n;
+    };
+
+    var decode = function(c) {
+      if (0x41 <= c && c <= 0x5a) {
+        return c - 0x41;
+      } else if (0x61 <= c && c <= 0x7a) {
+        return c - 0x61 + 26;
+      } else if (0x30 <= c && c <= 0x39) {
+        return c - 0x30 + 52;
+      } else if (c == 0x2b) {
+        return 62;
+      } else if (c == 0x2f) {
+        return 63;
+      } else {
+        throw 'c:' + c;
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // gifImage (B/W)
+  //---------------------------------------------------------------------
+
+  var gifImage = function(width, height) {
+
+    var _width = width;
+    var _height = height;
+    var _data = new Array(width * height);
+
+    var _this = {};
+
+    _this.setPixel = function(x, y, pixel) {
+      _data[y * _width + x] = pixel;
+    };
+
+    _this.write = function(out) {
+
+      //---------------------------------
+      // GIF Signature
+
+      out.writeString('GIF87a');
+
+      //---------------------------------
+      // Screen Descriptor
+
+      out.writeShort(_width);
+      out.writeShort(_height);
+
+      out.writeByte(0x80); // 2bit
+      out.writeByte(0);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Global Color Map
+
+      // black
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+
+      // white
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+
+      //---------------------------------
+      // Image Descriptor
+
+      out.writeString(',');
+      out.writeShort(0);
+      out.writeShort(0);
+      out.writeShort(_width);
+      out.writeShort(_height);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Local Color Map
+
+      //---------------------------------
+      // Raster Data
+
+      var lzwMinCodeSize = 2;
+      var raster = getLZWRaster(lzwMinCodeSize);
+
+      out.writeByte(lzwMinCodeSize);
+
+      var offset = 0;
+
+      while (raster.length - offset > 255) {
+        out.writeByte(255);
+        out.writeBytes(raster, offset, 255);
+        offset += 255;
+      }
+
+      out.writeByte(raster.length - offset);
+      out.writeBytes(raster, offset, raster.length - offset);
+      out.writeByte(0x00);
+
+      //---------------------------------
+      // GIF Terminator
+      out.writeString(';');
+    };
+
+    var bitOutputStream = function(out) {
+
+      var _out = out;
+      var _bitLength = 0;
+      var _bitBuffer = 0;
+
+      var _this = {};
+
+      _this.write = function(data, length) {
+
+        if ( (data >>> length) != 0) {
+          throw 'length over';
+        }
+
+        while (_bitLength + length >= 8) {
+          _out.writeByte(0xff & ( (data << _bitLength) | _bitBuffer) );
+          length -= (8 - _bitLength);
+          data >>>= (8 - _bitLength);
+          _bitBuffer = 0;
+          _bitLength = 0;
+        }
+
+        _bitBuffer = (data << _bitLength) | _bitBuffer;
+        _bitLength = _bitLength + length;
+      };
+
+      _this.flush = function() {
+        if (_bitLength > 0) {
+          _out.writeByte(_bitBuffer);
+        }
+      };
+
+      return _this;
+    };
+
+    var getLZWRaster = function(lzwMinCodeSize) {
+
+      var clearCode = 1 << lzwMinCodeSize;
+      var endCode = (1 << lzwMinCodeSize) + 1;
+      var bitLength = lzwMinCodeSize + 1;
+
+      // Setup LZWTable
+      var table = lzwTable();
+
+      for (var i = 0; i < clearCode; i += 1) {
+        table.add(String.fromCharCode(i) );
+      }
+      table.add(String.fromCharCode(clearCode) );
+      table.add(String.fromCharCode(endCode) );
+
+      var byteOut = byteArrayOutputStream();
+      var bitOut = bitOutputStream(byteOut);
+
+      // clear code
+      bitOut.write(clearCode, bitLength);
+
+      var dataIndex = 0;
+
+      var s = String.fromCharCode(_data[dataIndex]);
+      dataIndex += 1;
+
+      while (dataIndex < _data.length) {
+
+        var c = String.fromCharCode(_data[dataIndex]);
+        dataIndex += 1;
+
+        if (table.contains(s + c) ) {
+
+          s = s + c;
+
+        } else {
+
+          bitOut.write(table.indexOf(s), bitLength);
+
+          if (table.size() < 0xfff) {
+
+            if (table.size() == (1 << bitLength) ) {
+              bitLength += 1;
+            }
+
+            table.add(s + c);
+          }
+
+          s = c;
+        }
+      }
+
+      bitOut.write(table.indexOf(s), bitLength);
+
+      // end code
+      bitOut.write(endCode, bitLength);
+
+      bitOut.flush();
+
+      return byteOut.toByteArray();
+    };
+
+    var lzwTable = function() {
+
+      var _map = {};
+      var _size = 0;
+
+      var _this = {};
+
+      _this.add = function(key) {
+        if (_this.contains(key) ) {
+          throw 'dup key:' + key;
+        }
+        _map[key] = _size;
+        _size += 1;
+      };
+
+      _this.size = function() {
+        return _size;
+      };
+
+      _this.indexOf = function(key) {
+        return _map[key];
+      };
+
+      _this.contains = function(key) {
+        return typeof _map[key] != 'undefined';
+      };
+
+      return _this;
+    };
+
+    return _this;
+  };
+
+  var createDataURL = function(width, height, getPixel) {
+    var gif = gifImage(width, height);
+    for (var y = 0; y < height; y += 1) {
+      for (var x = 0; x < width; x += 1) {
+        gif.setPixel(x, y, getPixel(x, y) );
+      }
+    }
+
+    var b = byteArrayOutputStream();
+    gif.write(b);
+
+    var base64 = base64EncodeOutputStream();
+    var bytes = b.toByteArray();
+    for (var i = 0; i < bytes.length; i += 1) {
+      base64.writeByte(bytes[i]);
+    }
+    base64.flush();
+
+    return 'data:image/gif;base64,' + base64;
+  };
+
+  //---------------------------------------------------------------------
+  // returns qrcode function.
+
+  return qrcode;
+}();
+
+// multibyte support
+!function() {
+
+  qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+    // http://stackoverflow.com/questions/18729405/how-to-convert-utf8-string-to-byte-array
+    function toUTF8Array(str) {
+      var utf8 = [];
+      for (var i=0; i < str.length; i++) {
+        var charcode = str.charCodeAt(i);
+        if (charcode < 0x80) utf8.push(charcode);
+        else if (charcode < 0x800) {
+          utf8.push(0xc0 | (charcode >> 6),
+              0x80 | (charcode & 0x3f));
+        }
+        else if (charcode < 0xd800 || charcode >= 0xe000) {
+          utf8.push(0xe0 | (charcode >> 12),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+        // surrogate pair
+        else {
+          i++;
+          // UTF-16 encodes 0x10000-0x10FFFF by
+          // subtracting 0x10000 and splitting the
+          // 20 bits of 0x0-0xFFFFF into two halves
+          charcode = 0x10000 + (((charcode & 0x3ff)<<10)
+            | (str.charCodeAt(i) & 0x3ff));
+          utf8.push(0xf0 | (charcode >>18),
+              0x80 | ((charcode>>12) & 0x3f),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+      }
+      return utf8;
+    }
+    return toUTF8Array(s);
+  };
+
+}();
+
+(function (factory) {
+  if (typeof define === 'function' && define.amd) {
+      define([], factory);
+  } else if (typeof exports === 'object') {
+      
+  }
+}(function () {
+    return qrcode;
+}));
+
+function qrToSvg(text, opts={}){
+  const ecl=String(opts.ecc||opts.ecl||'M').toUpperCase();
+  if(ecl!=='M'&&ecl!=='Q') throw new Error('QR ECC must be M or Q');
+  const cell=Number(opts.cell||opts.scale||6), quiet=opts.quiet==null?4:Number(opts.quiet);
+  const qr=qrcode(0,ecl);
+  qr.addData(String(text));
+  qr.make();
+  const n=qr.getModuleCount(), dim=(n+quiet*2)*cell;
+  let path='';
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(qr.isDark(r,c)) path+=`M${(c+quiet)*cell},${(r+quiet)*cell}h${cell}v${cell}h-${cell}z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" width="${dim}" height="${dim}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="${dim}" height="${dim}" fill="#fff"/><path fill="#000" d="${path}"/></svg>`;
+}
+const QR={svg:(text,opts={})=>qrToSvg(text,opts)};
+
+/* ============================================================
+   STATE + SYNC ENGINE
+   ============================================================ */
+const SEARCH = new URLSearchParams(location.search);
+const IS_OBS = SEARCH.get('obs') === '1';
+const IS_PHONE = SEARCH.get('mode') === 'phone';
+const IS_FILE = location.protocol === 'file:';
+const MODE = IS_OBS ? 'obs' : IS_PHONE ? 'phone' : 'director';
+
+const DEVICE_ID = (() => {
+  try { const v = localStorage.getItem('pitchcast-device-id'); if(v) return v; const id = crypto.randomUUID(); localStorage.setItem('pitchcast-device-id',id); return id; }
+  catch { return 'dev-'+Math.random().toString(36).slice(2); }
+})();
+const DEVICE_LABEL = (() => {
+  const base = MODE === 'phone' ? 'Phone spotter' : MODE === 'obs' ? 'OBS source' : 'Director deck';
+  try { return localStorage.getItem('pitchcast-device-label') || base; } catch { return base; }
+})();
+
+function defaultState(){
+  const hXI=[['1','Ederson','GK'],['2','Walker','RB'],['3','Dias','CB'],['4','Stones','CB'],['5','Ake','LB'],['6','Rodri','DM'],['7','Foden','CM'],['8','De Bruyne','AM'],['9','Haaland','ST'],['10','Grealish','LW'],['11','Sterling','RW']].map(([num,name,pos])=>({num,name,pos}));
+  const aXI=[['1','Courtois','GK'],['2','Carvajal','RB'],['3','Rudiger','CB'],['4','Alaba','CB'],['5','Mendy','LB'],['6','Tchouameni','DM'],['7','Valverde','CM'],['8','Bellingham','AM'],['9','Vinicius','LW'],['10','Rodrygo','RW'],['11','Mbappe','ST']].map(([num,name,pos])=>({num,name,pos}));
+  const hBench=[['12','Ortega','GK'],['19','Gvardiol','CB'],['16','Kovacic','CM'],['17','Foden','RW']].map(([num,name,pos])=>({num,name,pos}));
+  const aBench=[['13','Lunin','GK'],['17','Lucas Vazquez','RB'],['12','Camavinga','CM'],['7','Brahim Diaz','AM']].map(([num,name,pos])=>({num,name,pos}));
+  const legacy=(list)=>list.map(p=>({number:p.num,name:p.name,position:p.pos}));
+  return {
+    scores:{home:0,away:0},
+    teamNames:{home:'HOME TEAM',away:'AWAY TEAM'},
+    abbreviations:{home:'HOM',away:'AWY'},
+    logos:{home:'',away:''},
+    kitColors:{home:{primary:'#0b1f3a',secondary:'#ffffff'},away:{primary:'#c8102e',secondary:'#ffffff'}},
+    activeTheme:'pl',
+    skin:{bg:'',fg:'',accent:'',accent2:''},
+    clockSeconds:0, period:'1ST', stoppageTime:0, clockRunning:false,
+    clockBaseSeconds:0, clockStartedAt:null, serverNow:Date.now(),
+    lineupFormation:{home:'4-3-3',away:'4-2-3-1'},
+    lineups:{home:legacy(hXI),away:legacy(aXI)},
+    bench:{home:legacy(hBench),away:legacy(aBench)},
+    home:{xi:hXI,bench:hBench,formation:'4-3-3',kitPattern:'solid',manager:''},
+    away:{xi:aXI,bench:aBench,formation:'4-2-3-1',kitPattern:'solid',manager:''},
+    manager:{home:'',away:''},
+    kitPattern:{home:'solid',away:'solid'},
+    lineupView:'home',
+    autoUpdateLineup:true,
+    eventAssets:{goalStinger:{home:'',away:''}},
+    stats:{possession:{home:50,away:50},shots:{home:0,away:0},shotsOnTarget:{home:0,away:0},corners:{home:0,away:0},fouls:{home:0,away:0},offsides:{home:0,away:0},yellowCards:{home:0,away:0},redCards:{home:0,away:0},saves:{home:0,away:0}},
+    activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,lineup:false,stats:false,scoreboard:true},
+    lastEvent:null,updatedAt:new Date().toISOString()
+  };
+}
+function isObj(v){ return v!==null && typeof v==='object' && !Array.isArray(v); }
+function deepMerge(target,source){
+  if(!isObj(source)) return source;
+  const out=isObj(target)?{...target}:{};
+  for(const [k,v] of Object.entries(source)){
+    if(isObj(v)&&isObj(out[k])) out[k]=deepMerge(out[k],v);
+    else if(Array.isArray(v)) out[k]=v.map(x=>isObj(x)?deepMerge({},x):x);
+    else out[k]=v;
+  }
+  return out;
+}
+
+let state = defaultState();
+let presence = {count:IS_FILE?1:0,devices:[]};
+let connection = {status:IS_FILE?'local':'reconnecting',channel:null,ws:null,retryTimer:null,peers:new Set(),attempt:0};
+
+function normalizeRemoteState(payload){
+  const {__init,...rest}=payload||{};
+  const patch={...rest};
+  for(const side of ['home','away']){
+    const xi=payload[side]?.xi?.length?payload[side].xi:(Array.isArray(payload.lineups?.[side])&&payload.lineups[side].length?payload.lineups[side]:defaultState()[side].xi);
+    const bench=payload[side]?.bench?.length?payload[side].bench:(Array.isArray(payload.bench?.[side])&&payload.bench[side].length?payload.bench[side]:defaultState()[side].bench);
+    patch[side]={...(payload[side]||{}),xi,bench};
+    if(Array.isArray(xi)) patch.lineups={...(patch.lineups||{}),[side]:xi.map(p=>({number:p.num??p.number,name:p.name,position:p.pos??p.position}))};
+    if(Array.isArray(bench)) patch.bench={...(patch.bench||{}),[side]:bench.map(p=>({number:p.num??p.number,name:p.name,position:p.pos??p.position}))};
+  }
+  return patch;
+}
+function applyRemote(payload,forceInit=false){
+  if(!isObj(payload)) return;
+  state = deepMerge(state,(forceInit||payload.__init)?normalizeRemoteState(payload):payload);
+  render();
+}
+
+class SyncEngine {
+  constructor(){
+    if(IS_FILE) this.initBroadcastOnly(); else this.connectWS();
+    window.addEventListener('beforeunload',()=>{ try{this.bc?.close();}catch{} });
+  }
+  initBroadcastOnly(){
+    connection.status='local';
+    this.bc = new BroadcastChannel('pitchcast_sync');
+    this.bc.onmessage = (ev)=>{
+      const m=ev.data; if(!isObj(m)||m.senderId===DEVICE_ID) return;
+      if(m.type==='INIT_STATE'||m.type==='UPDATE_STATE'||m.type==='TRIGGER_EVENT') applyRemote(m.payload,m.type==='INIT_STATE');
+      if(m.type==='PRESENCE_REQUEST') this.bc.postMessage({type:'PRESENCE',senderId:DEVICE_ID,payload:{count:1,devices:[{id:DEVICE_ID,mode:MODE,label:DEVICE_LABEL}]}});
+    };
+    this.bc.postMessage({type:'PRESENCE_REQUEST',senderId:DEVICE_ID});
+    renderBadge();
+  }
+  connectWS(){
+    clearTimeout(connection.retryTimer);
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    let ws;
+    try { ws = new WebSocket(`${proto}//${window.location.host}`); }
+    catch { this.scheduleReconnect(); return; }
+    connection.ws = ws;
+    ws.onopen = ()=>{
+      connection.attempt=0; connection.status='live';
+      ws.send(JSON.stringify({type:'HELLO',payload:{id:DEVICE_ID,mode:MODE,label:DEVICE_LABEL}}));
+      try {
+        this.bc = this.bc || new BroadcastChannel('pitchcast_sync');
+        this.bc.onmessage = (ev)=>{
+          const m=ev.data; if(!isObj(m)||m.senderId===DEVICE_ID) return;
+          if(m.type==='PRESENCE_REQUEST') this.bc.postMessage({type:'PRESENCE',senderId:DEVICE_ID,payload:presence});
+        };
+      } catch {}
+      renderBadge();
+    };
+    ws.onmessage = (ev)=>{
+      let m; try{ m=JSON.parse(ev.data); }catch{ return; }
+      if(m.type==='INIT_STATE'){ applyRemote({...m.payload,__init:true}); }
+      else if(m.type==='UPDATE_STATE'||m.type==='TRIGGER_EVENT'){ applyRemote(m.payload); }
+      else if(m.type==='PRESENCE'){ presence=m.payload||presence; renderBadge(); }
+      else if(m.type==='ERROR'){ console.warn('[pitchcast]',m.payload?.message); }
+    };
+    ws.onerror = ()=>{ /* onclose handles retry */ };
+    ws.onclose = ()=>{
+      connection.ws=null;
+      connection.status='reconnecting';
+      renderBadge();
+      // Local file fallback if the server disappears: keep tabs in sync via BroadcastChannel.
+      try {
+        this.bc = this.bc || new BroadcastChannel('pitchcast_sync');
+        this.bc.onmessage = (ev)=>{
+          const m=ev.data; if(!isObj(m)||m.senderId===DEVICE_ID) return;
+          if(m.type==='INIT_STATE'||m.type==='UPDATE_STATE'||m.type==='TRIGGER_EVENT') applyRemote(m.payload,m.type==='INIT_STATE');
+          else if(m.type==='PRESENCE'){ presence=m.payload||presence; renderBadge(); }
+          else if(m.type==='PRESENCE_REQUEST') this.bc.postMessage({type:'PRESENCE',senderId:DEVICE_ID,payload:presence});
+        };
+        this.bc.postMessage({type:'PRESENCE_REQUEST',senderId:DEVICE_ID});
+      } catch {}
+      this.scheduleReconnect();
+    };
+  }
+  scheduleReconnect(){
+    clearTimeout(connection.retryTimer);
+    connection.status='reconnecting'; renderBadge();
+    connection.attempt++;
+    connection.retryTimer=setTimeout(()=>this.connectWS(),2000);
+  }
+  send(type,payload,opts={}){
+    if(opts.localOnly){ applyRemote(payload); return; }
+    if(type==='TRIGGER_EVENT'&&payload?.overlay){
+      // Mirror the server's overlay bookkeeping locally so the sender previews instantly.
+      payload={...payload,activeOverlayTriggers:{[payload.overlay]:{...payload,exiting:false}}};
+    }
+    const msg={type,payload,clientId:DEVICE_ID};
+    if(connection.ws && connection.ws.readyState===WebSocket.OPEN){
+      connection.ws.send(JSON.stringify(msg));
+      applyRemote(payload); // instant local feedback; server echoes to other clients only
+    } else {
+      applyRemote(payload);
+      try { this.bc?.postMessage({...msg,senderId:DEVICE_ID}); } catch {}
+    }
+  }
+  update(patch){ this.send('UPDATE_STATE',patch); }
+  trigger(payload){ this.send('TRIGGER_EVENT',payload); }
+}
+const sync = new SyncEngine();
+
+function renderBadge(){
+  const live = connection.status==='live', local = connection.status==='local';
+  const label = live?'LIVE SYNCED':local?'LOCAL FALLBACK':'RECONNECTING';
+  const count = live ? Math.max(1,presence.count||0) : (local?Math.max(1,presence.count||1):0);
+  document.querySelectorAll('[data-sync-badge]').forEach(el=>{
+    el.className = 'sync-badge '+(live?'is-live':local?'is-local':'');
+    el.innerHTML = `<i class="sync-dot"></i><span>${label}</span><span class="sync-count">${count>0?count+' device'+(count===1?'':'s'):''}</span>`;
+  });
+}
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+const $ = (sel,root=document)=>root.querySelector(sel);
+const $$ = (sel,root=document)=>[...root.querySelectorAll(sel)];
+const esc = (s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtClock = (sec)=>{ const s=Math.max(0,Math.floor(Number(sec)||0)); return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; };
+const abbrev = (side)=>String(state.abbreviations?.[side]||'???').slice(0,3).toUpperCase();
+const kit = (side)=>state.kitColors?.[side]||{primary:'#0b1f3a',secondary:'#fff'};
+function badge(side,cls=''){
+  const logo=state.logos?.[side];
+  const c=kit(side);
+  return `<div class="${cls}" style="background:linear-gradient(145deg,${esc(c.primary)},${esc(c.secondary)})">${logo?`<img src="${esc(logo)}" alt="${esc(abbrev(side))} logo">`:esc(abbrev(side))}</div>`;
+}
+function teamColor(side){ return kit(side).primary; }
+function applySkin(){
+  const map={pl:{bg:'#37003c',fg:'#fff',accent:'#00ff85',accent2:'#e90052'},laliga:{bg:'#ff4b44',fg:'#fff',accent:'#ffd100',accent2:'#fff'},ucl:{bg:'#0b123c',fg:'#fff',accent:'#3ea6ff',accent2:'#d7e8ff'},custom:{bg:'#111827',fg:'#fff',accent:'#4cc9ff',accent2:'#ffcf5a'}};
+  const s=map[state.activeTheme]||map.pl;
+  const custom=state.skin||{};
+  document.body.dataset.skin = state.activeTheme||'pl';
+  document.documentElement.style.setProperty('--skin-bg',custom.bg||s.bg);
+  document.documentElement.style.setProperty('--skin-fg',custom.fg||s.fg);
+  document.documentElement.style.setProperty('--skin-accent',custom.accent||s.accent);
+  document.documentElement.style.setProperty('--skin-accent2',custom.accent2||s.accent2);
+  document.documentElement.style.setProperty('--home',teamColor('home'));
+  document.documentElement.style.setProperty('--away',teamColor('away'));
+}
+
+const FORMATIONS = {
+  '4-3-3': [[50,88],[18,72],[41,76],[59,76],[82,72],[25,52],[50,44],[75,52],[14,22],[50,26],[86,22]],
+  '4-2-3-1': [[50,88],[16,72],[41,76],[59,76],[84,72],[38,55],[62,55],[20,35],[50,38],[80,35],[50,16]],
+  '4-4-2': [[50,88],[15,72],[41,76],[59,76],[85,72],[15,45],[41,45],[59,45],[85,45],[38,20],[62,20]],
+  '3-5-2': [[50,88],[25,74],[50,78],[75,74],[12,45],[32,52],[50,40],[68,52],[88,45],[38,18],[62,18]],
+  '5-3-2': [[50,88],[12,72],[32,76],[50,80],[68,76],[88,72],[25,50],[50,44],[75,50],[38,18],[62,18]]
+};
+
+/* ---------------- Roster + graphics helpers ---------------- */
+const KIT_PATTERNS = new Set(['solid','stripes','hoops','halves']);
+let jerseySeq = 0;
+const layerHtml = {};
+const minuteNow = ()=>`${Math.floor((Number(state.clockSeconds)||0)/60)+1}'`;
+
+function formationFor(side){
+  return String(state[side]?.formation || state.lineupFormation?.[side] || '4-3-3');
+}
+function patternFor(side){
+  const p=state[side]?.kitPattern || state.kitPattern?.[side] || 'solid';
+  return KIT_PATTERNS.has(p)?p:'solid';
+}
+function managerName(side){
+  return String(state[side]?.manager || state.manager?.[side] || '');
+}
+function normPlayer(p={},i=0,side='home'){
+  const point=(FORMATIONS[formationFor(side)]||FORMATIONS['4-3-3'])[i]||[50,50];
+  const num=p.num ?? p.number ?? '';
+  return {
+    num:num===''||num==null?'':String(num),
+    name:String(p.name??''),
+    pos:String(p.pos??p.position??''),
+    // Formation points are authoritative so switching formation repositions the XI.
+    x:point[0],
+    y:point[1],
+    captain:!!p.captain,
+    yellow:Math.max(0,Number(p.yellow)||0),
+    red:Math.max(0,Number(p.red)||0),
+  };
+}
+function roster(side){
+  const raw=(state[side]?.xi?.length?state[side].xi:(state.lineups?.[side]||[]));
+  return raw.slice(0,11).map((p,i)=>normPlayer(p,i,side));
+}
+function benchRoster(side){
+  const raw=(state[side]?.bench?.length?state[side].bench:(state.bench?.[side]||[]));
+  return raw.map((p,i)=>normPlayer(p,i,side));
+}
+function legacyPlayer(p){ return {number:p.num,name:p.name,position:p.pos}; }
+function rosterPatch(side,xi,bench){
+  const cleanXi=xi.slice(0,11).map(p=>({...p}));
+  const cleanBench=bench.map(p=>({...p}));
+  return {
+    [side]:{xi:cleanXi,bench:cleanBench,formation:formationFor(side),kitPattern:patternFor(side)},
+    lineups:{[side]:cleanXi.map(legacyPlayer)},
+    bench:{[side]:cleanBench.map(legacyPlayer)},
+  };
+}
+function commitRoster(side,xi,bench){
+  sync.update(rosterPatch(side,xi,bench));
+}
+function findRosterIndex(list,ref={}){
+  const num=String(ref?.num ?? ref?.number ?? '').trim();
+  const name=String(ref?.name ?? ref ?? '').trim().toLowerCase();
+  return list.findIndex(p=>(num&&String(p.num).trim()===num)||(name&&String(p.name).trim().toLowerCase()===name));
+}
+function substitutionPatch(side,changes){
+  if(state.autoUpdateLineup===false) return {};
+  const xi=roster(side).map(p=>({...p}));
+  const bench=benchRoster(side).map(p=>({...p}));
+  let touched=false;
+  for(const change of changes.slice(0,3)){
+    const outIndex=findRosterIndex(xi,change.out);
+    const inIndex=findRosterIndex(bench,change.in);
+    if(outIndex<0||inIndex<0) continue;
+    const outgoing=xi[outIndex], incoming=bench[inIndex];
+    xi[outIndex]={
+      ...outgoing,
+      num:incoming.num||outgoing.num,
+      name:incoming.name||outgoing.name,
+      pos:incoming.pos||outgoing.pos,
+      captain:!!incoming.captain,
+      yellow:Number(incoming.yellow)||0,
+      red:Number(incoming.red)||0,
+    };
+    bench[inIndex]={...outgoing,captain:false};
+    touched=true;
+  }
+  return touched?rosterPatch(side,xi,bench):{};
+}
+function applySubstitution(side,changes){
+  const patch=substitutionPatch(side,changes);
+  if(Object.keys(patch).length) sync.update(patch);
+  return patch;
+}
+function isLightColor(hex){
+  let value=String(hex||'').replace('#','');
+  if(value.length===3) value=value.split('').map(c=>c+c).join('');
+  if(!/^[0-9a-f]{6}$/i.test(value)) return false;
+  const r=parseInt(value.slice(0,2),16),g=parseInt(value.slice(2,4),16),b=parseInt(value.slice(4,6),16);
+  return (r*299+g*587+b*114)/1000>150;
+}
+function jerseySvg(side,num,pattern,i){
+  const c=kit(side), primary=c.primary||'#123456', secondary=c.secondary||'#ffffff';
+  const body='M27 13 L37 7 Q45 15 53 7 L63 13 L82 27 L70 41 L63 35 L63 79 Q45 85 27 79 L27 35 L20 41 L8 27 Z';
+  const id=`jersey-${side}-${i}`;
+  let motif='';
+  if(pattern==='stripes'){
+    motif=[18,30,42,54,66].map(x=>`<rect x="${x}" y="0" width="7" height="90" fill="${esc(secondary)}" opacity=".85"/>`).join('');
+  }else if(pattern==='hoops'){
+    motif=[20,38,56,74].map(y=>`<rect x="0" y="${y}" width="90" height="7" fill="${esc(secondary)}" opacity=".85"/>`).join('');
+  }else if(pattern==='halves'){
+    motif=`<rect x="0" y="0" width="45" height="90" fill="${esc(secondary)}" opacity=".9"/>`;
+  }
+  const ink=isLightColor(primary)?'#08101e':'#ffffff';
+  return `<svg class="jersey-svg" viewBox="0 0 90 90" aria-hidden="true">
+    <defs><clipPath id="${id}"><path d="${body}"/></clipPath></defs>
+    <path d="${body}" fill="${esc(primary)}" stroke="rgba(255,255,255,.55)" stroke-width="1.6"/>
+    <g clip-path="url(#${id})">${motif}</g>
+    <path d="M37 7 Q45 15 53 7" fill="none" stroke="${esc(secondary)}" stroke-width="5" stroke-linecap="round"/>
+    <text x="45" y="66" text-anchor="middle" font-family="system-ui,sans-serif" font-size="30" font-weight="1000" fill="${ink}">${esc(num||'')}</text>
+  </svg>`;
+}
+
+/* ============================================================
+   OBS GRAPHICS
+   ============================================================ */
+function scaleObs(){
+  const root=$('#obs-root'); if(!root) return;
+  const s=Math.min(innerWidth/1920,innerHeight/1080);
+  root.style.transform=`translate3d(0,0,0) scale(${s})`;
+}
+function gfxScorebug(){
+  const sc=state.scores||{}, stop=Number(state.stoppageTime)||0;
+  const homeCards=Number(state.stats?.yellowCards?.home||0)+Number(state.stats?.redCards?.home||0);
+  const awayCards=Number(state.stats?.yellowCards?.away||0)+Number(state.stats?.redCards?.away||0);
+  const ticks=(n)=>Array.from({length:Math.min(n,5)},()=>'<i class="sb-card-tick"></i>').join('');
+  return `<div class="gfx scorebug ${state.activeOverlayTriggers?.scoreboard===false?'hidden':''}">
+    <div class="sb-team home">${badge('home','sb-badge')}<div><div class="sb-code">${esc(abbrev('home'))}</div><div class="sb-name">${esc(state.teamNames?.home)}</div></div><div class="sb-kit"><i style="background:${esc(kit('home').primary)}"></i><i style="background:${esc(kit('home').secondary)}"></i></div><div class="sb-cards">${ticks(homeCards)}</div></div>
+    <div class="sb-score"><span>${esc(sc.home??0)}</span><span class="dash">-</span><span>${esc(sc.away??0)}</span></div>
+    <div class="sb-team away">${badge('away','sb-badge')}<div><div class="sb-code">${esc(abbrev('away'))}</div><div class="sb-name">${esc(state.teamNames?.away)}</div></div><div class="sb-kit"><i style="background:${esc(kit('away').primary)}"></i><i style="background:${esc(kit('away').secondary)}"></i></div><div class="sb-cards">${ticks(awayCards)}</div></div>
+    <div class="sb-meta"><div class="sb-period">${esc(state.period||'1ST')}</div><div class="sb-clock">${fmtClock(state.clockSeconds)}${stop>0?` <span class="sb-stop">+${esc(stop)}'</span>`:''}</div></div>
+  </div>`;
+}
+function overlayExiting(key){
+  const t=state.activeOverlayTriggers||{};
+  return !!((state.activeOverlay?.key===key && state.activeOverlay?.exiting) || t[key]?.exiting);
+}
+function overlayExitClass(key){ return overlayExiting(key)?' exiting':''; }
+function displayPlayer(ref,fallback='Player'){
+  if(isObj(ref)){
+    const num=ref.num??ref.number??'';
+    return {num:String(num||''),name:String(ref.name||fallback)};
+  }
+  const text=String(ref??'').trim();
+  const match=text.match(/^#?(\d+)\s+(.+)$/);
+  return match?{num:match[1],name:match[2]}:{num:'',name:text||fallback};
+}
+function stingerLayer(url){
+  if(!url) return '';
+  if(/\.(webm|mp4)(?:\?|$)/i.test(url)){
+    return `<video class="goal-stinger" src="${esc(url)}" autoplay muted loop playsinline></video>`;
+  }
+  return `<img class="goal-stinger" src="${esc(url)}" alt="">`;
+}
+function gfxGoal(g){
+  const side=g.side==='away'?'away':'home';
+  const sc=state.scores||{}, c=kit(side);
+  const scorer=displayPlayer(g.player,'GOAL');
+  const stinger=state.eventAssets?.goalStinger?.[side]||'';
+  return `<div class="gfx goal-banner${overlayExitClass('goal')}" style="--team:${esc(c.primary)};--team2:${esc(c.secondary)}">
+    <div class="goal-stripe"></div>
+    ${stingerLayer(stinger)}
+    <div class="goal-inner">
+      <div class="goal-word">GOAL!</div>
+      <div class="goal-copy">
+        <div class="goal-kicker">${esc(state.teamNames?.[side]||abbrev(side))}</div>
+        <div class="goal-scorer">${scorer.num?`#${esc(scorer.num)} `:''}${esc(scorer.name)}</div>
+        ${g.assist?`<div class="goal-assist">Assist: ${esc(g.assist)}</div>`:''}
+      </div>
+      <div class="goal-score"><span class="flip">${esc(sc.home??0)}</span><span class="sep">-</span><span class="flip">${esc(sc.away??0)}</span></div>
+      <div class="goal-minute">${esc(g.minute||minuteNow())}</div>
+    </div>
+  </div>`;
+}
+function gfxCard(c){
+  const side=c.side==='away'?'away':'home';
+  const red=String(c.type||'').toLowerCase().includes('red');
+  const p=displayPlayer(c.player,'Player'), color=kit(side);
+  const label=red?'RED CARD':'YELLOW CARD';
+  return `<div class="gfx card-slate ${red?'red':'yellow'}${overlayExitClass('card')}" style="--team:${esc(color.primary)};--team2:${esc(color.secondary)}">
+    <div class="card-slate-inner">
+      <div class="card-icon3d"><div class="card-face front"></div><div class="card-face back"></div></div>
+      ${badge(side,'card-crest')}
+      <div>
+        <div class="card-kicker">${esc(state.teamNames?.[side]||abbrev(side))} · ${label}</div>
+        <div class="card-player">${p.num?`#${esc(p.num)} `:''}${esc(p.name)}</div>
+        ${c.reason?`<div class="card-reason">${esc(c.reason)}</div>`:''}
+      </div>
+      <div class="goal-minute">${esc(c.minute||minuteNow())}</div>
+    </div>
+  </div>`;
+}
+function subChanges(s){
+  if(Array.isArray(s.changes)&&s.changes.length){
+    return s.changes.slice(0,3).map(ch=>({out:displayPlayer(ch.out,'Outgoing'),in:displayPlayer(ch.in,'Incoming')}));
+  }
+  const outs=Array.isArray(s.outs)?s.outs:[], ins=Array.isArray(s.ins)?s.ins:[];
+  return ins.slice(0,3).map((p,i)=>({out:displayPlayer(outs[i],'Outgoing'),in:displayPlayer(p,'Incoming')}));
+}
+function gfxSub(s){
+  const side=s.side==='away'?'away':'home', c=kit(side);
+  const changes=subChanges(s);
+  const rows=changes.map((ch,i)=>`<div class="sub-exchange-row" style="--i:${i}">
+    <div class="sub-player out"><span class="sub-arrow">↓</span><span>${ch.out.num?`#${esc(ch.out.num)} `:''}${esc(ch.out.name)}</span></div>
+    <div class="sub-player in"><span class="sub-arrow">↑</span><span>${ch.in.num?`#${esc(ch.in.num)} `:''}${esc(ch.in.name)}</span></div>
+  </div>`).join('');
+  return `<div class="gfx sub-slate${overlayExitClass('substitution')}" style="--team:${esc(c.primary)};--team2:${esc(c.secondary)}">
+    <div class="sub-slate-inner">
+      <div class="sub-slate-head">
+        ${badge(side,'sub-crest')}
+        <div><div class="sub-head-kicker">${esc(state.teamNames?.[side]||abbrev(side))}</div><div class="sub-head-title">${changes.length>1?`${changes.length} substitutions`:'Substitution'}</div></div>
+        <div class="sub-minute">${esc(s.minute||minuteNow())}</div>
+      </div>
+      ${rows}
+    </div>
+  </div>`;
+}
+function gfxLowerThird(lt){
+  return `<div class="gfx lower-third show${overlayExitClass('lowerThird')}"><div class="lt-inner"><div class="lt-tag">${esc(lt.tag||'LIVE')}</div><div class="lt-body"><div class="lt-title">${esc(lt.title||'')}</div><div class="lt-sub">${esc(lt.sub||'')}</div></div></div></div>`;
+}
+function gfxVar(v){
+  return `<div class="gfx var-banner show${overlayExitClass('var')}"><div class="var-inner">VAR · ${esc(v.text||'CHECK IN PROGRESS')}</div></div>`;
+}
+function gfxEvent(){
+  const t=state.activeOverlayTriggers||{};
+  if(t.goal) return gfxGoal(t.goal);
+  if(t.card) return gfxCard(t.card);
+  if(t.substitution) return gfxSub(t.substitution);
+  if(t.var) return gfxVar(t.var);
+  if(t.lowerThird) return gfxLowerThird(t.lowerThird);
+  return '';
+}
+function pitchMarks(){
+  return `<div class="pitch-mark mark-half"></div>
+    <div class="pitch-mark mark-circle"></div>
+    <div class="pitch-mark mark-box top"></div><div class="pitch-mark mark-box bottom"></div>
+    <div class="pitch-mark mark-six top"></div><div class="pitch-mark mark-six bottom"></div>
+    <div class="pitch-mark mark-spot top"></div><div class="pitch-mark mark-spot bottom"></div>
+    <div class="pitch-mark mark-arc top"></div><div class="pitch-mark mark-arc bottom"></div>`;
+}
+function lineupPlayers(side){
+  const players=roster(side), pattern=patternFor(side);
+  return players.map((p,i)=>{
+    const num=p.num||i+1, name=p.name||'Player';
+    const cards=p.red?'<i class="card-indicator red"></i>':(p.yellow?'<i class="card-indicator yellow"></i>':'');
+    return `<div class="pitch-player" style="left:${p.x}%;top:${p.y}%;--i:${i}">
+      <div class="jersey-wrap">${jerseySvg(side,num,pattern,i)}</div>
+      <div class="player-plate">#${esc(num)} ${esc(name)}${p.captain?'<b class="captain">(C)</b>':''}${cards}</div>
+    </div>`;
+  }).join('');
+}
+function benchRows(side){
+  return benchRoster(side).map(p=>`<div class="bench-row"><b>${esc(p.num||'')}</b><span>${esc(p.name||'—')}</span></div>`).join('')
+    || '<div class="bench-row empty">No substitutes listed</div>';
+}
+function lineupTeam(side,compact=false){
+  const c=kit(side), league=state.activeTheme==='laliga'?'LALIGA':'PREMIER LEAGUE';
+  return `<section class="team-panel${compact?' compact':''}" style="--team:${esc(c.primary)};--team2:${esc(c.secondary)}">
+    <header class="lineup-head">
+      <div class="lineup-id">${badge(side,'lineup-crest')}<div>
+        <h2>${esc(state.teamNames?.[side]||abbrev(side))}</h2>
+        <span>${esc(abbrev(side))} · ${league}</span>
+      </div></div>
+      <div class="formation-pill">${esc(formationFor(side))} ATTACK</div>
+    </header>
+    <div class="lineup-body">
+      <div class="pitch-wrap"><div class="pitch-3d">
+        ${pitchMarks()}
+        <div class="pitch-side-label">${esc(abbrev(side))}</div>
+        <div class="pitch-players">${lineupPlayers(side)}</div>
+      </div></div>
+      <aside class="subs-column">
+        <h4>Substitutes &amp; Staff</h4>
+        <div class="subs-sub">${esc(abbrev(side))} bench</div>
+        <div class="bench-list">${benchRows(side)}</div>
+        <div class="manager-bar"><span>Head coach</span><strong>${esc(managerName(side)||'—')}</strong></div>
+      </aside>
+    </div>
+  </section>`;
+}
+function gfxLineup(){
+  const flag=state.activeOverlayTriggers?.lineup;
+  if(!flag) return '';
+  const flagView=isObj(flag)&&['home','away','both'].includes(flag.view)?flag.view:null;
+  const view=flagView||(['home','away','both'].includes(state.lineupView)?state.lineupView:'home');
+  const h=kit('home'), a=kit('away');
+  if(view==='both'){
+    return `<div class="gfx lineup-overlay show mode-both${overlayExitClass('lineup')}" style="--team-home:${esc(h.primary)};--team-away:${esc(a.primary)}">
+      <div class="lineup-slate"><div class="body-split">${lineupTeam('home',true)}${lineupTeam('away',true)}</div></div>
+    </div>`;
+  }
+  const c=kit(view);
+  return `<div class="gfx lineup-overlay show mode-${view}${overlayExitClass('lineup')}" style="--team:${esc(c.primary)};--team2:${esc(c.secondary)}">
+    <div class="lineup-slate">${lineupTeam(view)}</div>
+  </div>`;
+}
+function gfxStats(){
+  if(!state.activeOverlayTriggers?.stats) return '';
+  const s=state.stats||{}, p=s.possession||{home:50,away:50};
+  const rows=[
+    ['Shots','shots'],['On Target','shotsOnTarget'],['Corners','corners'],['Fouls','fouls'],['Offsides','offsides']
+  ].map(([label,key])=>`<div class="stat-row"><span class="left">${esc(s[key]?.home??0)}</span><span class="label">${label}</span><strong>${esc(s[key]?.away??0)}</strong></div>`).join('');
+  return `<div class="gfx stats-overlay show"><div class="stats-card">
+    <div class="stats-head"><h2>Match Stats</h2><span class="pill">${esc(state.period||'LIVE')}</span></div>
+    <div class="stats-teams"><span>${esc(abbrev('home'))} · ${esc(state.teamNames?.home)}</span><span>${esc(state.teamNames?.away)} · ${esc(abbrev('away'))}</span></div>
+    <div class="stats-poss"><span>${esc(p.home??50)}%</span><div class="poss-bar"><div class="poss-home" style="width:${Number(p.home)||50}%;background:${esc(teamColor('home'))}"></div><div class="poss-away" style="width:${Number(p.away)||50}%;background:${esc(teamColor('away'))}"></div></div><span>${esc(p.away??50)}%</span></div>
+    <div class="stat-row" style="display:none"></div>${rows}
+  </div></div>`;
+}
+function setGfxLayer(name,selector,html){
+  if(layerHtml[name]===html) return;
+  const el=$(selector);
+  if(!el) return;
+  el.innerHTML=html;
+  layerHtml[name]=html;
+}
+function renderObs(){
+  applySkin();
+  if(!$('#obs-root')) return;
+  setGfxLayer('scorebug','#layer-scorebug',gfxScorebug());
+  setGfxLayer('event','#layer-event',gfxEvent());
+  setGfxLayer('lineup','#layer-lineup',gfxLineup());
+  setGfxLayer('stats','#layer-stats',gfxStats());
+  scaleObs();
+}
+
+/* ============================================================
+   DIRECTOR DECK
+   ============================================================ */
+function directorTemplate(){
+  return `
+  <header class="app-header">
+    <div class="brand"><div class="brand-mark">P</div><div><div>PitchCast Pro</div><div class="brand-sub">Director deck</div></div></div>
+    <span data-sync-badge="" class="sync-badge"></span>
+    <div class="header-spacer"></div>
+    <button class="btn primary" id="open-pair">📱 Pair phone</button>
+    <button class="btn" id="obs-open" target="_blank">🖥 Open OBS output</button>
+  </header>
+  <div class="layout">
+    <div>
+      <div class="director-preview" id="director-preview"></div>
+      <div class="card">
+        <div class="tabs">
+          <button class="tab active" data-tab="match">Match</button>
+          <button class="tab" data-tab="events">Events</button>
+          <button class="tab" data-tab="lineups">Lineups</button>
+          <button class="tab" data-tab="stats">Stats</button>
+          <button class="tab" data-tab="skins">Broadcast skins</button>
+        </div>
+        <section class="tab-pane active" data-pane="match">
+          <div class="grid2">
+            ${teamFields('home')}${teamFields('away')}
+          </div>
+          <div class="sep"></div>
+          <div class="grid4">
+            <div class="field"><label>Home score</label><input id="score-home" type="number" min="0"></div>
+            <div class="field"><label>Away score</label><input id="score-away" type="number" min="0"></div>
+            <div class="field"><label>Clock (seconds)</label><input id="clock" type="number" min="0"></div>
+            <div class="field"><label>Stoppage +X'</label><input id="stoppage" type="number" min="0"></div>
+          </div>
+          <div class="sep"></div>
+          <div class="grid3">
+            <div class="field"><label>Period</label><select id="period"><option>1ST</option><option>2ND</option><option>HT</option><option>FT</option><option>ET</option><option>PEN</option><option>PRE</option></select></div>
+            <div class="field"><label>Clock</label><div class="row"><button class="btn good" id="clock-toggle">Start</button><button class="btn sm" id="clock-reset">Reset</button></div></div>
+            <div class="field"><label>Scorebug</label><div class="row"><button class="btn sm" id="scorebug-toggle">Toggle</button><span class="pill" id="scorebug-state">ON</span></div></div>
+          </div>
+        </section>
+        <section class="tab-pane" data-pane="events">
+          <h3>One-tap event graphics</h3>
+          <div class="event-list">
+            <button class="event-card goal" data-event="goal-home"><span class="emoji">⚽</span><strong>Home goal</strong><small>Goal pop-out</small></button>
+            <button class="event-card goal" data-event="goal-away"><span class="emoji">⚽</span><strong>Away goal</strong><small>Goal pop-out</small></button>
+            <button class="event-card card-ev" data-event="yellow-home"><span class="emoji">🟨</span><strong>Home yellow</strong><small>Card animation</small></button>
+            <button class="event-card card-ev" data-event="yellow-away"><span class="emoji">🟨</span><strong>Away yellow</strong><small>Card animation</small></button>
+            <button class="event-card card-ev" data-event="red-home"><span class="emoji">🟥</span><strong>Home red</strong><small>Card animation</small></button>
+            <button class="event-card card-ev" data-event="red-away"><span class="emoji">🟥</span><strong>Away red</strong><small>Card animation</small></button>
+            <button class="event-card sub" data-event="sub-home"><span class="emoji">🔁</span><strong>Home sub</strong><small>Single / double</small></button>
+            <button class="event-card sub" data-event="sub-away"><span class="emoji">🔁</span><strong>Away sub</strong><small>Single / double</small></button>
+            <button class="event-card var" data-event="var"><span class="emoji">📺</span><strong>VAR check</strong><small>Review banner</small></button>
+            <button class="event-card" data-event="lower-third"><span class="emoji">🎙️</span><strong>Lower third</strong><small>Player / presenter</small></button>
+          </div>
+          <div class="sep"></div>
+          <h3>Tactical lineup output</h3>
+          <div class="row wrap"><button class="btn sm" data-lineup-view="home">Show Home XI</button><button class="btn sm" data-lineup-view="away">Show Away XI</button><button class="btn sm" data-lineup-view="both">Side-by-Side Comparison</button><button class="btn sm bad" data-lineup-view="hide">Hide Lineup</button></div>
+          <label class="check" style="margin-top:10px"><input type="checkbox" id="auto-update-lineup" checked> Auto-update Lineup</label>
+          <div class="sep"></div>
+          <h3>Goal stinger assets</h3>
+          <datalist id="asset-urls"></datalist>
+          <div class="grid2">
+            <div class="field"><label>Home stinger (.webm / .gif)</label><input id="goal-stinger-home" list="asset-urls" placeholder="/assets/goal-home.webm"></div>
+            <div class="field"><label>Away stinger (.webm / .gif)</label><input id="goal-stinger-away" list="asset-urls" placeholder="/assets/goal-away.webm"></div>
+          </div>
+          <div class="row" style="margin-top:8px"><button class="btn sm" id="refresh-assets">Refresh asset URLs</button><span class="tiny muted">URLs come from the local Asset Manager.</span></div>
+          <div class="sep"></div>
+          <div class="row"><button class="btn bad" id="clear-overlays">Clear all overlays</button></div>
+        </section>
+        <section class="tab-pane" data-pane="lineups">
+          <div class="grid2">
+            <div class="field"><label>Home formation</label><select id="formation-home">${formationOptions()}</select></div>
+            <div class="field"><label>Away formation</label><select id="formation-away">${formationOptions()}</select></div>
+          </div>
+          <div class="sep"></div>
+          <div class="lineup-editor">${lineupEditor('home')}${lineupEditor('away')}</div>
+          <div class="sep"></div>
+          <button class="btn" id="toggle-lineup">Show tactical pitch overlay</button>
+        </section>
+        <section class="tab-pane" data-pane="stats">
+          <div class="grid2">${statFields()}</div>
+          <div class="sep"></div>
+          <button class="btn" id="toggle-stats">Show HT / FT stats card</button>
+        </section>
+        <section class="tab-pane" data-pane="skins">
+          <div class="grid4">
+            <button class="btn skin-btn" data-skin="pl">Premier League</button>
+            <button class="btn skin-btn" data-skin="laliga">LaLiga</button>
+            <button class="btn skin-btn" data-skin="ucl">UEFA Champions</button>
+            <button class="btn skin-btn" data-skin="custom">Custom League</button>
+          </div>
+          <div class="sep"></div>
+          <h3>Custom league colors</h3>
+          <div class="grid4">
+            <div class="field"><label>Background</label><input type="color" id="skin-bg" value="#111827"></div>
+            <div class="field"><label>Foreground</label><input type="color" id="skin-fg" value="#ffffff"></div>
+            <div class="field"><label>Accent</label><input type="color" id="skin-accent" value="#4cc9ff"></div>
+            <div class="field"><label>Accent 2</label><input type="color" id="skin-accent2" value="#ffcf5a"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <aside class="side-col">
+      <div class="card"><h2>Quick overlay controls</h2><div class="grid2">
+        <button class="btn" id="toggle-scorebug">Scorebug on/off</button>
+        <button class="btn" id="toggle-lineup-side">Tactical pitch</button>
+        <button class="btn" id="toggle-stats-side">Stats card</button>
+        <button class="btn" id="clear-side">Clear graphics</button>
+      </div></div>
+      <div class="card" style="margin-top:14px"><h2>Network info</h2><div id="network-info" class="tiny muted">Detecting LAN address…</div></div>
+      <div class="card" style="margin-top:14px"><h2>URL modes</h2><div class="tiny muted">
+        <div><code>/</code> — director deck</div>
+        <div><code>/?obs=1</code> — transparent OBS source</div>
+        <div><code>/?mode=phone</code> — phone remote</div>
+      </div></div>
+    </aside>
+  </div>`;
+}
+function teamFields(side){
+  const label=side==='home'?'Home':'Away';
+  return `<div>
+    <h3>${label} team</h3>
+    <div class="grid2">
+      <div class="field"><label>Name</label><input data-team="${side}" data-key="teamNames" value=""></div>
+      <div class="field"><label>Abbreviation</label><input data-team="${side}" data-key="abbreviations" maxlength="3"></div>
+      <div class="field"><label>Primary kit</label><input data-team="${side}" data-key="primary" type="color"></div>
+      <div class="field"><label>Secondary kit</label><input data-team="${side}" data-key="secondary" type="color"></div>
+      <div class="field"><label>Kit pattern</label><select id="kit-pattern-${side}"><option value="solid">Solid</option><option value="stripes">Stripes</option><option value="hoops">Hoops</option><option value="halves">Halves</option></select></div>
+      <div class="field"><label>Manager</label><input id="manager-${side}" placeholder="Head coach"></div>
+    </div>
+    <div class="field" style="margin-top:10px"><label>Logo URL / data URL (optional)</label><input data-team="${side}" data-key="logo" placeholder="https://… or data:image/png;base64,…"></div>
+  </div>`;
+}
+function formationOptions(){ return Object.keys(FORMATIONS).map(f=>`<option>${f}</option>`).join(''); }
+function lineupEditor(side){
+  return `<div class="side-editor"><h3>${side==='home'?'Home':'Away'} XI</h3><div data-lineup="${side}"></div><button class="btn sm" data-add-player="${side}">+ Add player</button></div>`;
+}
+function statFields(){
+  const labels=[['possession','Possession %'],['shots','Shots'],['shotsOnTarget','On target'],['corners','Corners'],['fouls','Fouls'],['offsides','Offsides'],['yellowCards','Yellow cards'],['redCards','Red cards'],['saves','Saves']];
+  return labels.map(([key,label])=>`<div class="field"><label>${label} — H / A</label><div class="grid2"><input type="number" data-stat="${key}" data-side="home"><input type="number" data-stat="${key}" data-side="away"></div></div>`).join('');
+}
+
+function renderDirector(){
+  applySkin();
+  const preview=$('#director-preview');
+  if(preview){
+    preview.innerHTML=`<div class="mini-scorebug">
+      <div class="mini-team">${badge('home','mini-badge')}<span class="mini-code">${esc(abbrev('home'))}</span></div>
+      <div class="mini-score"><span>${esc(state.scores?.home??0)}</span><span class="muted">-</span><span>${esc(state.scores?.away??0)}</span></div>
+      <div class="mini-team away">${badge('away','mini-badge')}<span class="mini-code">${esc(abbrev('away'))}</span></div>
+      <div class="mini-clock"><small>${esc(state.period)}</small><span>${fmtClock(state.clockSeconds)}</span><span class="mini-extra">${state.stoppageTime?`+${state.stoppageTime}'`:''}</span></div>
+    </div>`;
+  }
+  $$('[data-team]').forEach(el=>{
+    const side=el.dataset.team,key=el.dataset.key;
+    if(key==='teamNames'||key==='abbreviations') el.value=state[key]?.[side]??'';
+    else if(key==='primary'||key==='secondary') el.value=kit(side)[key]||'#000000';
+    else if(key==='logo') el.value=state.logos?.[side]||'';
+  });
+  const set=(sel,val)=>{const el=$(sel); if(el && document.activeElement!==el) el.value=val;};
+  set('#score-home',state.scores?.home??0); set('#score-away',state.scores?.away??0);
+  set('#clock',state.clockSeconds??0); set('#stoppage',state.stoppageTime??0);
+  const period=$('#period'); if(period && document.activeElement!==period) period.value=state.period||'1ST';
+  const fh=$('#formation-home'),fa=$('#formation-away');
+  if(fh) fh.value=formationFor('home');
+  if(fa) fa.value=formationFor('away');
+  const patternH=$('#kit-pattern-home'),patternA=$('#kit-pattern-away');
+  if(patternH) patternH.value=patternFor('home');
+  if(patternA) patternA.value=patternFor('away');
+  const managerH=$('#manager-home'),managerA=$('#manager-away');
+  if(managerH && document.activeElement!==managerH) managerH.value=managerName('home');
+  if(managerA && document.activeElement!==managerA) managerA.value=managerName('away');
+  const stingerH=$('#goal-stinger-home'),stingerA=$('#goal-stinger-away');
+  if(stingerH && document.activeElement!==stingerH) stingerH.value=state.eventAssets?.goalStinger?.home||'';
+  if(stingerA && document.activeElement!==stingerA) stingerA.value=state.eventAssets?.goalStinger?.away||'';
+  $$('[data-lineup-view]').forEach(b=>b.classList.toggle('active',b.dataset.lineupView===(state.lineupView||'home')));
+  const autoUpdate=$('#auto-update-lineup'); if(autoUpdate) autoUpdate.checked=state.autoUpdateLineup!==false;
+  $$('[data-stat]').forEach(el=>{ const v=state.stats?.[el.dataset.stat]?.[el.dataset.side]; if(document.activeElement!==el) el.value=v??0; });
+  $$('[data-lineup]').forEach(container=>{
+    const side=container.dataset.lineup;
+    const players=state.lineups?.[side]||[];
+    container.innerHTML=players.map((p,i)=>`<div class="player-row"><input class="num" data-player="${side}" data-index="${i}" data-key="number" value="${esc(p.number||'')}" placeholder="#"><input data-player="${side}" data-index="${i}" data-key="name" value="${esc(p.name||'')}" placeholder="Player name"><input data-player="${side}" data-index="${i}" data-key="position" value="${esc(p.position||'')}" placeholder="Pos"><button class="remove" data-remove-player="${side}" data-index="${i}">×</button></div>`).join('');
+  });
+  const clockToggle=$('#clock-toggle'); if(clockToggle) clockToggle.textContent=state.clockRunning?'Pause':'Start';
+  const sbState=$('#scorebug-state'); if(sbState) sbState.textContent=state.activeOverlayTriggers?.scoreboard===false?'OFF':'ON';
+  $$('.skin-btn').forEach(b=>b.classList.toggle('active',b.dataset.skin===(state.activeTheme||'pl')));
+  const skinMap=[['skin-bg','bg'],['skin-fg','fg'],['skin-accent','accent'],['skin-accent2','accent2']];
+  skinMap.forEach(([id,key])=>{
+    const el=$('#'+id); if(!el||document.activeElement===el) return;
+    const current=state.skin?.[key]||el.value;
+    if(/^#[0-9a-f]{6}$/i.test(current)) el.value=current;
+  });
+}
+
+/* ============================================================
+   PHONE REMOTE
+   ============================================================ */
+function phoneTemplate(){
+  return `<div class="phone-shell">
+    <header class="phone-header"><div class="brand"><div class="brand-mark">P</div><div><div>PitchCast</div><div class="brand-sub">Spotter remote</div></div></div><span data-sync-badge="" class="sync-badge"></span></header>
+    <div class="phone-body">
+      <div class="phone-score">
+        <div><div class="phone-team">${esc(abbrev('home'))}</div><div class="tiny muted">${esc(state.teamNames?.home)}</div></div>
+        <div><div class="phone-score-num" id="phone-score">0 - 0</div><div class="phone-clock" id="phone-clock">00:00 · 1ST</div></div>
+        <div><div class="phone-team">${esc(abbrev('away'))}</div><div class="tiny muted">${esc(state.teamNames?.away)}</div></div>
+      </div>
+      <div class="phone-controls">
+        <div class="phone-stepper"><button class="btn sm" data-score="home" data-delta="-1">−</button><strong id="phone-home">0</strong><button class="btn sm" data-score="home" data-delta="1">+</button></div>
+        <div class="phone-stepper"><button class="btn sm" data-score="away" data-delta="-1">−</button><strong id="phone-away">0</strong><button class="btn sm" data-score="away" data-delta="1">+</button></div>
+      </div>
+      <div class="phone-grid" style="margin-top:10px">
+        <button class="phone-big accent" id="phone-clock-toggle">Start clock</button>
+        <button class="phone-big" id="phone-period">Period: 1ST</button>
+      </div>
+      <div class="phone-section"><h3>Goal</h3><div class="phone-grid"><button class="phone-big good" data-phone-event="goal-home">⚽ ${esc(abbrev('home'))} goal</button><button class="phone-big good" data-phone-event="goal-away">⚽ ${esc(abbrev('away'))} goal</button></div></div>
+      <div class="phone-section"><h3>Cards</h3><div class="phone-grid"><button class="phone-big" data-phone-event="yellow-home">🟨 ${esc(abbrev('home'))}</button><button class="phone-big" data-phone-event="yellow-away">🟨 ${esc(abbrev('away'))}</button><button class="phone-big bad" data-phone-event="red-home">🟥 ${esc(abbrev('home'))}</button><button class="phone-big bad" data-phone-event="red-away">🟥 ${esc(abbrev('away'))}</button></div></div>
+      <div class="phone-section"><h3>Subs & review</h3><div class="phone-grid"><button class="phone-big" data-phone-event="sub-home">🔁 ${esc(abbrev('home'))} sub</button><button class="phone-big" data-phone-event="sub-away">🔁 ${esc(abbrev('away'))} sub</button><button class="phone-big" data-phone-event="var">📺 VAR check</button><button class="phone-big" data-phone-event="clear">✕ Clear graphics</button></div></div>
+      <div class="phone-section"><h3>Lineup output</h3><div class="phone-grid"><button class="phone-big" data-lineup-view="home">Home XI</button><button class="phone-big" data-lineup-view="away">Away XI</button><button class="phone-big" data-lineup-view="both">Comparison</button><button class="phone-big bad" data-lineup-view="hide">Hide</button></div></div>
+      <div class="phone-section"><h3>Overlay switches</h3><div class="phone-grid"><button class="phone-big" id="phone-lineup">Tactical pitch</button><button class="phone-big" id="phone-stats">Stats card</button></div></div>
+    </div>
+  </div>`;
+}
+function renderPhone(){
+  applySkin();
+  const set=(sel,val)=>{const el=$(sel); if(el) el.textContent=val;};
+  set('#phone-score',`${state.scores?.home??0} - ${state.scores?.away??0}`);
+  set('#phone-home',`${state.scores?.home??0}`);
+  set('#phone-away',`${state.scores?.away??0}`);
+  set('#phone-clock',`${fmtClock(state.clockSeconds)} · ${state.period||'1ST'}${state.stoppageTime?` +${state.stoppageTime}'`:''}`);
+  const ct=$('#phone-clock-toggle'); if(ct) ct.textContent=state.clockRunning?'Pause clock':'Start clock';
+  set('#phone-period',`Period: ${state.period||'1ST'}`);
+  $$('[data-lineup-view]').forEach(b=>b.classList.toggle('active',b.dataset.lineupView===(state.lineupView||'home')));
+}
+
+/* ============================================================
+   EVENT TRIGGERS
+   ============================================================ */
+function triggerGoal(side,player={num:'',name:'Goal scorer'},assist=''){
+  sync.update({scores:{[side]:Number(state.scores?.[side]||0)+1}});
+  sync.trigger({type:'goal',overlay:'goal',side,player,assist,minute:minuteNow()});
+}
+function triggerCard(side,type,player={num:'',name:'Player'},reason){
+  sync.trigger({type:'card',overlay:'card',side,type,player,reason:reason||(type==='red'?'Sending off':'Caution'),minute:minuteNow()});
+  sync.update({stats:{[type==='red'?'redCards':'yellowCards']:{[side]:Number(state.stats?.[type==='red'?'redCards':'yellowCards']?.[side]||0)+1}}});
+}
+function triggerSub(side,change={out:{num:'',name:'Tired legs'},in:{num:'',name:'Fresh legs'}}){
+  const minute=minuteNow();
+  const roster=substitutionPatch(side,[change]);
+  const payload={type:'substitution',overlay:'substitution',side,ins:[change.in],outs:[change.out],changes:[change],minute,...roster};
+  sync.trigger(payload);
+}
+function triggerVar(){ sync.trigger({type:'var',overlay:'var',text:'CHECK IN PROGRESS'}); }
+function triggerLowerThird(){ sync.trigger({type:'lowerThird',overlay:'lowerThird',tag:'MATCHDAY',title:'Live from the touchline',sub:'PitchCast Pro broadcast' }); }
+function clearOverlays(){
+  sync.update({activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null}});
+}
+function handleEventName(name){
+  const [kind,side]=name.split('-');
+  if(kind==='goal') openRosterEventModal('goal',side);
+  else if(kind==='yellow') openRosterEventModal('card',side,'yellow');
+  else if(kind==='red') openRosterEventModal('card',side,'red');
+  else if(kind==='sub') openRosterEventModal('sub',side);
+  else if(kind==='var') triggerVar();
+  else if(kind==='lower') triggerLowerThird();
+}
+
+/* ============================================================
+   QUICK ROSTER EVENT MODALS
+   ============================================================ */
+let rosterPicker=null;
+function rosterTile(p,i,selected,prefix){
+  const num=p.num||p.number||i+1;
+  const name=p.name||'Player';
+  return `<button class="roster-tile${selected?' selected':''}" data-roster="${prefix}-${i}" aria-pressed="${selected}"><b>#${esc(num)}${p.pos?' · '+esc(p.pos):''}</b><span>${esc(name)}</span></button>`;
+}
+function openRosterEventModal(kind,side,type='yellow'){
+  const overlay=document.createElement('div');
+  overlay.className='modal-backdrop';
+  const isSub=kind==='sub', isCard=kind==='card';
+  const heading=kind==='goal'?'Goal scorer':isSub?'Substitution':isCard?'Card recipient':'Player';
+  const rosterColumns=`<div class="roster-cols">
+    <div><h4>Starting XI</h4><div class="roster-grid">${roster(side).map((p,i)=>rosterTile(p,i,false,`xi${i}`)).join('') || '<div class="tiny muted">No XI players yet.</div>'}</div></div>
+    <div><h4>Bench</h4><div class="roster-grid">${benchRoster(side).map((p,i)=>rosterTile(p,i,false,`bench${i}`)).join('') || '<div class="tiny muted">No bench players yet.</div>'}</div></div>
+  </div>`;
+  let extra='';
+  if(isCard) extra=`<div class="field"><label>Card</label><select id="roster-card-type"><option value="yellow"${type==='yellow'?' selected':''}>Yellow</option><option value="red"${type==='red'?' selected':''}>Red</option></select></div>
+    <div class="field"><label>Reason</label><select id="roster-card-reason"><option>Foul</option><option>Dissent</option><option>2nd Yellow</option><option>Handball</option><option>Offside</option></select></div>`;
+  else if(!isSub) extra=`<div class="field"><label>Assist (optional)</label><input id="roster-assist" placeholder="Player name"></div>`;
+  overlay.innerHTML=`<div class="modal roster-modal">
+    <div class="modal-head"><h2>${esc(heading)} · ${esc(state.teamNames?.[side]||abbrev(side))}</h2><button class="btn icon" id="roster-close">×</button></div>
+    <div class="roster-note">Tap a player from the XI or bench. A custom name takes priority over the grid.</div>
+    ${rosterColumns}
+    <div class="roster-custom"><input id="roster-custom" placeholder="Or type a custom player name"><input id="roster-custom-num" placeholder="#" maxlength="3"></div>
+    ${extra?`<div class="grid2" style="margin-top:12px">${extra}</div>`:''}
+    <div class="roster-actions"><span class="tiny muted" id="roster-status">${isSub?'Tap the player coming off, then the player coming on.':'Tap one player to continue.'}</span><button class="btn primary" id="roster-confirm" disabled>${isSub?'Apply substitution':'Trigger graphic'}</button></div>
+  </div>`;
+  document.body.appendChild(overlay);
+  const tiles=$$('[data-roster]',overlay);
+  const sel=new Map();
+  const close=()=>{overlay.remove();rosterPicker=null;};
+  const resolve=(key)=>{
+    const [group,idx]=key.split('-'); const list=group.startsWith('xi')?roster(side):benchRoster(side);
+    return list[Number(idx)];
+  };
+  const custom=$('#roster-custom',overlay);
+  const refresh=()=>{
+    tiles.forEach(t=>{
+      const group=t.dataset.roster.split('-')[0], idx=Number(t.dataset.roster.split('-')[1]);
+      const picked=[...sel.keys()].some(k=>k===t.dataset.roster || (k.startsWith(`${group}-`) && Number(k.split('-')[1])===idx));
+      t.classList.toggle('selected',picked);
+    });
+    const confirm=$('#roster-confirm',overlay);
+    const hasCustom=!!custom.value.trim();
+    const ready=isSub?(hasCustom?sel.size>=1:sel.size>=2):(hasCustom||sel.size>=1);
+    confirm.disabled=!ready;
+    $('#roster-status',overlay).textContent=isSub
+      ? (hasCustom?(sel.size?'Custom outgoing + incoming selected':'Now tap the player coming on'):`${sel.size}/2 players selected`)
+      : (hasCustom?'Custom player ready':(sel.size?'Player selected':'Tap one player to continue.'));
+  };
+  tiles.forEach(t=>t.onclick=()=>{
+    const key=t.dataset.roster;
+    if(sel.has(key)) sel.delete(key);
+    else if(isSub){
+      if(custom.value.trim()){ sel.clear(); sel.set(key,resolve(key)); }
+      else { if(sel.size>=2) sel.delete([...sel.keys()][0]); sel.set(key,resolve(key)); }
+    }
+    else {
+      sel.clear(); sel.set(key,resolve(key));
+      custom.value=''; $('#roster-custom-num',overlay).value='';
+    }
+    refresh();
+  });
+  custom.addEventListener('input',refresh);
+  rosterPicker={overlay,close};
+  $('#roster-close',overlay).onclick=close;
+  overlay.onclick=(e)=>{if(e.target===overlay) close();};
+  $('#roster-confirm',overlay).onclick=()=>{
+    const customName=custom.value.trim();
+    const numInput=$('#roster-custom-num',overlay).value.trim();
+    const picked=[...sel.values()];
+    const ref=(p)=>({num:p.num||p.number,name:p.name,pos:p.pos||p.position});
+    const customRef=()=>({num:numInput,name:customName});
+    if(isSub){
+      if(customName){
+        const incoming=picked[0];
+        if(!incoming) return;
+        triggerSub(side,{out:customRef(),in:ref(incoming)});
+      } else {
+        if(picked.length<2) return;
+        triggerSub(side,{out:ref(picked[0]),in:ref(picked[1])});
+      }
+    } else {
+      const player=customName?customRef():ref(picked[0]);
+      if(isCard) triggerCard(side,$('#roster-card-type',overlay).value,player,$('#roster-card-reason',overlay).value);
+      else triggerGoal(side,player,$('#roster-assist',overlay).value.trim());
+    }
+    close();
+  };
+}
+function closeRosterEventModal(){ if(rosterPicker) rosterPicker.close(); }
+let lineupHideTimer=null;
+function lineupViewNow(){
+  const flag=state.activeOverlayTriggers?.lineup;
+  if(isObj(flag)&&['home','away','both'].includes(flag.view)) return flag.view;
+  return ['home','away','both'].includes(state.lineupView)?state.lineupView:'home';
+}
+function hideLineup(){
+  const flag=state.activeOverlayTriggers?.lineup;
+  if(!flag||overlayExiting('lineup')) return;
+  clearTimeout(lineupHideTimer);
+  const view=lineupViewNow();
+  sync.update({lineupView:view,activeOverlayTriggers:{lineup:{exiting:true,view}}});
+  lineupHideTimer=setTimeout(()=>{
+    lineupHideTimer=null;
+    if(state.activeOverlayTriggers?.lineup?.exiting) sync.update({activeOverlayTriggers:{lineup:false}});
+  },430);
+}
+function toggleLineup(){
+  const flag=state.activeOverlayTriggers?.lineup;
+  if(flag&&!overlayExiting('lineup')) hideLineup();
+  else setLineupView(lineupViewNow());
+}
+function setLineupView(view){
+  clearTimeout(lineupHideTimer); lineupHideTimer=null;
+  if(view==='hide') hideLineup();
+  else sync.update({lineupView:view,activeOverlayTriggers:{lineup:true}});
+}
+function wireLineupViewButtons(){
+  $$('[data-lineup-view]').forEach(b=>{
+    if(b.dataset.wired) return; b.dataset.wired='1';
+    b.onclick=()=>setLineupView(b.dataset.lineupView);
+  });
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape') closeRosterEventModal();});
+
+/* ============================================================
+   PAIRING MODAL
+   ============================================================ */
+async function openPairModal(){
+  let info=null;
+  try{
+    const r=await fetch('/api/network-info'); if(r.ok) info=await r.json();
+  }catch{}
+  const url=info?.urls?.mobilePhoneRemote||`http://${location.hostname==='localhost'?'192.168.1.1':location.hostname}:3000/?mode=phone`;
+  const overlay=document.createElement('div');
+  overlay.className='modal-backdrop';
+  overlay.innerHTML=`<div class="modal">
+    <div class="modal-head"><h2>📱 Instant phone pairing</h2><button class="btn icon" id="pair-close">×</button></div>
+    <div class="muted tiny">Scan with the sideline spotter's phone camera, or open the URL directly. Both devices must be on the same Wi‑Fi / hotspot.</div>
+    <div class="qr-wrap">${QR.svg(url,{ecc:'M',quiet:4,cell:6})}</div>
+    <span class="pair-url mono">${esc(url)}</span>
+    <div class="row" style="margin-top:14px"><button class="btn primary" id="pair-copy">Copy URL</button><span class="tiny muted" id="pair-status">${info?'Detected LAN address':'Using fallback address — open on laptop if unreachable'}</span></div>
+  </div>`;
+  document.body.appendChild(overlay);
+  const close=()=>overlay.remove();
+  $('#pair-close',overlay).onclick=close;
+  overlay.onclick=(e)=>{ if(e.target===overlay) close(); };
+  $('#pair-copy',overlay).onclick=async()=>{
+    try{ await navigator.clipboard.writeText(url); $('#pair-status',overlay).textContent='Copied!'; }
+    catch{ $('#pair-status',overlay).textContent='Select and copy the URL above.'; }
+  };
+}
+
+/* ============================================================
+   RENDER + WIRING
+   ============================================================ */
+function render(){
+  renderBadge();
+  if(IS_OBS) renderObs();
+  else if(IS_PHONE) renderPhone();
+  else renderDirector();
+}
+
+function wireDirector(){
+  $$('.tab').forEach(tab=>tab.onclick=()=>{
+    $$('.tab').forEach(t=>t.classList.toggle('active',t===tab));
+    $$('.tab-pane').forEach(p=>p.classList.toggle('active',p.dataset.pane===tab.dataset.tab));
+  });
+  $('#open-pair')?.addEventListener('click',openPairModal);
+  const obsBtn=$('#obs-open'); if(obsBtn) obsBtn.onclick=()=>window.open('/?obs=1','pitchcast-obs');
+
+  $$('[data-team]').forEach(el=>el.addEventListener('change',()=>{
+    const side=el.dataset.team,key=el.dataset.key;
+    if(key==='teamNames'||key==='abbreviations') sync.update({[key]:{[side]:el.value}});
+    else if(key==='primary'||key==='secondary') sync.update({kitColors:{[side]:{[key]:el.value}}});
+    else if(key==='logo') sync.update({logos:{[side]:el.value}});
+  }));
+  $('#score-home')?.addEventListener('change',e=>sync.update({scores:{home:Math.max(0,Number(e.target.value)||0)}}));
+  $('#score-away')?.addEventListener('change',e=>sync.update({scores:{away:Math.max(0,Number(e.target.value)||0)}}));
+  $('#clock')?.addEventListener('change',e=>sync.update({clockSeconds:Math.max(0,Number(e.target.value)||0)}));
+  $('#stoppage')?.addEventListener('change',e=>sync.update({stoppageTime:Math.max(0,Number(e.target.value)||0)}));
+  $('#period')?.addEventListener('change',e=>sync.update({period:e.target.value}));
+  $('#clock-toggle')?.addEventListener('click',()=>sync.update({clockRunning:!state.clockRunning}));
+  $('#clock-reset')?.addEventListener('click',()=>sync.update({clockSeconds:0,clockRunning:false}));
+  $('#scorebug-toggle')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
+  $('#toggle-scorebug')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
+
+  $$('[data-event]').forEach(b=>b.onclick=()=>handleEventName(b.dataset.event));
+  wireLineupViewButtons();
+  $('#clear-overlays')?.addEventListener('click',clearOverlays);
+  $('#clear-side')?.addEventListener('click',clearOverlays);
+
+  $('#formation-home')?.addEventListener('change',e=>sync.update({lineupFormation:{home:e.target.value}}));
+  $('#formation-away')?.addEventListener('change',e=>sync.update({lineupFormation:{away:e.target.value}}));
+  $$('[data-add-player]').forEach(b=>b.onclick=()=>{
+    const side=b.dataset.addPlayer;
+    sync.update({lineups:{[side]:[...(state.lineups?.[side]||[]),{number:'',name:'',position:''}]}});
+  });
+  document.addEventListener('change',e=>{
+    const t=e.target;
+    if(t.dataset?.player){
+      const side=t.dataset.player,index=Number(t.dataset.index),key=t.dataset.key;
+      const list=(state.lineups?.[side]||[]).map((p,i)=>i===index?{...p,[key]:t.value}:p);
+      const patch={lineups:{[side]:list}};
+      if(state[side]?.xi?.length){
+        const field=key==='number'?'num':key==='position'?'pos':key;
+        const xi=state[side].xi.map((p,i)=>i===index?{...p,[field]:t.value}:p);
+        patch[side]={xi};
+      }
+      sync.update(patch);
+    }
+  });
+  document.addEventListener('click',e=>{
+    const b=e.target.closest?.('[data-remove-player]'); if(!b) return;
+    const side=b.dataset.removePlayer,index=Number(b.dataset.index);
+    const patch={lineups:{[side]:(state.lineups?.[side]||[]).filter((_,i)=>i!==index)}};
+    if(state[side]?.xi?.length) patch[side]={xi:state[side].xi.filter((_,i)=>i!==index)};
+    sync.update(patch);
+  });
+  $('#toggle-lineup')?.addEventListener('click',toggleLineup);
+  $('#toggle-lineup-side')?.addEventListener('click',toggleLineup);
+  $('#auto-update-lineup')?.addEventListener('change',e=>sync.update({autoUpdateLineup:e.target.checked}));
+  ['home','away'].forEach(side=>{
+    $('#kit-pattern-'+side)?.addEventListener('change',e=>sync.update({kitPattern:{[side]:e.target.value},[side]:{kitPattern:e.target.value}}));
+    $('#manager-'+side)?.addEventListener('change',e=>sync.update({manager:{[side]:e.target.value},[side]:{manager:e.target.value}}));
+    $('#goal-stinger-'+side)?.addEventListener('change',e=>sync.update({eventAssets:{goalStinger:{[side]:e.target.value}}}));
+  });
+  $('#refresh-assets')?.addEventListener('click',refreshAssetUrls);
+  refreshAssetUrls();
+  const toggleStats=()=>sync.update({activeOverlayTriggers:{stats:!state.activeOverlayTriggers?.stats}});
+  $('#toggle-stats')?.addEventListener('click',toggleStats);
+  $('#toggle-stats-side')?.addEventListener('click',toggleStats);
+
+  $$('[data-stat]').forEach(el=>el.addEventListener('change',()=>{
+    sync.update({stats:{[el.dataset.stat]:{[el.dataset.side]:Number(el.value)||0}}});
+  }));
+  $$('.skin-btn').forEach(b=>b.onclick=()=>sync.update({activeTheme:b.dataset.skin}));
+  [['skin-bg','bg'],['skin-fg','fg'],['skin-accent','accent'],['skin-accent2','accent2']].forEach(([id,key])=>{
+    $('#'+id)?.addEventListener('change',e=>sync.update({activeTheme:'custom',skin:{[key]:e.target.value}}));
+  });
+
+  loadNetworkInfo();
+}
+function wirePhone(){
+  $$('[data-score]').forEach(b=>b.onclick=()=>{
+    const side=b.dataset.score,delta=Number(b.dataset.delta);
+    sync.update({scores:{[side]:Math.max(0,Number(state.scores?.[side]||0)+delta)}});
+  });
+  $('#phone-clock-toggle')?.addEventListener('click',()=>sync.update({clockRunning:!state.clockRunning}));
+  $('#phone-period')?.addEventListener('click',()=>{
+    const order=['1ST','HT','2ND','FT'];
+    const i=order.indexOf(state.period||'1ST'); sync.update({period:order[(i+1)%order.length]});
+  });
+  $$('[data-phone-event]').forEach(b=>b.onclick=()=>{
+    const name=b.dataset.phoneEvent;
+    if(name==='clear') clearOverlays(); else handleEventName(name);
+  });
+  wireLineupViewButtons();
+  $('#phone-lineup')?.addEventListener('click',toggleLineup);
+  $('#phone-stats')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{stats:!state.activeOverlayTriggers?.stats}}));
+  refreshAssetUrls();
+}
+async function refreshAssetUrls(){
+  const list=$('#asset-urls'); if(!list) return;
+  try{
+    const r=await fetch('/api/assets'); if(!r.ok) throw new Error('bad response');
+    const assets=await r.json();
+    list.innerHTML=(Array.isArray(assets)?assets:[]).map(a=>`<option value="/assets/${esc(a.filename||a.name||'')}"></option>`).join('');
+  }catch{}
+}
+async function loadNetworkInfo(){
+  const el=$('#network-info'); if(!el) return;
+  try{
+    const r=await fetch('/api/network-info'); if(!r.ok) throw new Error('bad response');
+    const info=await r.json();
+    el.innerHTML=`<div><b>LAN IP:</b> <span class="mono">${esc(info.lanIp)}</span></div>
+      <div style="margin-top:6px"><b>Phone:</b><br><span class="mono">${esc(info.urls.mobilePhoneRemote)}</span></div>
+      <div style="margin-top:6px"><b>OBS:</b><br><span class="mono">${esc(info.urls.obsBrowserSource)}</span></div>`;
+  }catch{
+    el.textContent='Network info unavailable. Open from the server, not file://.';
+  }
+}
+
+/* With the server connected, derive the displayed second from authoritative fields.
+   Local +1 ticking remains only for file:// / BroadcastChannel fallback. */
+setInterval(()=>{
+  if(!state.clockRunning) return;
+  if(connection.status==='live'){
+    const base=Number(state.clockBaseSeconds)||0;
+    const started=Number(state.clockStartedAt);
+    if(!Number.isFinite(started)) return; // server will supply clockStartedAt on its next tick
+    const next=base+Math.max(0,Math.floor((Date.now()-started)/1000));
+    if(next!==Number(state.clockSeconds||0)) applyRemote({clockSeconds:next});
+    return;
+  }
+  sync.update({clockSeconds:Number(state.clockSeconds||0)+1});
+},250);
+
+/* Boot */
+if(IS_OBS){ document.body.classList.add('is-obs','live-output'); document.documentElement.classList.add('is-obs'); }
+document.getElementById('app').innerHTML = IS_OBS
+  ? `<div id="obs-root" class="obs-root"><div id="obs-stage" class="obs-stage">
+       <div class="gfx-layer" id="layer-lineup"></div>
+       <div class="gfx-layer" id="layer-stats"></div>
+       <div class="gfx-layer" id="layer-scorebug"></div>
+       <div class="gfx-layer" id="layer-event"></div>
+     </div></div>
+     <div class="obs-toolbar"><a class="btn sm" href="/">Director</a><a class="btn sm" href="/?mode=phone">Phone</a></div>`
+  : IS_PHONE ? phoneTemplate() : directorTemplate();
+render();
+if(!IS_OBS){ IS_PHONE?wirePhone():wireDirector(); }
+window.addEventListener('resize',scaleObs);
+</script>
+</body>
+</html>

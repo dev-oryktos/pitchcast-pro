@@ -1,0 +1,1118 @@
+'use strict';
+
+const path = require('path');
+const fs = require('fs');
+const fsp = require('fs/promises');
+const http = require('http');
+const os = require('os');
+const crypto = require('crypto');
+const express = require('express');
+const multer = require('multer');
+const { WebSocketServer, WebSocket } = require('ws');
+
+const PORT = Number(process.env.PORT) || 3000;
+const HOST = '0.0.0.0';
+const STATE_FILE = path.join(__dirname, 'match_state.json');
+const ASSET_DIR = path.join(__dirname, 'assets');
+const SAVE_INTERVAL_MS = 5000;
+const CLOCK_TICK_MS = 1000;
+const HEARTBEAT_MS = 30000;
+const MAX_ASSET_BYTES = 25 * 1024 * 1024;
+const OVERLAY_DEFAULT_MS = 7000;
+const OVERLAY_EXIT_MS = 600;
+const SIDES = ['home', 'away'];
+const KIT_PATTERNS = new Set(['solid', 'stripes', 'hoops', 'halves']);
+const EVENT_OVERLAY_KEYS = new Set(['goal', 'card', 'substitution', 'var', 'lowerThird']);
+
+const ASSET_TYPES = new Map([
+  ['image/png', ['.png']],
+  ['image/jpeg', ['.jpg', '.jpeg']],
+  ['image/svg+xml', ['.svg']],
+  ['image/gif', ['.gif']],
+  ['image/webp', ['.webp']],
+  ['video/mp4', ['.mp4']],
+  ['video/webm', ['.webm']],
+]);
+const EXT_TO_MIME = new Map();
+for (const [mime, exts] of ASSET_TYPES) {
+  for (const ext of exts) EXT_TO_MIME.set(ext, mime);
+}
+
+fs.mkdirSync(ASSET_DIR, { recursive: true });
+
+function hasOwn(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function deepMerge(target, source) {
+  if (!isPlainObject(source)) return source;
+  const out = isPlainObject(target) ? { ...target } : {};
+  for (const [key, value] of Object.entries(source)) {
+    if (isPlainObject(value) && isPlainObject(out[key])) {
+      out[key] = deepMerge(out[key], value);
+    } else if (Array.isArray(value)) {
+      out[key] = value.map((item) => (isPlainObject(item) ? deepMerge({}, item) : item));
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+function sideDefaults(formation = '4-3-3') {
+  return {
+    xi: [],
+    bench: [],
+    manager: '',
+    formation,
+    kitPattern: 'solid',
+    events: [],
+  };
+}
+
+function defaultMatchState() {
+  const now = Date.now();
+  return {
+    scores: { home: 0, away: 0 },
+    teamNames: { home: 'HOME TEAM', away: 'AWAY TEAM' },
+    abbreviations: { home: 'HOM', away: 'AWY' },
+    logos: { home: '', away: '' },
+    kitColors: {
+      home: { primary: '#0b1f3a', secondary: '#ffffff' },
+      away: { primary: '#c8102e', secondary: '#ffffff' },
+    },
+    activeTheme: 'default',
+    skin: { bg: '', fg: '', accent: '', accent2: '' },
+
+    // Server-authoritative clock fields. Clients compute seconds from these.
+    clockRunning: false,
+    clockBaseSeconds: 0,
+    clockStartedAt: null,
+    clockSeconds: 0,
+    serverNow: now,
+
+    period: 'PRE',
+    stoppageTime: 0,
+
+    // Legacy fields kept so the existing Director/Phone/OBS UI keeps working.
+    lineupFormation: { home: '4-3-3', away: '4-2-3-1' },
+    lineups: { home: [], away: [] },
+    bench: { home: [], away: [] },
+    manager: { home: '', away: '' },
+    formation: { home: '4-3-3', away: '4-2-3-1' },
+    kitPattern: { home: 'solid', away: 'solid' },
+
+    // Structured roster/events state.
+    home: sideDefaults('4-3-3'),
+    away: sideDefaults('4-2-3-1'),
+    events: [],
+
+    stats: {
+      possession: { home: 50, away: 50 },
+      shots: { home: 0, away: 0 },
+      shotsOnTarget: { home: 0, away: 0 },
+      corners: { home: 0, away: 0 },
+      fouls: { home: 0, away: 0 },
+      yellowCards: { home: 0, away: 0 },
+      redCards: { home: 0, away: 0 },
+      saves: { home: 0, away: 0 },
+      offsides: { home: 0, away: 0 },
+    },
+
+    lineupView: 'home',
+    autoUpdateLineup: true,
+    eventAssets: { goalStinger: { home: '', away: '' } },
+
+    activeOverlayTriggers: {
+      goal: null,
+      card: null,
+      substitution: null,
+      lowerThird: null,
+      var: null,
+      lineup: false,
+      stats: false,
+      scoreboard: true,
+    },
+    activeOverlay: null,
+    lastEvent: null,
+    updatedAt: new Date(now).toISOString(),
+  };
+}
+
+function clampCoord(value, fallback = 50) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(0, Math.min(100, num));
+}
+
+function toXi(player = {}, index = 0) {
+  const num = player.num ?? player.number ?? index + 1;
+  return {
+    num,
+    name: String(player.name ?? ''),
+    pos: String(player.pos ?? player.position ?? ''),
+    x: clampCoord(player.x, 50),
+    y: clampCoord(player.y, 50),
+    captain: !!player.captain,
+    yellow: Math.max(0, Number(player.yellow) || 0),
+    red: Math.max(0, Number(player.red) || 0),
+  };
+}
+
+function fromXi(player = {}) {
+  return {
+    number: player.num ?? player.number ?? '',
+    name: String(player.name ?? ''),
+    position: String(player.pos ?? player.position ?? ''),
+  };
+}
+
+function toBenchPlayer(player = {}) {
+  return {
+    num: player.num ?? player.number ?? '',
+    name: String(player.name ?? ''),
+    pos: String(player.pos ?? player.position ?? ''),
+  };
+}
+
+function fromBenchPlayer(player = {}) {
+  return {
+    number: player.num ?? player.number ?? '',
+    name: String(player.name ?? ''),
+    position: String(player.pos ?? player.position ?? ''),
+  };
+}
+
+function ensureStateShape(state) {
+  if (!isPlainObject(state)) return defaultMatchState();
+
+  for (const side of SIDES) {
+    if (!isPlainObject(state[side])) state[side] = sideDefaults();
+    if (!Array.isArray(state.lineups?.[side])) state.lineups = { ...(state.lineups || {}), [side]: [] };
+    if (!Array.isArray(state.bench?.[side])) state.bench = { ...(state.bench || {}), [side]: [] };
+    if (typeof state.manager?.[side] !== 'string') state.manager = { ...(state.manager || {}), [side]: '' };
+    if (!isPlainObject(state.formation)) state.formation = {};
+    if (!isPlainObject(state.lineupFormation)) state.lineupFormation = {};
+    if (!isPlainObject(state.kitPattern)) state.kitPattern = {};
+
+    const formation = state.formation[side] || state.lineupFormation[side] || '4-3-3';
+    const pattern = KIT_PATTERNS.has(state.kitPattern[side]) ? state.kitPattern[side] : 'solid';
+
+    state.formation[side] = formation;
+    state.lineupFormation[side] = formation;
+    state[side].formation = formation;
+    state.kitPattern[side] = pattern;
+    state[side].kitPattern = pattern;
+
+    if (!Array.isArray(state[side].xi)) {
+      state[side].xi = state.lineups[side].map(toXi);
+    }
+    state.lineups[side] = state[side].xi.map(fromXi);
+
+    if (!Array.isArray(state[side].bench)) {
+      state[side].bench = state.bench[side].map(toBenchPlayer);
+    }
+    state.bench[side] = state[side].bench.map(fromBenchPlayer);
+
+    if (typeof state[side].manager !== 'string' || !state[side].manager) {
+      state[side].manager = state.manager[side] || '';
+    }
+    state.manager[side] = state[side].manager;
+
+    if (!Array.isArray(state.events)) state.events = [];
+    if (!Array.isArray(state[side].events)) state[side].events = [];
+  }
+
+  state.clockBaseSeconds = Math.max(0, Number(state.clockBaseSeconds) || 0);
+  state.clockRunning = !!state.clockRunning;
+  const started = state.clockStartedAt;
+  const serverNow = state.serverNow;
+  state.clockStartedAt = state.clockRunning && started !== null && started !== ''
+    && Number.isFinite(Number(started)) && Number(started) > 0
+    ? Number(started)
+    : (state.clockRunning ? Date.now() : null);
+  state.serverNow = serverNow !== null && serverNow !== ''
+    && Number.isFinite(Number(serverNow)) && Number(serverNow) > 0
+    ? Number(serverNow)
+    : Date.now();
+  state.clockSeconds = currentClockSeconds(state, state.serverNow);
+
+  if (!['home', 'away', 'both'].includes(state.lineupView)) state.lineupView = 'home';
+  state.autoUpdateLineup = state.autoUpdateLineup !== false;
+  if (!isPlainObject(state.eventAssets)) state.eventAssets = {};
+  if (!isPlainObject(state.eventAssets.goalStinger)) state.eventAssets.goalStinger = {};
+  for (const side of SIDES) {
+    if (typeof state.eventAssets.goalStinger[side] !== 'string') state.eventAssets.goalStinger[side] = '';
+  }
+
+  return state;
+}
+
+// Mirrors legacy roster fields and structured side objects after each update.
+function normalizeRosters(state, changed = {}) {
+  if (!isPlainObject(state)) return;
+
+  for (const side of SIDES) {
+    if (!isPlainObject(state[side])) state[side] = sideDefaults();
+    if (!isPlainObject(state.lineups)) state.lineups = {};
+    if (!isPlainObject(state.bench)) state.bench = {};
+    if (!isPlainObject(state.manager)) state.manager = {};
+    if (!isPlainObject(state.formation)) state.formation = {};
+    if (!isPlainObject(state.lineupFormation)) state.lineupFormation = {};
+    if (!isPlainObject(state.kitPattern)) state.kitPattern = {};
+
+    const sidePatch = isPlainObject(changed[side]) ? changed[side] : null;
+
+    if (changed.lineups) {
+      if (!Array.isArray(state.lineups[side])) state.lineups[side] = [];
+      state[side].xi = state.lineups[side].map(toXi);
+    } else if (sidePatch && hasOwn(sidePatch, 'xi')) {
+      if (!Array.isArray(state[side].xi)) state[side].xi = [];
+      state.lineups[side] = state[side].xi.map(fromXi);
+    } else if (!Array.isArray(state[side].xi)) {
+      state[side].xi = (state.lineups[side] || []).map(toXi);
+    } else if (!Array.isArray(state.lineups[side])) {
+      state.lineups[side] = state[side].xi.map(fromXi);
+    }
+
+    if (changed.bench) {
+      if (!Array.isArray(state.bench[side])) state.bench[side] = [];
+      state[side].bench = state.bench[side].map(toBenchPlayer);
+    } else if (sidePatch && hasOwn(sidePatch, 'bench')) {
+      if (!Array.isArray(state[side].bench)) state[side].bench = [];
+      state.bench[side] = state[side].bench.map(fromBenchPlayer);
+    } else if (!Array.isArray(state[side].bench)) {
+      state[side].bench = (state.bench[side] || []).map(toBenchPlayer);
+    } else if (!Array.isArray(state.bench[side])) {
+      state.bench[side] = state[side].bench.map(fromBenchPlayer);
+    }
+
+    if (changed.manager) {
+      state[side].manager = String(state.manager[side] ?? '');
+    } else if (sidePatch && hasOwn(sidePatch, 'manager')) {
+      state.manager[side] = String(state[side].manager ?? '');
+    } else if (typeof state[side].manager !== 'string') {
+      state[side].manager = String(state.manager[side] ?? '');
+    } else {
+      state.manager[side] = state[side].manager;
+    }
+
+    const formationPatch = changed.formation || changed.lineupFormation;
+    if (formationPatch) {
+      const requested = changed.formation?.[side] ?? changed.lineupFormation?.[side];
+      if (typeof requested === 'string' && requested) {
+        state.formation[side] = requested;
+        state.lineupFormation[side] = requested;
+        state[side].formation = requested;
+      }
+    } else if (sidePatch && hasOwn(sidePatch, 'formation')) {
+      const requested = String(state[side].formation || '');
+      if (requested) {
+        state.formation[side] = requested;
+        state.lineupFormation[side] = requested;
+      }
+    } else if (!state[side].formation) {
+      state[side].formation = state.formation[side] || state.lineupFormation[side] || '4-3-3';
+    }
+
+    if (changed.kitPattern) {
+      const requested = state.kitPattern[side];
+      const pattern = KIT_PATTERNS.has(requested) ? requested : 'solid';
+      state.kitPattern[side] = pattern;
+      state[side].kitPattern = pattern;
+    } else if (sidePatch && hasOwn(sidePatch, 'kitPattern')) {
+      const requested = state[side].kitPattern;
+      const pattern = KIT_PATTERNS.has(requested) ? requested : 'solid';
+      state.kitPattern[side] = pattern;
+      state[side].kitPattern = pattern;
+    } else if (!KIT_PATTERNS.has(state[side].kitPattern)) {
+      state[side].kitPattern = KIT_PATTERNS.has(state.kitPattern[side]) ? state.kitPattern[side] : 'solid';
+    }
+
+    if (!Array.isArray(state.events)) state.events = [];
+    if (!Array.isArray(state[side].events)) state[side].events = [];
+  }
+}
+
+function currentClockSeconds(state = matchState, now = Date.now()) {
+  const base = Math.max(0, Math.floor(Number(state.clockBaseSeconds) || 0));
+  if (!state.clockRunning) return base;
+  const started = Number(state.clockStartedAt);
+  if (!Number.isFinite(started)) return base;
+  const elapsed = Math.max(0, Math.floor((now - started) / 1000));
+  return base + elapsed;
+}
+
+function applyClockPatch(patch) {
+  const now = Date.now();
+  const before = currentClockSeconds(matchState, now);
+  const wantsRunning = hasOwn(patch, 'clockRunning');
+  const wantsSeconds = hasOwn(patch, 'clockSeconds');
+
+  if (wantsRunning) {
+    const nextRunning = !!patch.clockRunning;
+    if (nextRunning !== !!matchState.clockRunning) {
+      matchState.clockBaseSeconds = before;
+      matchState.clockStartedAt = nextRunning ? now : null;
+      matchState.clockRunning = nextRunning;
+    }
+  }
+
+  if (wantsSeconds) {
+    const requested = Math.max(0, Math.floor(Number(patch.clockSeconds) || 0));
+    const authoritative = currentClockSeconds(matchState, now);
+    // Ignore the existing client's local +1 tick while the clock is running.
+    // Accept larger jumps as an explicit manual clock set.
+    const isLocalDriftTick = matchState.clockRunning && Math.abs(requested - authoritative) <= 2;
+    if (!isLocalDriftTick) {
+      matchState.clockBaseSeconds = requested;
+      matchState.clockStartedAt = matchState.clockRunning ? now : null;
+    }
+  }
+
+  matchState.serverNow = now;
+  matchState.clockSeconds = currentClockSeconds(matchState, now);
+
+  // Authoritative values replace whatever the client sent.
+  patch.clockRunning = matchState.clockRunning;
+  patch.clockBaseSeconds = matchState.clockBaseSeconds;
+  patch.clockStartedAt = matchState.clockStartedAt;
+  patch.clockSeconds = matchState.clockSeconds;
+  patch.serverNow = matchState.serverNow;
+}
+
+function loadMatchState() {
+  const base = defaultMatchState();
+  try {
+    if (!fs.existsSync(STATE_FILE)) return ensureStateShape(base);
+    const raw = fs.readFileSync(STATE_FILE, 'utf8');
+    if (!raw.trim()) return ensureStateShape(base);
+    const parsed = JSON.parse(raw);
+    if (!isPlainObject(parsed)) return ensureStateShape(base);
+    const merged = deepMerge(base, parsed);
+    merged.updatedAt = typeof merged.updatedAt === 'string' ? merged.updatedAt : new Date().toISOString();
+    return ensureStateShape(merged);
+  } catch (err) {
+    console.error('[state] Failed to load match_state.json, using defaults:', err.message);
+    return ensureStateShape(base);
+  }
+}
+
+let matchState = loadMatchState();
+let lastSavedSnapshot = '';
+let saveInFlight = false;
+let savePending = false;
+const clients = new Map();
+const overlayTimers = new Map();
+
+async function saveMatchState(force = false) {
+  const snapshot = JSON.stringify(matchState);
+  if (!force && snapshot === lastSavedSnapshot) return;
+  if (saveInFlight) {
+    savePending = true;
+    return;
+  }
+  saveInFlight = true;
+  const tmpFile = `${STATE_FILE}.tmp`;
+  try {
+    await fsp.writeFile(tmpFile, JSON.stringify(matchState, null, 2), 'utf8');
+    await fsp.rename(tmpFile, STATE_FILE);
+    lastSavedSnapshot = snapshot;
+  } catch (err) {
+    console.error('[state] Failed to save match_state.json:', err.message);
+    try { await fsp.unlink(tmpFile); } catch (_) { /* ignore */ }
+  } finally {
+    saveInFlight = false;
+    if (savePending) {
+      savePending = false;
+      void saveMatchState();
+    }
+  }
+}
+
+function saveMatchStateSync() {
+  try {
+    const snapshot = JSON.stringify(matchState, null, 2);
+    const tmpFile = `${STATE_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, snapshot, 'utf8');
+    fs.renameSync(tmpFile, STATE_FILE);
+    lastSavedSnapshot = JSON.stringify(matchState);
+  } catch (err) {
+    console.error('[state] Failed to save match_state.json on shutdown:', err.message);
+  }
+}
+
+function getLanIPv4() {
+  const nets = os.networkInterfaces();
+  const candidates = [];
+
+  for (const [name, addrs] of Object.entries(nets)) {
+    for (const addr of addrs || []) {
+      if (!addr || addr.internal) continue;
+      const family = addr.family === 'IPv4' || addr.family === 4;
+      if (!family) continue;
+      const address = addr.address;
+      if (!address || address.startsWith('169.254.')) continue;
+
+      let score = 0;
+      const lower = name.toLowerCase();
+      if (address.startsWith('192.168.')) score += 100;
+      if (address.startsWith('10.')) score += 90;
+      if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(address)) score += 80;
+      if (/^(wl|wlan|wifi|ap|hotspot)/.test(lower)) score += 30;
+      if (/^(en|eth|eno|enp|ens)/.test(lower)) score += 20;
+      if (lower.includes('hotspot') || lower.includes('ap')) score += 20;
+      if (/^(docker|br-|veth|virbr|vmnet|zt|tailscale|lo)/.test(lower)) score -= 50;
+
+      candidates.push({ address, name, score });
+    }
+  }
+
+  candidates.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return candidates.length > 0 ? candidates[0].address : '127.0.0.1';
+}
+
+function normalizeMessage(data) {
+  if (!isPlainObject(data)) return null;
+  const type = data.type;
+  if (typeof type !== 'string') return null;
+  return {
+    type,
+    payload: hasOwn(data, 'payload') ? data.payload : {},
+    meta: isPlainObject(data.meta) ? data.meta : undefined,
+  };
+}
+
+function eventTypeFor(payload, overlayKey) {
+  const raw = String(payload?.type || overlayKey || '').toLowerCase();
+  if (raw.includes('goal')) return 'goal';
+  if (raw.includes('card')) return 'card';
+  if (raw.includes('sub')) return 'substitution';
+  return null;
+}
+
+function appendEventLog(payload, overlayKey) {
+  const type = eventTypeFor(payload, overlayKey);
+  if (!type) return null;
+
+  const now = Date.now();
+  const side = SIDES.includes(payload?.side) ? payload.side : null;
+  const record = {
+    id: crypto.randomUUID(),
+    type,
+    overlay: overlayKey,
+    side,
+    minute: payload.minute ?? `${Math.floor(matchState.clockSeconds / 60) + 1}'`,
+    player: payload.player || payload.scorer || null,
+    assist: payload.assist || '',
+    detail: payload.typeDetail || payload.detail || payload.reason || payload.type || null,
+    ins: Array.isArray(payload.ins) ? payload.ins : [],
+    outs: Array.isArray(payload.outs) ? payload.outs : [],
+    at: new Date(now).toISOString(),
+  };
+
+  matchState.events.push(record);
+  if (matchState.events.length > 300) matchState.events = matchState.events.slice(-300);
+  if (side && isPlainObject(matchState[side])) {
+    if (!Array.isArray(matchState[side].events)) matchState[side].events = [];
+    matchState[side].events.push(record);
+    if (matchState[side].events.length > 300) {
+      matchState[side].events = matchState[side].events.slice(-300);
+    }
+  }
+  return record;
+}
+
+function overlayTriggerValue(existing, active, extra = {}) {
+  const base = isPlainObject(existing) ? { ...existing } : { active: !!existing || true };
+  const data = isPlainObject(active) ? active : {};
+  return { ...base, ...data, ...extra };
+}
+
+function clearOverlayTimers(id) {
+  if (id) {
+    const entry = overlayTimers.get(id);
+    if (!entry) return;
+    clearTimeout(entry.exitTimer);
+    clearTimeout(entry.clearTimer);
+    overlayTimers.delete(id);
+    return;
+  }
+  for (const entry of overlayTimers.values()) {
+    clearTimeout(entry.exitTimer);
+    clearTimeout(entry.clearTimer);
+  }
+  overlayTimers.clear();
+}
+
+function clearActiveOverlay(id) {
+  const active = matchState.activeOverlay;
+  if (!active || (id && active.id !== id)) return;
+  clearOverlayTimers(active.id);
+  matchState.activeOverlay = null;
+  if (active.key && isPlainObject(matchState.activeOverlayTriggers)) {
+    matchState.activeOverlayTriggers[active.key] = null;
+  }
+  broadcastToAll({
+    type: 'UPDATE_STATE',
+    payload: {
+      activeOverlay: null,
+      activeOverlayTriggers: matchState.activeOverlayTriggers,
+      serverNow: matchState.serverNow,
+      clockSeconds: matchState.clockSeconds,
+    },
+    meta: { overlayClear: true, overlayId: active.id },
+    serverTime: new Date().toISOString(),
+  });
+}
+
+function scheduleOverlayClear(overlay, key, remainingMs) {
+  clearOverlayTimers();
+  if (overlay.hold) return;
+
+  const requested = remainingMs ?? overlay.duration;
+  const duration = Math.max(1000, Math.min(60000, Number(requested) || OVERLAY_DEFAULT_MS));
+  const exitDelay = Math.max(0, duration - OVERLAY_EXIT_MS);
+
+  const exitTimer = setTimeout(() => {
+    if (matchState.activeOverlay?.id !== overlay.id) return;
+    matchState.activeOverlay.exiting = true;
+    if (key && isPlainObject(matchState.activeOverlayTriggers)) {
+      matchState.activeOverlayTriggers[key] = overlayTriggerValue(
+        matchState.activeOverlayTriggers[key],
+        matchState.activeOverlay.active,
+        { exiting: true }
+      );
+    }
+    broadcastToAll({
+      type: 'UPDATE_STATE',
+      payload: {
+        activeOverlay: matchState.activeOverlay,
+        activeOverlayTriggers: matchState.activeOverlayTriggers,
+        serverNow: matchState.serverNow,
+        clockSeconds: matchState.clockSeconds,
+      },
+      meta: { overlayExit: true, overlayId: overlay.id },
+      serverTime: new Date().toISOString(),
+    });
+  }, exitDelay);
+
+  const clearTimer = setTimeout(() => clearActiveOverlay(overlay.id), duration);
+
+  exitTimer.unref?.();
+  clearTimer.unref?.();
+  overlayTimers.set(overlay.id, { key, exitTimer, clearTimer });
+}
+
+// Resume a non-held overlay that was still active when the server last stopped.
+function resumeActiveOverlay() {
+  const overlay = matchState.activeOverlay;
+  if (!overlay || overlay.hold || !overlay.clearAt) return;
+  const remaining = Number(overlay.clearAt) - Date.now();
+  if (!Number.isFinite(remaining) || remaining <= 0) {
+    clearActiveOverlay(overlay.id);
+    return;
+  }
+  if (EVENT_OVERLAY_KEYS.has(overlay.key) || overlay.key) {
+    scheduleOverlayClear(overlay, overlay.key, remaining);
+  }
+}
+
+function normalizeTriggerEvent(payload) {
+  const now = Date.now();
+  const overlayKey = typeof payload.overlay === 'string' && payload.overlay
+    ? payload.overlay
+    : (typeof payload.type === 'string' && payload.type ? payload.type : 'event');
+  const active = isPlainObject(payload.active) ? payload.active : { ...payload };
+  const hold = payload.hold === true || active.hold === true;
+  const requestedDuration = payload.duration ?? active.duration;
+  const duration = Math.max(1000, Math.min(60000, Number(requestedDuration) || OVERLAY_DEFAULT_MS));
+
+  const cleanActive = { ...active };
+  delete cleanActive.hold;
+  delete cleanActive.duration;
+
+  const overlay = {
+    id: crypto.randomUUID(),
+    key: overlayKey,
+    type: overlayKey,
+    active: cleanActive,
+    startedAt: now,
+    clearAt: hold ? null : now + duration,
+    duration,
+    hold,
+    exiting: false,
+  };
+
+  matchState.activeOverlay = overlay;
+  if (!isPlainObject(matchState.activeOverlayTriggers)) matchState.activeOverlayTriggers = {};
+  matchState.activeOverlayTriggers[overlayKey] = overlayTriggerValue(
+    matchState.activeOverlayTriggers[overlayKey],
+    cleanActive,
+    { startedAt: now, duration, hold, exiting: false }
+  );
+
+  appendEventLog(payload, overlayKey);
+
+  if (EVENT_OVERLAY_KEYS.has(overlayKey)) {
+    scheduleOverlayClear(overlay, overlayKey);
+  } else {
+    clearOverlayTimers();
+  }
+
+  return overlay;
+}
+
+function applyMessage(message) {
+  const { type } = message;
+  if (type !== 'UPDATE_STATE' && type !== 'TRIGGER_EVENT') return false;
+
+  let patch = isPlainObject(message.payload)
+    ? deepMerge({}, message.payload)
+    : { value: message.payload };
+
+  applyClockPatch(patch);
+
+  const hasClockOnly = Object.keys(patch).every((key) => [
+    'clockRunning', 'clockBaseSeconds', 'clockStartedAt', 'clockSeconds', 'serverNow'
+  ].includes(key));
+
+  if (!isPlainObject(patch) || hasClockOnly) {
+    // Clock-only patches never rewrite match metadata.
+  } else {
+    matchState = deepMerge(matchState, patch);
+  }
+
+  normalizeRosters(matchState, patch);
+
+  if (patch.activeOverlay === null) {
+    clearOverlayTimers();
+    matchState.activeOverlay = null;
+  }
+  if (isPlainObject(patch.activeOverlayTriggers)) {
+    const eventKeys = ['goal', 'card', 'substitution', 'lowerThird', 'var'];
+    const explicitlyCleared = eventKeys.every((key) => (
+      hasOwn(patch.activeOverlayTriggers, key) && !patch.activeOverlayTriggers[key]
+    ));
+    if (explicitlyCleared) {
+      clearOverlayTimers();
+      matchState.activeOverlay = null;
+      patch.activeOverlay = null;
+    }
+  }
+
+  if (type === 'TRIGGER_EVENT') {
+    const eventRecord = {
+      ...(isPlainObject(patch) ? patch : { value: patch }),
+      receivedAt: new Date().toISOString(),
+    };
+    matchState.lastEvent = eventRecord;
+    const overlay = normalizeTriggerEvent(isPlainObject(patch) ? patch : { value: patch });
+    patch.activeOverlay = overlay;
+    patch.activeOverlayTriggers = matchState.activeOverlayTriggers;
+  }
+
+  matchState.serverNow = Date.now();
+  matchState.clockSeconds = currentClockSeconds(matchState, matchState.serverNow);
+  matchState.updatedAt = new Date(matchState.serverNow).toISOString();
+
+  patch.serverNow = matchState.serverNow;
+  patch.clockSeconds = matchState.clockSeconds;
+  patch.clockRunning = matchState.clockRunning;
+  patch.clockBaseSeconds = matchState.clockBaseSeconds;
+  patch.clockStartedAt = matchState.clockStartedAt;
+  message.payload = patch;
+  return true;
+}
+
+function broadcastToOthers(sender, message) {
+  const data = JSON.stringify(message);
+  for (const client of wss.clients) {
+    if (client === sender) continue;
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(data);
+    }
+  }
+}
+
+function broadcastToAll(message) {
+  const data = JSON.stringify(message);
+  for (const client of wss.clients) {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(data);
+    }
+  }
+}
+
+function getPresencePayload() {
+  const list = [...clients.values()];
+  return { count: list.length, devices: list };
+}
+
+function broadcastPresence() {
+  broadcastToAll({
+    type: 'PRESENCE',
+    payload: getPresencePayload(),
+    serverTime: new Date().toISOString(),
+  });
+}
+
+function broadcastClockTick() {
+  const now = Date.now();
+  matchState.serverNow = now;
+  matchState.clockSeconds = currentClockSeconds(matchState, now);
+  broadcastToAll({
+    type: 'UPDATE_STATE',
+    payload: {
+      serverNow: now,
+      clockSeconds: matchState.clockSeconds,
+      clockRunning: matchState.clockRunning,
+      clockBaseSeconds: matchState.clockBaseSeconds,
+      clockStartedAt: matchState.clockStartedAt,
+    },
+    meta: { clockTick: true },
+    serverTime: new Date(now).toISOString(),
+  });
+}
+
+function sanitizeAssetName(originalName) {
+  let base = path.basename(String(originalName || 'asset').replace(/\\/g, '/'));
+  const ext = path.extname(base).toLowerCase();
+  const stem = path.basename(base, ext)
+    .normalize('NFKD')
+    .replace(/[^\w.-]+/g, '_')
+    .replace(/^\.+/, '')
+    .replace(/_+/g, '_')
+    .slice(0, 80) || 'asset';
+  return `${stem}${ext}`;
+}
+
+function storedAssetName(originalName) {
+  return `${Date.now()}__${crypto.randomUUID()}__${sanitizeAssetName(originalName)}`;
+}
+
+function displayAssetName(storedName) {
+  return String(storedName).replace(/^\d{13}__[0-9a-f-]+__/, '') || String(storedName);
+}
+
+function mimeForStoredName(storedName) {
+  const ext = path.extname(String(storedName)).toLowerCase();
+  return EXT_TO_MIME.get(ext) || 'application/octet-stream';
+}
+
+function assetUrl(storedName) {
+  return `/assets/${encodeURIComponent(storedName)}`;
+}
+
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => cb(null, ASSET_DIR),
+  filename: (_req, file, cb) => cb(null, storedAssetName(file.originalname)),
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: MAX_ASSET_BYTES, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    const allowedExts = ASSET_TYPES.get(file.mimetype);
+    const ext = path.extname(sanitizeAssetName(file.originalname)).toLowerCase();
+    if (!allowedExts || !allowedExts.includes(ext)) {
+      return cb(new Error('Unsupported asset type'));
+    }
+    return cb(null, true);
+  },
+});
+
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '256kb' }));
+
+// Local asset library: files in ./assets are served at /assets/<filename>.
+app.use('/assets', express.static(ASSET_DIR, {
+  fallthrough: false,
+  index: false,
+  dotfiles: 'deny',
+  maxAge: '1h',
+}));
+
+app.post('/api/assets', (req, res, next) => {
+  upload.any()(req, res, (err) => {
+    if (err) return next(err);
+    const file = Array.isArray(req.files) ? req.files[0] : null;
+    if (!file) {
+      return res.status(400).json({ ok: false, error: 'No asset file received' });
+    }
+    return res.status(201).json({
+      id: file.filename,
+      name: displayAssetName(file.filename),
+      url: assetUrl(file.filename),
+      type: file.mimetype,
+    });
+  });
+});
+
+app.get('/api/assets', async (_req, res) => {
+  try {
+    const entries = await fsp.readdir(ASSET_DIR, { withFileTypes: true });
+    const assets = await Promise.all(entries
+      .filter((entry) => entry.isFile())
+      .map(async (entry) => {
+        const stat = await fsp.stat(path.join(ASSET_DIR, entry.name));
+        return {
+          id: entry.name,
+          name: displayAssetName(entry.name),
+          url: assetUrl(entry.name),
+          type: mimeForStoredName(entry.name),
+          size: stat.size,
+          updatedAt: stat.mtime.toISOString(),
+        };
+      }));
+    assets.sort((a, b) => a.name.localeCompare(b.name));
+    res.json({ ok: true, assets });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/assets/:filename', async (req, res) => {
+  let rawName = req.params.filename;
+  try { rawName = decodeURIComponent(rawName); } catch (_) { /* use raw */ }
+  const safeName = path.basename(rawName);
+  if (!safeName || safeName !== rawName || safeName === '.' || safeName === '..') {
+    return res.status(400).json({ ok: false, error: 'Invalid filename' });
+  }
+
+  const target = path.resolve(ASSET_DIR, safeName);
+  if (path.dirname(target) !== path.resolve(ASSET_DIR)) {
+    return res.status(400).json({ ok: false, error: 'Invalid filename' });
+  }
+
+  try {
+    await fsp.unlink(target);
+    return res.json({ ok: true, id: safeName });
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      return res.status(404).json({ ok: false, error: 'Asset not found' });
+    }
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+app.use('/api/assets', (err, _req, res, _next) => {
+  const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+  res.status(tooLarge ? 413 : 400).json({
+    ok: false,
+    error: tooLarge ? 'Asset exceeds 25MB limit' : (err.message || 'Invalid asset upload'),
+  });
+});
+
+// Static files (index.html served as default for '/')
+app.use(express.static(__dirname, {
+  extensions: ['html'],
+  fallthrough: true,
+}));
+
+app.get('/api/network-info', (_req, res) => {
+  const lanIp = getLanIPv4();
+  const port = PORT;
+  res.json({
+    ok: true,
+    bindHost: HOST,
+    port,
+    lanIp,
+    urls: {
+      obsBrowserSource: `http://localhost:${port}/?obs=1`,
+      laptopDirectorDeck: `http://localhost:${port}/`,
+      mobilePhoneRemote: `http://${lanIp}:${port}/?mode=phone`,
+    },
+  });
+});
+
+app.get('/api/state', (_req, res) => {
+  res.json({ ok: true, state: matchState });
+});
+
+app.get('/healthz', (_req, res) => {
+  res.type('text/plain').send('ok');
+});
+
+// Fallback to index.html for root-level SPA-style navigation (if index exists)
+app.get(/^(?!\/api\/).*/, (req, res, next) => {
+  if (req.method !== 'GET') return next();
+  const indexPath = path.join(__dirname, 'index.html');
+  if (fs.existsSync(indexPath)) {
+    return res.sendFile(indexPath);
+  }
+  return next();
+});
+
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server });
+
+wss.on('connection', (ws, req) => {
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
+
+  const clientId = typeof req.url === 'string' && req.url.includes('clientId=')
+    ? new URL(req.url, 'http://localhost').searchParams.get('clientId')
+    : null;
+  const clientKey = ws;
+  clients.set(clientKey, {
+    id: clientId || `anon-${Math.random().toString(36).slice(2, 8)}`,
+    mode: 'unknown',
+    label: 'Unknown device',
+    connectedAt: new Date().toISOString(),
+  });
+
+  const initMessage = {
+    type: 'INIT_STATE',
+    payload: matchState,
+    serverTime: new Date().toISOString(),
+  };
+
+  try {
+    ws.send(JSON.stringify(initMessage));
+  } catch (err) {
+    console.error('[ws] Failed to send INIT_STATE:', err.message);
+  }
+
+  broadcastPresence();
+
+  ws.on('message', (raw) => {
+    let parsed;
+    try {
+      const text = typeof raw === 'string' ? raw : raw.toString('utf8');
+      parsed = JSON.parse(text);
+    } catch (_err) {
+      try {
+        ws.send(JSON.stringify({ type: 'ERROR', payload: { message: 'Invalid JSON message' } }));
+      } catch (_) { /* ignore */ }
+      return;
+    }
+
+    const message = normalizeMessage(parsed);
+    if (!message) {
+      try {
+        ws.send(JSON.stringify({ type: 'ERROR', payload: { message: 'Invalid message format' } }));
+      } catch (_) { /* ignore */ }
+      return;
+    }
+
+    if (message.type === 'HELLO') {
+      const p = isPlainObject(message.payload) ? message.payload : {};
+      clients.set(clientKey, {
+        id: typeof p.id === 'string' && p.id ? p.id : (clients.get(clientKey)?.id || `anon-${Math.random().toString(36).slice(2, 8)}`),
+        mode: typeof p.mode === 'string' ? p.mode : 'unknown',
+        label: typeof p.label === 'string' && p.label ? p.label : 'Unknown device',
+        connectedAt: clients.get(clientKey)?.connectedAt || new Date().toISOString(),
+      });
+      broadcastPresence();
+      return;
+    }
+
+    const applied = applyMessage(message);
+    if (!applied) return;
+
+    const outbound = {
+      type: message.type,
+      payload: message.payload,
+      serverTime: new Date().toISOString(),
+    };
+
+    // Broadcast to all other connected clients immediately (no disk I/O in this path).
+    broadcastToOthers(ws, outbound);
+  });
+
+  ws.on('error', (err) => {
+    console.error('[ws] Client error:', err.message);
+  });
+
+  ws.on('close', () => {
+    clients.delete(clientKey);
+    broadcastPresence();
+  });
+});
+
+const heartbeatInterval = setInterval(() => {
+  for (const client of wss.clients) {
+    if (client.isAlive === false) {
+      client.terminate();
+      continue;
+    }
+    client.isAlive = false;
+    try {
+      client.ping();
+    } catch (_) {
+      client.terminate();
+    }
+  }
+}, HEARTBEAT_MS);
+
+const clockInterval = setInterval(broadcastClockTick, CLOCK_TICK_MS);
+clockInterval.unref?.();
+
+const saveInterval = setInterval(() => {
+  void saveMatchState();
+}, SAVE_INTERVAL_MS);
+saveInterval.unref?.();
+
+let shuttingDown = false;
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`\n[server] Received ${signal}, shutting down...`);
+
+  clearInterval(saveInterval);
+  clearInterval(heartbeatInterval);
+  clearInterval(clockInterval);
+  clearOverlayTimers();
+
+  let resolveClosed;
+  const closed = new Promise((resolve) => { resolveClosed = resolve; });
+  server.close(() => resolveClosed());
+
+  for (const client of wss.clients) {
+    try {
+      client.close(1001, 'Server shutting down');
+    } catch (_) {
+      try { client.terminate(); } catch (_) { /* ignore */ }
+    }
+  }
+
+  const forceTimer = setTimeout(() => {
+    for (const client of wss.clients) {
+      try { client.terminate(); } catch (_) { /* ignore */ }
+    }
+    resolveClosed();
+  }, 1000);
+
+  await closed;
+  clearTimeout(forceTimer);
+
+  await saveMatchState(true);
+  console.log('[server] State saved. Bye.');
+  process.exit(0);
+}
+
+process.on('SIGINT', () => { void shutdown('SIGINT'); });
+process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
+
+process.on('uncaughtException', (err) => {
+  console.error('[server] Uncaught exception:', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[server] Unhandled rejection:', reason);
+});
+
+resumeActiveOverlay();
+server.listen(PORT, HOST);
+
+console.log('[server] PitchCast Pro server running');
+console.log(`[server] Local:   http://localhost:${PORT}/`);
+console.log(`[server] Network: http://${getLanIPv4()}:${PORT}/`);
+console.log(`[server] OBS:     http://localhost:${PORT}/?obs=1`);
+console.log(`[server] Phone:   http://${getLanIPv4()}:${PORT}/?mode=phone`);
+console.log(`[server] Assets:  http://localhost:${PORT}/api/assets`);
