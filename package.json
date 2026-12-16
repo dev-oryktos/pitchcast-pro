@@ -1,14 +1,22 @@
 {
   "name": "pitchcast-pro",
   "version": "1.0.0",
-  "description": "",
-  "main": "server.js",
+  "description": "PitchCast Pro broadcast graphics and control suite",
+  "main": "electron-main.js",
   "scripts": {
     "start": "node server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "server": "node server.js",
+    "desktop": "electron .",
+    "build:linux": "electron-builder --linux AppImage deb",
+    "build:win": "electron-builder --win nsis portable",
+    "build:mac": "electron-builder --mac dmg",
+    "test": "echo \"No automated tests configured\" && exit 0"
   },
   "keywords": [],
-  "author": "",
+  "author": {
+    "name": "dev-oryktos",
+    "email": "dev-oryktos@users.noreply.github.com"
+  },
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
@@ -16,5 +24,56 @@
     "express": "^5.3.0",
     "multer": "^2.5.0",
     "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.pitchcast.pro",
+    "productName": "PitchCast Pro",
+    "files": [
+      "electron-main.js",
+      "preload.js",
+      "server.js",
+      "index.html",
+      "sw.js",
+      "icon-192.png",
+      "icon-512.png",
+      "package.json",
+      "assets/**/*"
+    ],
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Video",
+      "icon": "build/icon.png",
+      "maintainer": "dev-oryktos <dev-oryktos@users.noreply.github.com>",
+      "vendor": "PitchCast Pro"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "build/icon.png"
+    }
+  },
+  "homepage": "https://github.com/dev-oryktos/pitchcast-pro",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dev-oryktos/pitchcast-pro.git"
   }
 }
