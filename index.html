@@ -179,6 +179,7 @@ input[type=color]{padding:3px;height:38px}
 
 /* ---------------- OBS / Broadcast stage ---------------- */
 html.is-obs,body.is-obs{
+  font-family:var(--skin-font,system-ui,-apple-system,sans-serif);
   background:transparent !important;
   background-image:none !important;
   overflow:hidden !important;
@@ -198,14 +199,15 @@ body.is-obs::before,body.is-obs::after{display:none !important}
 /* Scorebug */
 .scorebug{top:48px;left:48px;display:flex;align-items:stretch;gap:3px;filter:drop-shadow(0 18px 30px rgba(0,0,0,.45));z-index:20}
 .sb-team{display:flex;align-items:center;gap:16px;padding:16px 24px;background:rgba(5,11,22,.9);backdrop-filter:blur(9px)}
-.sb-team.away{flex-direction:row-reverse}
+.sb-team.home{border-radius:var(--sb-shape,18px) 0 0 var(--sb-shape,18px)}
+.sb-team.away{flex-direction:row-reverse;text-align:right;border-radius:0 var(--sb-shape,18px) var(--sb-shape,18px) 0}
 .sb-badge{width:64px;height:64px;border-radius:16px;display:grid;place-items:center;font-weight:1000;font-size:21px;box-shadow:inset 0 0 0 3px rgba(255,255,255,.35),0 6px 18px rgba(0,0,0,.3);overflow:hidden;flex:none}
 .sb-badge img{width:100%;height:100%;object-fit:contain}
 .sb-code{font-size:34px;font-weight:1000;letter-spacing:.03em;line-height:1}
 .sb-name{font-size:13px;letter-spacing:.12em;text-transform:uppercase;opacity:.8;margin-top:4px;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sb-score{display:flex;align-items:center;justify-content:center;gap:20px;min-width:142px;background:var(--skin-fg);color:#050a13;font-weight:1000;font-size:54px;line-height:1}
+.sb-score{display:flex;align-items:center;justify-content:center;gap:20px;min-width:142px;background:var(--skin-score-bg,var(--skin-fg));color:var(--skin-score-fg,#050a13);font-weight:1000;font-size:54px;line-height:1}
 .sb-score .dash{font-size:30px;opacity:.35}
-.sb-meta{display:flex;flex-direction:column;justify-content:center;gap:5px;padding:11px 17px;background:var(--skin-bg);color:var(--skin-fg);min-width:130px}
+.sb-meta{display:flex;flex-direction:column;justify-content:center;gap:5px;padding:11px 17px;background:var(--skin-meta-bg,var(--skin-bg));color:var(--skin-fg);min-width:130px;position:relative}
 .sb-period{font-size:13px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:var(--skin-accent)}
 .sb-clock{font-size:32px;font-weight:1000;font-variant-numeric:tabular-nums;line-height:1}
 .sb-stop{display:inline-block;padding:2px 7px;border-radius:7px;background:var(--skin-accent2);color:#161007;font-size:15px;font-weight:1000}
@@ -289,20 +291,56 @@ body.is-obs::before,body.is-obs::after{display:none !important}
 .stats-poss{display:flex;align-items:center;gap:14px;font-size:22px;font-weight:1000;margin-bottom:22px}
 .poss-bar{height:16px;flex:1;border-radius:999px;overflow:hidden;display:flex;background:rgba(255,255,255,.1)}
 .poss-home,.poss-away{height:100%;transition:width .5s ease}
-.stat-row{display:grid;grid-template-columns:1fr 100px 1fr;align-items:center;gap:20px;padding:12px 0;border-top:1px solid rgba(255,255,255,.1);font-size:23px}
-.stat-row strong{font-size:28px}
-.stat-row .left{text-align:right}.stat-row .label{text-align:center;color:rgba(255,255,255,.65);font-size:16px;letter-spacing:.12em;text-transform:uppercase}
+.stat-row{display:grid;grid-template-columns:70px 140px 70px;grid-template-areas:"left label right" "bars bars bars";align-items:center;gap:8px 16px;padding:12px 0;border-top:1px solid rgba(255,255,255,.1);font-size:23px}
+.stat-row .stat-num{font-size:28px;font-weight:1000}
+.stat-row .left{grid-area:left;text-align:right}.stat-row .right{grid-area:right;text-align:left}.stat-row .label{grid-area:label;text-align:center;color:rgba(255,255,255,.65);font-size:16px;letter-spacing:.12em;text-transform:uppercase}
+.stat-bars{grid-area:bars;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}
+.stat-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;position:relative}
+.stat-bar i{display:block;height:100%;border-radius:999px;min-width:0}
+.stat-bar.home{direction:rtl}
 
 /* OBS toolbar (hidden in output; useful in preview) */
 .obs-toolbar{position:fixed;top:12px;right:12px;z-index:200;display:flex;gap:6px;opacity:0;transition:.2s}
 body:hover .obs-toolbar{opacity:.9}
 body.is-obs.live-output .obs-toolbar{display:none}
 
-/* Skin presets */
-[data-skin="pl"]{--skin-bg:#37003c;--skin-fg:#fff;--skin-accent:#00ff85;--skin-accent2:#e90052}
-[data-skin="laliga"]{--skin-bg:#ff4b44;--skin-fg:#fff;--skin-accent:#ffd100;--skin-accent2:#ffffff}
-[data-skin="ucl"]{--skin-bg:#0b123c;--skin-fg:#fff;--skin-accent:#3ea6ff;--skin-accent2:#d7e8ff}
-[data-skin="custom"]{--skin-bg:#111827;--skin-fg:#fff;--skin-accent:#4cc9ff;--skin-accent2:#ffcf5a}
+/* Skin presets / theme application */
+[data-skin="pl"] .sb-score{background:#f5f7fa;color:#2d0032;border-top:4px solid #00ff85}
+[data-skin="pl"] .sb-team{background:linear-gradient(180deg,#4a0052,#2f0038)}
+[data-skin="pl"] .sb-meta{background:#2a0030}
+[data-skin="pl"] .lineup-slate,[data-skin="pl"] .stats-card,[data-skin="pl"] .sub-inner,[data-skin="pl"] .custom-intro-inner{background:linear-gradient(135deg,rgba(55,0,60,.96),rgba(25,0,35,.96));border-color:rgba(0,255,133,.25)}
+[data-skin="pl"] .lt-tag,[data-skin="pl"] .intro-tag,[data-skin="pl"] .ticker-row.r1{background:#00ff85;color:#1b0030}
+[data-skin="pl"] .event-inner{border-left-color:#00ff85}
+[data-skin="pl"] .stat-bar i,[data-skin="pl"] .poss-home,[data-skin="pl"] .poss-away{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+
+[data-skin="laliga"] .sb-score{background:#ff4b44;color:#fff}
+[data-skin="laliga"] .sb-team{background:linear-gradient(180deg,#1a2b40,#0f1d2e)}
+[data-skin="laliga"] .sb-meta{background:#0c1824}
+[data-skin="laliga"] .lineup-slate,[data-skin="laliga"] .stats-card,[data-skin="laliga"] .sub-inner,[data-skin="laliga"] .custom-intro-inner{background:linear-gradient(135deg,rgba(16,31,49,.96),rgba(8,18,30,.96));border-color:rgba(255,209,0,.25)}
+[data-skin="laliga"] .lt-tag,[data-skin="laliga"] .intro-tag,[data-skin="laliga"] .ticker-row.r1{background:#ff4b44;color:#fff}
+[data-skin="laliga"] .event-inner{border-left-color:#ff4b44}
+
+[data-skin="ucl"] .sb-score{background:linear-gradient(180deg,#183ecf,#09268f);color:#fff}
+[data-skin="ucl"] .sb-team{background:linear-gradient(180deg,#0a1b5c,#040f38);border:1px solid rgba(120,190,255,.25)}
+[data-skin="ucl"] .scorebug{filter:drop-shadow(0 10px 28px rgba(0,40,140,.45))}
+[data-skin="ucl"] .lineup-slate,[data-skin="ucl"] .stats-card,[data-skin="ucl"] .sub-inner,[data-skin="ucl"] .custom-intro-inner{background:linear-gradient(135deg,rgba(6,20,71,.96),rgba(2,8,34,.96));border-color:rgba(69,210,255,.28)}
+[data-skin="ucl"] .lt-tag,[data-skin="ucl"] .intro-tag,[data-skin="ucl"] .ticker-row.r1{background:#45d2ff;color:#041038}
+[data-skin="ucl"] .event-inner{border-left-color:#45d2ff}
+
+[data-skin="custom"] .sb-score{background:var(--skin-score-bg,#f2f4f7);color:var(--skin-score-fg,#111827)}
+[data-skin="custom"] .lineup-slate,[data-skin="custom"] .stats-card,[data-skin="custom"] .sub-inner,[data-skin="custom"] .custom-intro-inner{background:linear-gradient(135deg,color-mix(in srgb,var(--skin-bg) 88%,#000),color-mix(in srgb,var(--skin-bg) 72%,#000));border-color:color-mix(in srgb,var(--skin-accent) 30%,transparent)}
+[data-skin="custom"] .lt-tag,[data-skin="custom"] .intro-tag,[data-skin="custom"] .ticker-row.r1{background:var(--skin-accent);color:#091018}
+[data-skin="custom"] .event-inner{border-left-color:var(--skin-accent)}
+
+/* apply theme accent to common overlay elements */
+.event-kicker,.lt-sub,.stat-row .label,.bench-panel h4,.manager span,.sub-label,.ticker-label{color:var(--skin-accent)}
+.custom-intro-tag,.intro-tag{background:var(--skin-accent);color:#091018}
+.var-inner{border-color:color-mix(in srgb,var(--skin-accent) 30%,#fff);background:linear-gradient(135deg,var(--skin-bg),color-mix(in srgb,var(--skin-bg) 70%,#000))}
+.card-slate .card-inner{background:linear-gradient(135deg,color-mix(in srgb,var(--skin-bg) 92%,#000),color-mix(in srgb,var(--skin-bg) 78%,#000));border-left-color:var(--skin-accent)}
+.goal-stripe{background:linear-gradient(180deg,var(--skin-accent),var(--skin-accent2))}
+.stats-card{border:1px solid color-mix(in srgb,var(--skin-accent) 18%,transparent)}
+.lineup-slate{border:1px solid color-mix(in srgb,var(--skin-accent) 18%,transparent)}
+.lower-third .lt-inner,.sub-slate .sub-inner,.custom-intro-inner{border:1px solid color-mix(in srgb,var(--skin-accent) 18%,transparent)}
 
 /* ---------------- Layered broadcast graphics engine ---------------- */
 .gfx-layer{position:absolute;inset:0;pointer-events:none}
@@ -312,7 +350,17 @@ body.is-obs.live-output .obs-toolbar{display:none}
 #layer-sponsorbug{z-index:28}
 #layer-sponsor{z-index:28}
 #layer-lowerthird{z-index:26}
+#layer-ticker{z-index:27}
 #layer-event{z-index:30}
+.sb-channel-logo-wrap{display:flex;align-items:center;min-height:0}
+.sb-channel-logo{width:34px;height:34px;object-fit:contain;display:block;margin-bottom:4px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.35))}
+.ticker-overlay{position:absolute;left:var(--safe-side);right:var(--safe-side);bottom:34px;z-index:68;pointer-events:none}
+.ticker-inner{display:grid;grid-template-rows:auto auto auto;border-radius:16px;overflow:hidden;box-shadow:0 18px 45px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.14)}
+.ticker-row{padding:10px 18px;font-weight:900;letter-spacing:.03em}
+.ticker-row.r1{background:var(--skin-accent);color:#091018;font-size:18px;text-transform:uppercase}
+.ticker-row.r2{background:rgba(8,14,24,.94);color:#fff;font-size:24px}
+.ticker-row.r3{background:rgba(18,28,44,.94);color:rgba(255,255,255,.86);font-size:18px;border-top:1px solid rgba(255,255,255,.08)}
+.ticker-label{display:inline-block;margin-right:10px;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.18);font-size:.78em}
 
 /* Premier League / LaLiga tactical lineup slate */
 .lineup-overlay{inset:0;opacity:1;pointer-events:none;overflow:hidden;transition:none}
@@ -2936,7 +2984,8 @@ function defaultState(){
     events:[],
     stats:{possession:{home:50,away:50},shots:{home:0,away:0},shotsOnTarget:{home:0,away:0},corners:{home:0,away:0},fouls:{home:0,away:0},offsides:{home:0,away:0},yellowCards:{home:0,away:0},redCards:{home:0,away:0},saves:{home:0,away:0}},
     activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,lineup:null,stats:false,scoreboard:true},
-    activeOverlays:{scoreboard:true,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null},
+    activeOverlays:{scoreboard:true,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:false},
+    ticker:{visible:false,row1:'Follow us for more live matches',row2:'Upcoming: Local Derby — Saturday 7:30 PM',row3:'Tournament Results: Tigers 2-1 Royals | Lions 0-0 United'},
     lastEvent:null,updatedAt:new Date().toISOString()
   };
 }
@@ -2989,7 +3038,11 @@ function normalizeRemoteState(payload){
     if(hasOwn(ao,'eventBanner') && ao.eventBanner===null){
       // no-op; explicit clears come through triggers
     }
+    if(hasOwn(ao,'ticker')) {
+      patch.ticker = {...(payload.ticker||{}), visible: !!ao.ticker};
+    }
   }
+  if(isObj(payload.ticker)) patch.ticker = {...(state.ticker||{}), ...payload.ticker};
   return patch;
 }
 function hasOwn(obj,key){ return Object.prototype.hasOwnProperty.call(obj,key); }
@@ -3115,17 +3168,29 @@ function badge(side,cls=''){
   return `<div class="${cls}" style="background:linear-gradient(145deg,${esc(c.primary)},${esc(c.secondary)})">${logo?`<img src="${esc(logo)}" alt="${esc(abbrev(side))} logo">`:esc(abbrev(side))}</div>`;
 }
 function teamColor(side){ return kit(side).primary; }
+const THEME_SKINS = {
+  pl:{label:'Premier League', bg:'#37003c', fg:'#ffffff', accent:'#00ff85', accent2:'#e90052', scoreBg:'#f2f4f7', scoreFg:'#1a0b1f', metaBg:'#2a0030', sbShape:'18px', font:"'Avenir Next','Montserrat',system-ui,sans-serif"},
+  laliga:{label:'LaLiga', bg:'#101f31', fg:'#ffffff', accent:'#ff4b44', accent2:'#ffd100', scoreBg:'#ff4b44', scoreFg:'#ffffff', metaBg:'#0c1824', sbShape:'6px', font:"'Trebuchet MS','Montserrat',system-ui,sans-serif"},
+  ucl:{label:'Champions League', bg:'#061447', fg:'#ffffff', accent:'#45d2ff', accent2:'#d7ecff', scoreBg:'#0b2ea8', scoreFg:'#ffffff', metaBg:'#041038', sbShape:'28px', font:"Georgia,'Times New Roman',serif"},
+  custom:{label:'Custom', bg:'#111827', fg:'#ffffff', accent:'#4cc9ff', accent2:'#ffcf5a', scoreBg:'#f2f4f7', scoreFg:'#111827', metaBg:'#111827', sbShape:'16px', font:"system-ui,-apple-system,sans-serif"}
+};
 function applySkin(){
-  const map={pl:{bg:'#37003c',fg:'#fff',accent:'#00ff85',accent2:'#e90052'},laliga:{bg:'#ff4b44',fg:'#fff',accent:'#ffd100',accent2:'#fff'},ucl:{bg:'#0b123c',fg:'#fff',accent:'#3ea6ff',accent2:'#d7e8ff'},custom:{bg:'#111827',fg:'#fff',accent:'#4cc9ff',accent2:'#ffcf5a'}};
-  const s=map[state.activeTheme]||map.pl;
+  const theme=state.activeTheme||'pl';
+  const t=THEME_SKINS[theme]||THEME_SKINS.pl;
   const custom=state.skin||{};
-  document.body.dataset.skin = state.activeTheme||'pl';
-  document.documentElement.style.setProperty('--skin-bg',custom.bg||s.bg);
-  document.documentElement.style.setProperty('--skin-fg',custom.fg||s.fg);
-  document.documentElement.style.setProperty('--skin-accent',custom.accent||s.accent);
-  document.documentElement.style.setProperty('--skin-accent2',custom.accent2||s.accent2);
-  document.documentElement.style.setProperty('--home',teamColor('home'));
-  document.documentElement.style.setProperty('--away',teamColor('away'));
+  document.body.dataset.skin = theme;
+  const root=document.documentElement;
+  root.style.setProperty('--skin-bg',custom.bg||t.bg);
+  root.style.setProperty('--skin-fg',custom.fg||t.fg);
+  root.style.setProperty('--skin-accent',custom.accent||t.accent);
+  root.style.setProperty('--skin-accent2',custom.accent2||t.accent2);
+  root.style.setProperty('--skin-score-bg',t.scoreBg);
+  root.style.setProperty('--skin-score-fg',t.scoreFg);
+  root.style.setProperty('--skin-meta-bg',t.metaBg);
+  root.style.setProperty('--skin-font',t.font);
+  root.style.setProperty('--sb-shape',t.sbShape);
+  root.style.setProperty('--home',teamColor('home'));
+  root.style.setProperty('--away',teamColor('away'));
 }
 
 const FORMATIONS = {
@@ -3264,11 +3329,13 @@ function gfxScorebug(){
   const homeCards=Number(state.stats?.yellowCards?.home||0)+Number(state.stats?.redCards?.home||0);
   const awayCards=Number(state.stats?.yellowCards?.away||0)+Number(state.stats?.redCards?.away||0);
   const ticks=(n)=>Array.from({length:Math.min(n,5)},()=>'<i class="sb-card-tick"></i>').join('');
+  const chan = state.assetsConfig?.channelLogoUrl || state.eventAssets?.competitionLogo || '';
+  const channelLogo = `<span class="sb-channel-logo-wrap">${chan ? `<img class="sb-channel-logo" src="${esc(chan)}" alt="">` : ''}</span>`;
   return `<div class="gfx scorebug ${state.activeOverlayTriggers?.scoreboard===false?'hidden':''}">
     <div class="sb-team home">${badge('home','sb-badge')}<div><div class="sb-code">${esc(abbrev('home'))}</div><div class="sb-name">${esc(state.teamNames?.home)}</div></div><div class="sb-kit"><i style="background:${esc(kit('home').primary)}"></i><i style="background:${esc(kit('home').secondary)}"></i></div><div class="sb-cards">${ticks(homeCards)}</div></div>
     <div class="sb-score"><span>${esc(sc.home??0)}</span><span class="dash">-</span><span>${esc(sc.away??0)}</span></div>
     <div class="sb-team away">${badge('away','sb-badge')}<div><div class="sb-code">${esc(abbrev('away'))}</div><div class="sb-name">${esc(state.teamNames?.away)}</div></div><div class="sb-kit"><i style="background:${esc(kit('away').primary)}"></i><i style="background:${esc(kit('away').secondary)}"></i></div><div class="sb-cards">${ticks(awayCards)}</div></div>
-    <div class="sb-meta"><div class="sb-period">${esc(state.period||'1ST')}</div><div class="sb-clock"><span id="obs-clock-text">${fmtClock(state.clockSeconds)}</span>${stop>0?` <span class="sb-stop">+${esc(stop)}'</span>`:''}</div></div>
+    <div class="sb-meta">${channelLogo}<div class="sb-period" id="obs-period-text">${esc(state.period||'1ST')}</div><div class="sb-clock"><span id="obs-clock-text">00:00</span><span class="sb-stop" id="obs-stop-text"${stop>0?'':` style="display:none"`}>${stop>0?`+${esc(stop)}'`:''}</span></div></div>
   </div>`;
 }
 function overlayExiting(key){
@@ -3403,7 +3470,7 @@ function gfxEvent(){
   if(t.card) return gfxCard(t.card);
   if(t.substitution) return gfxSub(t.substitution);
   if(t.var) return gfxVar(t.var);
-  if(t.lowerThird) return gfxLowerThird(t.lowerThird);
+  // lowerThird/title/full-time renders in #layer-lowerthird
   return '';
 }
 function pitchMarks(){
@@ -3479,25 +3546,55 @@ function gfxLineup(){
     <div class="lineup-slate">${lineupTeam(view)}</div>
   </div>`;
 }
+function statValue(side,key){
+  const s=state.stats||{}; const v=s[key]?.[side];
+  return Number.isFinite(Number(v)) ? Number(v) : 0;
+}
+function statMax(key){
+  const max=Math.max(statValue('home',key), statValue('away',key), 1);
+  return max;
+}
+function statBarRow(label,key){
+  const h=statValue('home',key), a=statValue('away',key), max=statMax(key);
+  const hp=Math.max(0, Math.min(100, (h/max)*100));
+  const ap=Math.max(0, Math.min(100, (a/max)*100));
+  return `<div class="stat-row stat-row-bars">
+    <span class="left"><span class="stat-num">${esc(h)}</span></span>
+    <span class="label">${label}</span>
+    <span class="right"><span class="stat-num">${esc(a)}</span></span>
+    <div class="stat-bars">
+      <div class="stat-bar home"><i style="width:${hp}%;background:${esc(teamColor('home'))}"></i></div>
+      <div class="stat-bar away"><i style="width:${ap}%;background:${esc(teamColor('away'))}"></i></div>
+    </div>
+  </div>`;
+}
 function gfxStats(){
   if(!state.activeOverlayTriggers?.stats) return '';
   const s=state.stats||{}, p=s.possession||{home:50,away:50};
+  const ph = Math.max(0, Math.min(100, Number(p.home)||0));
+  const pa = Math.max(0, Math.min(100, 100-ph));
   const rows=[
-    ['Shots','shots'],['On Target','shotsOnTarget'],['Corners','corners'],['Fouls','fouls'],['Offsides','offsides']
-  ].map(([label,key])=>`<div class="stat-row"><span class="left">${esc(s[key]?.home??0)}</span><span class="label">${label}</span><strong>${esc(s[key]?.away??0)}</strong></div>`).join('');
+    statBarRow('Shots','shots'),
+    statBarRow('On Target','shotsOnTarget'),
+    statBarRow('Corners','corners'),
+    statBarRow('Fouls','fouls'),
+    statBarRow('Offsides','offsides'),
+  ].join('');
   return `<div class="gfx stats-overlay show"><div class="stats-card">
     <div class="stats-head"><h2>Match Stats</h2><span class="pill">${esc(state.period||'LIVE')}</span></div>
     <div class="stats-teams"><span>${esc(abbrev('home'))} · ${esc(state.teamNames?.home)}</span><span>${esc(state.teamNames?.away)} · ${esc(abbrev('away'))}</span></div>
-    <div class="stats-poss"><span>${esc(p.home??50)}%</span><div class="poss-bar"><div class="poss-home" style="width:${Number(p.home)||50}%;background:${esc(teamColor('home'))}"></div><div class="poss-away" style="width:${Number(p.away)||50}%;background:${esc(teamColor('away'))}"></div></div><span>${esc(p.away??50)}%</span></div>
-    <div class="stat-row" style="display:none"></div>${rows}
+    <div class="stats-poss"><span>${esc(ph)}%</span><div class="poss-bar"><div class="poss-home" style="width:${ph}%;background:${esc(teamColor('home'))}"></div><div class="poss-away" style="width:${pa}%;background:${esc(teamColor('away'))}"></div></div><span>${esc(pa)}%</span></div>
+    ${rows}
   </div></div>`;
 }
 function mediaNodeKey(node){
-  return `${node.tagName}|${node.getAttribute('src')||''}|${node.className||''}`;
+  // Key by tag+src so logos/images are preserved even when wrapper classes change.
+  return `${node.tagName}|${node.getAttribute('src')||''}`;
 }
 function preserveMediaNodes(el){
   // Called right after innerHTML replacement: transplant still-live media nodes
   // (videos keep playing from the same currentTime instead of restarting).
+  // Also prevents logo/image flicker when only nearby text changes.
   const fresh=[...el.querySelectorAll('video,img')];
   if(!fresh.length||!preserveMediaNodes._old?.length) return;
   for(const node of fresh){
@@ -3506,7 +3603,15 @@ function preserveMediaNodes(el){
     const idx=preserveMediaNodes._old.findIndex(o=>mediaNodeKey(o)===key);
     if(idx<0) continue;
     const [old]=preserveMediaNodes._old.splice(idx,1);
-    for(const attr of node.getAttributeNames()) old.setAttribute(attr,node.getAttribute(attr));
+    // Only copy attributes that actually changed to avoid reload/flicker.
+    const freshAttrs = node.getAttributeNames();
+    for(const attr of freshAttrs){
+      const v=node.getAttribute(attr);
+      if(old.getAttribute(attr)!==v) old.setAttribute(attr,v);
+    }
+    for(const attr of old.getAttributeNames()){
+      if(!freshAttrs.includes(attr)) old.removeAttribute(attr);
+    }
     node.replaceWith(old);
     if(old.tagName==='VIDEO'&&old.paused) old.play?.().catch(()=>{});
   }
@@ -3528,6 +3633,20 @@ function gfxLowerThirdLayer(){
   const t=state.activeOverlayTriggers||{};
   return t.lowerThird ? gfxLowerThird(t.lowerThird) : '';
 }
+function gfxTicker(){
+  const t=state.ticker||{};
+  const show = !!(t.visible || state.activeOverlays?.ticker);
+  if(!show) return '';
+  const r1=String(t.row1||'').trim();
+  const r2=String(t.row2||'').trim();
+  const r3=String(t.row3||'').trim();
+  if(!r1 && !r2 && !r3) return '';
+  return `<div class="ticker-overlay show"><div class="ticker-inner">
+    ${r1?`<div class="ticker-row r1"><span class="ticker-label">PROMO</span>${esc(r1)}</div>`:''}
+    ${r2?`<div class="ticker-row r2">${esc(r2)}</div>`:''}
+    ${r3?`<div class="ticker-row r3">${esc(r3)}</div>`:''}
+  </div></div>`;
+}
 function renderObs(){
   applySkin();
   if(!$('#obs-root')) return;
@@ -3538,6 +3657,7 @@ function renderObs(){
   setGfxLayer('lowerthird','#layer-lowerthird',gfxLowerThirdLayer());
   setGfxLayer('sponsor','#layer-sponsor',gfxSponsorBug());
   setGfxLayer('sponsorbug','#layer-sponsorbug','');
+  setGfxLayer('ticker','#layer-ticker',gfxTicker());
   scaleObs();
 }
 
@@ -3631,7 +3751,12 @@ function directorTemplate(){
           <div class="sep"></div>
           <div class="lineup-editor">${lineupEditor('home')}${lineupEditor('away')}</div>
           <div class="sep"></div>
-          <button class="btn" id="toggle-lineup">Show tactical pitch overlay</button>
+          <div class="row wrap">
+            <button class="btn" data-lineup-view="home">Show Home XI / Pitch Card</button>
+            <button class="btn" data-lineup-view="away">Show Away XI / Pitch Card</button>
+            <button class="btn" data-lineup-view="both">Show Both (Comparison)</button>
+            <button class="btn bad" data-lineup-view="hide">Hide Lineup</button>
+          </div>
         </section>
         <section class="tab-pane" data-pane="stats">
           <div class="grid2">${statFields()}</div>
@@ -3649,7 +3774,7 @@ function directorTemplate(){
               <option value="goalHome">Home Goal Stinger</option>
               <option value="goalAway">Away Goal Stinger</option>
               <option value="sponsorBug">Floating Sponsor Bug</option>
-              <option value="competitionLogo">Competition Logo</option>
+              <option value="competitionLogo">Channel Logo (scorebug)</option>
             </select></div>
           </div>
           <div class="row" style="margin-top:8px"><button class="btn primary" id="asset-upload">Upload asset</button><button class="btn sm" id="refresh-assets-tab">Refresh library</button><span class="tiny muted" id="asset-upload-status">PNG / JPG / SVG / GIF / WebP / MP4 / WebM, up to 25 MB. Files are served from the local Asset Manager.</span></div>
@@ -3662,11 +3787,18 @@ function directorTemplate(){
           <div class="grid3">
             <div class="field"><label>Home Logo</label><input id="asset-home-logo" list="asset-urls" placeholder="/assets/home-crest.png"></div>
             <div class="field"><label>Away Logo</label><input id="asset-away-logo" list="asset-urls" placeholder="/assets/away-crest.png"></div>
-            <div class="field"><label>Competition Logo</label><input id="asset-competition-logo" list="asset-urls" placeholder="/assets/competition.png"></div>
+            <div class="field"><label>Channel Logo (scorebug)</label><input id="asset-competition-logo" list="asset-urls" placeholder="/assets/channel-logo.png"></div>
             <div class="field"><label>Home Goal Stinger</label><input id="asset-goal-home" list="asset-urls" placeholder="/assets/goal-home.webm"></div>
             <div class="field"><label>Away Goal Stinger</label><input id="asset-goal-away" list="asset-urls" placeholder="/assets/goal-away.webm"></div>
             <div class="field"><label>Sponsor Bug asset</label><input id="asset-sponsor-url" list="asset-urls" placeholder="/assets/sponsor.png"></div>
           </div>
+          <div class="sep"></div>
+          <h3>Broadcast ticker (3-row bottom bar)</h3>
+          <div class="tiny muted" style="margin:-4px 0 10px">Manual only. Show for promotions, upcoming fixtures, or local tournament results. Hide anytime.</div>
+          <div class="row" style="margin-bottom:10px"><button class="btn primary" id="ticker-show">Show ticker</button><button class="btn" id="ticker-hide">Hide ticker</button><span class="tiny muted" id="ticker-status"></span></div>
+          <div class="field"><label>Row 1 (highlight)</label><input id="ticker-row1" placeholder="Follow us for more live matches"></div>
+          <div class="field"><label>Row 2 (main message)</label><input id="ticker-row2" placeholder="Upcoming: Local Derby — Saturday 7:30 PM"></div>
+          <div class="field"><label>Row 3 (details / results)</label><input id="ticker-row3" placeholder="Tournament Results: Tigers 2-1 Royals | Lions 0-0 United"></div>
           <div class="sep"></div>
           <h3>Floating sponsor bug</h3>
           <div class="grid3">
@@ -3706,9 +3838,11 @@ function directorTemplate(){
           <div class="row" style="margin-top:10px"><button class="btn primary" id="preset-save">Save preset</button><button class="btn sm" id="preset-clear-form">Clear form</button><span class="tiny muted" id="preset-status">Presets sync to every device and survive server restarts. Trigger them with one click below.</span></div>
           <div class="sep"></div>
           <h3>Saved presets — one-click trigger</h3>
+          <div class="tiny muted" style="margin:-4px 0 8px">Click <strong>Trigger</strong> to show a saved preset on OBS. Use “Clear all overlays” to remove it.</div>
           <div id="preset-list" class="preset-list"></div>
         </section>
         <section class="tab-pane" data-pane="skins">
+          <div class="tiny muted" style="margin-bottom:10px">Themes visibly change OBS scorebug style (shape/colors/font/accents). Pick one, then optionally fine-tune custom colors.</div>
           <div class="grid4">
             <button class="btn skin-btn" data-skin="pl">Premier League</button>
             <button class="btn skin-btn" data-skin="laliga">LaLiga</button>
@@ -3729,10 +3863,12 @@ function directorTemplate(){
     <aside class="side-col">
       <div class="card"><h2>Quick overlay controls</h2><div class="grid2">
         <button class="btn" id="toggle-scorebug">Scorebug on/off</button>
-        <button class="btn" id="toggle-lineup-side">Tactical pitch</button>
         <button class="btn" id="toggle-stats-side">Stats card</button>
-        <button class="btn" id="clear-side">Clear graphics</button>
-      </div></div>
+        <button class="btn" data-lineup-view="home">Home XI / Pitch Card</button>
+        <button class="btn" data-lineup-view="away">Away XI / Pitch Card</button>
+        <button class="btn" data-lineup-view="both">Both XI</button>
+        <button class="btn bad" id="clear-side">Clear graphics</button>
+      </div><div class="tiny muted" style="margin-top:8px">Use Home/Away XI to show that team's pitch card/lineup on OBS.</div></div>
       <div class="card" style="margin-top:14px"><h2>Network info</h2><div id="network-info" class="tiny muted">Detecting LAN address…</div></div>
       <div class="card" style="margin-top:14px"><h2>URL modes</h2><div class="tiny muted">
         <div><code>/</code> — director deck</div>
@@ -3809,10 +3945,14 @@ function renderDirector(){
   const stingerH=$('#goal-stinger-home'),stingerA=$('#goal-stinger-away');
   if(stingerH && document.activeElement!==stingerH) stingerH.value=state.eventAssets?.goalStinger?.home||'';
   if(stingerA && document.activeElement!==stingerA) stingerA.value=state.eventAssets?.goalStinger?.away||'';
+  const tr1=$('#ticker-row1'); if(tr1 && document.activeElement!==tr1) tr1.value=state.ticker?.row1||'';
+  const tr2=$('#ticker-row2'); if(tr2 && document.activeElement!==tr2) tr2.value=state.ticker?.row2||'';
+  const tr3=$('#ticker-row3'); if(tr3 && document.activeElement!==tr3) tr3.value=state.ticker?.row3||'';
+  const tStatus=$('#ticker-status'); if(tStatus) tStatus.textContent=(state.ticker?.visible||state.activeOverlays?.ticker)?'Currently visible on output.':'Currently hidden.';
   const assetSet=(sel,val)=>{const el=$(sel); if(el && document.activeElement!==el) el.value=val||'';};
   assetSet('#asset-home-logo',state.logos?.home);
   assetSet('#asset-away-logo',state.logos?.away);
-  assetSet('#asset-competition-logo',state.eventAssets?.competitionLogo);
+  assetSet('#asset-competition-logo',state.assetsConfig?.channelLogoUrl||state.eventAssets?.competitionLogo);
   assetSet('#asset-goal-home',state.eventAssets?.goalStinger?.home);
   assetSet('#asset-goal-away',state.eventAssets?.goalStinger?.away);
   const sb=sponsorBugConfig();
@@ -3942,7 +4082,8 @@ function clearOverlays(){
   sync.update({
     activeOverlay:null,
     activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,lineup:false,stats:false,scoreboard:state.activeOverlayTriggers?.scoreboard!==false},
-    activeOverlays:{scoreboard:state.activeOverlayTriggers?.scoreboard!==false,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null},
+    activeOverlays:{scoreboard:state.activeOverlayTriggers?.scoreboard!==false,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:false},
+    ticker:{...(state.ticker||{}),visible:false},
     lineupView: state.lineupView || 'home'
   });
 }
@@ -4275,6 +4416,8 @@ function wireDirector(){
     }
   });
   document.addEventListener('click',e=>{
+    const trig=e.target.closest?.('[data-trigger-preset]'); if(trig){ triggerCustomOverlayById(trig.dataset.triggerPreset); return; }
+    const delp=e.target.closest?.('[data-delete-preset]'); if(delp){ deleteCustomOverlay(delp.dataset.deletePreset); return; }
     const cap=e.target.closest?.('[data-captain]'); if(cap){
       const side=cap.dataset.captain, idx=Number(cap.dataset.index);
       const xi=roster(side).map((p,i)=>({...p,captain:i===idx?!p.captain:false}));
@@ -4307,6 +4450,19 @@ function wireDirector(){
   /* Assets & Custom Overlays tab */
   $('#asset-upload')?.addEventListener('click',uploadSelectedAsset);
   $('#refresh-assets-tab')?.addEventListener('click',refreshAssetUrls);
+  $('#ticker-show')?.addEventListener('click',()=>{
+    const ticker={visible:true,row1:$('#ticker-row1')?.value??state.ticker?.row1??'',row2:$('#ticker-row2')?.value??state.ticker?.row2??'',row3:$('#ticker-row3')?.value??state.ticker?.row3??''};
+    sync.update({ticker,activeOverlays:{ticker:true}});
+  });
+  $('#ticker-hide')?.addEventListener('click',()=>{
+    sync.update({ticker:{...(state.ticker||{}),visible:false},activeOverlays:{ticker:false}});
+  });
+  ['ticker-row1','ticker-row2','ticker-row3'].forEach(id=>{
+    $('#'+id)?.addEventListener('change',e=>{
+      const key=id==='ticker-row1'?'row1':id==='ticker-row2'?'row2':'row3';
+      sync.update({ticker:{[key]:e.target.value}});
+    });
+  });
   $('#asset-library')?.addEventListener('click',e=>{
     const b=e.target.closest?.('[data-asset-assign]'); if(!b) return;
     assignAssetUrl(b.dataset.assetAssign,b.dataset.assetUrl);
@@ -4339,7 +4495,15 @@ function wireDirector(){
   $('#toggle-stats-side')?.addEventListener('click',toggleStats);
 
   $$('[data-stat]').forEach(el=>el.addEventListener('change',()=>{
-    sync.update({stats:{[el.dataset.stat]:{[el.dataset.side]:Number(el.value)||0}}});
+    const key=el.dataset.stat; const side=el.dataset.side;
+    let val = Number(el.value)||0;
+    if(key==='possession'){
+      val = Math.max(0, Math.min(100, val));
+      const other = side==='home' ? 'away' : 'home';
+      sync.update({stats:{possession:{[side]:val,[other]:Math.max(0,100-val)}}});
+      return;
+    }
+    sync.update({stats:{[key]:{[side]:val}}});
   }));
   $$('.skin-btn').forEach(b=>b.onclick=()=>sync.update({activeTheme:b.dataset.skin}));
   [['skin-bg','bg'],['skin-fg','fg'],['skin-accent','accent'],['skin-accent2','accent2']].forEach(([id,key])=>{
@@ -4366,6 +4530,10 @@ function wirePhone(){
     const name=b.dataset.phoneEvent;
     if(name==='clear') clearOverlays(); else handleEventName(name);
   });
+  // Delegated fallback for phone buttons rendered dynamically.
+  document.addEventListener('click',e=>{
+    const pe=e.target.closest?.('[data-phone-event]'); if(pe && IS_PHONE){ const name=pe.dataset.phoneEvent; if(name==='clear') clearOverlays(); else handleEventName(name); }
+  });
   wireLineupViewButtons();
   $('#phone-lineup')?.addEventListener('click',toggleLineup);
   $('#phone-stats')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{stats:!state.activeOverlayTriggers?.stats}}));
@@ -4390,7 +4558,7 @@ function assignAssetUrl(kind,url){
   else if(kind==='goalAway') sync.update({eventAssets:{goalStinger:{away:value}}});
   else if(kind==='sponsorBug') sync.update({eventAssets:{sponsorBug:{url:value,visible:!!value}},assetsConfig:{sponsorBugUrl:value,sponsorVisible:!!value,sponsorPosition:state.assetsConfig?.sponsorPosition||state.eventAssets?.sponsorBug?.position||'top-right',sponsorScale:state.assetsConfig?.sponsorScale||state.eventAssets?.sponsorBug?.scale||100}});
   else if(kind==='competitionLogo'){
-    sync.update({eventAssets:{competitionLogo:value}});
+    sync.update({eventAssets:{competitionLogo:value},assetsConfig:{channelLogoUrl:value}});
     const logoInput=$('#preset-logo'); if(logoInput) logoInput.value=value;
   }
 }
@@ -4520,6 +4688,14 @@ function syncClockDom(){
   const text = fmtClock(sec);
   const obs = $('#obs-clock-text');
   if(obs && obs.textContent !== text) obs.textContent = text;
+  const stop = $('#obs-stop-text');
+  const st = Number(state.stoppageTime||0);
+  if(stop){
+    const show = st>0;
+    stop.style.display = show ? '' : 'none';
+    const stText = show ? `+${st}'` : '';
+    if(stop.textContent !== stText) stop.textContent = stText;
+  }
   const phone = $('#phone-clock');
   if(phone) {
     const next = `${text} · ${state.period||'1ST'}${state.stoppageTime?` +${state.stoppageTime}'`:''}`;
@@ -4553,6 +4729,7 @@ document.getElementById('app').innerHTML = IS_OBS
        <div class="gfx-layer" id="layer-lowerthird"></div>
        <div class="gfx-layer" id="layer-sponsor"></div>
        <div class="gfx-layer" id="layer-sponsorbug"></div>
+       <div class="gfx-layer" id="layer-ticker"></div>
        <div class="gfx-layer" id="layer-event"></div>
      </div></div>
      <div class="obs-toolbar"><a class="btn sm" href="/">Director</a><a class="btn sm" href="/?mode=phone">Phone</a></div>`

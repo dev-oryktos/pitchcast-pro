@@ -122,6 +122,7 @@ function normalizeAssetsConfig(state) {
     sponsorPosition: SPONSOR_POSITIONS.has(ac.sponsorPosition ?? legacySb.position) ? (ac.sponsorPosition ?? legacySb.position) : 'bottom-right',
     sponsorScale: Number.isFinite(scale) ? Math.max(40, Math.min(200, scale)) : 100,
     sponsorVisible: hasOwn(ac, 'sponsorVisible') ? !!ac.sponsorVisible : !!legacySb.visible,
+    channelLogoUrl: clampTextValue(ac.channelLogoUrl ?? legacy.competitionLogo ?? '', 1000),
   };
 
   // Keep legacy eventAssets in sync for existing UI.
@@ -133,6 +134,8 @@ function normalizeAssetsConfig(state) {
   state.eventAssets.sponsorBug.position = state.assetsConfig.sponsorPosition || state.eventAssets.sponsorBug.position || 'top-right';
   state.eventAssets.sponsorBug.scale = state.assetsConfig.sponsorScale;
   state.eventAssets.sponsorBug.visible = state.assetsConfig.sponsorVisible;
+  if (state.assetsConfig.channelLogoUrl) state.eventAssets.competitionLogo = state.assetsConfig.channelLogoUrl;
+  if (!state.assetsConfig.channelLogoUrl && typeof state.eventAssets.competitionLogo === 'string') state.assetsConfig.channelLogoUrl = state.eventAssets.competitionLogo;
 }
 
 function normalizeActiveOverlays(state) {
@@ -156,7 +159,12 @@ function normalizeActiveOverlays(state) {
     lowerThird: hasOwn(a, 'lowerThird') ? a.lowerThird : (t.lowerThird || null),
     var: hasOwn(a, 'var') ? a.var : (t.var || null),
     eventBanner,
+    ticker: hasOwn(a, 'ticker') ? !!a.ticker : !!state.ticker?.visible,
   };
+  if (!isPlainObject(state.ticker)) state.ticker = { visible:false,row1:'',row2:'',row3:'' };
+  state.ticker.visible = !!(state.ticker.visible || state.activeOverlays.ticker);
+  if (hasOwn(a, 'ticker')) state.ticker.visible = !!a.ticker;
+  state.activeOverlays.ticker = !!state.ticker.visible;
 
   // Mirror back into legacy triggers for existing UI.
   t.scoreboard = state.activeOverlays.scoreboard;
@@ -281,6 +289,7 @@ function defaultMatchState() {
       sponsorPosition: 'bottom-right',
       sponsorScale: 100,
       sponsorVisible: false,
+      channelLogoUrl: '',
     },
     customOverlays: defaultCustomOverlays(),
 
@@ -293,6 +302,21 @@ function defaultMatchState() {
       lineup: null,
       stats: false,
       scoreboard: true,
+    },
+    activeOverlays: {
+      scoreboard: true,
+      lineup: null,
+      stats: false,
+      lowerThird: null,
+      var: null,
+      eventBanner: null,
+      ticker: false,
+    },
+    ticker: {
+      visible: false,
+      row1: 'Follow us for more live matches',
+      row2: 'Upcoming: Local Derby — Saturday 7:30 PM',
+      row3: 'Tournament Results: Tigers 2-1 Royals | Lions 0-0 United',
     },
     activeOverlay: null,
     lastEvent: null,
@@ -429,6 +453,13 @@ function ensureStateShape(state) {
 
   if (!['home', 'away', 'both'].includes(state.lineupView)) state.lineupView = 'home';
   state.autoUpdateLineup = state.autoUpdateLineup !== false;
+  if (!isPlainObject(state.ticker)) state.ticker = { visible:false,row1:'',row2:'',row3:'' };
+  state.ticker.visible = !!state.ticker.visible;
+  state.ticker.row1 = typeof state.ticker.row1 === 'string' ? state.ticker.row1 : '';
+  state.ticker.row2 = typeof state.ticker.row2 === 'string' ? state.ticker.row2 : '';
+  state.ticker.row3 = typeof state.ticker.row3 === 'string' ? state.ticker.row3 : '';
+  if (!isPlainObject(state.assetsConfig)) state.assetsConfig = {};
+  if (typeof state.assetsConfig.channelLogoUrl !== 'string') state.assetsConfig.channelLogoUrl = '';
   normalizeEventAssets(state);
   normalizeAssetsConfig(state);
   normalizeCustomOverlays(state);
