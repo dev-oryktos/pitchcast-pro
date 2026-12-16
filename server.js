@@ -10,10 +10,8 @@ const express = require('express');
 const multer = require('multer');
 const { WebSocketServer, WebSocket } = require('ws');
 
-const PORT = Number(process.env.PORT) || 3000;
+const DEFAULT_PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
-const STATE_FILE = path.join(__dirname, 'match_state.json');
-const ASSET_DIR = path.join(__dirname, 'assets');
 const SAVE_INTERVAL_MS = 5000;
 const CLOCK_TICK_MS = 1000;
 const HEARTBEAT_MS = 30000;
@@ -40,7 +38,9 @@ for (const [mime, exts] of ASSET_TYPES) {
   for (const ext of exts) EXT_TO_MIME.set(ext, mime);
 }
 
-fs.mkdirSync(ASSET_DIR, { recursive: true });
+let PORT = DEFAULT_PORT;
+let STATE_FILE = path.join(__dirname, 'match_state.json');
+let ASSET_DIR = path.join(__dirname, 'assets');
 
 function hasOwn(obj, key) {
   return Object.prototype.hasOwnProperty.call(obj, key);
@@ -620,7 +620,7 @@ function loadMatchState() {
   }
 }
 
-let matchState = loadMatchState();
+let matchState = defaultMatchState();
 let lastSavedSnapshot = '';
 let saveInFlight = false;
 let savePending = false;
@@ -692,6 +692,60 @@ function getLanIPv4() {
 
   candidates.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   return candidates.length > 0 ? candidates[0].address : '127.0.0.1';
+}
+
+function findObsBinary() {
+  const platform = process.platform;
+  if (platform === 'linux') {
+    const candidates = ['obs', '/usr/bin/obs', '/usr/local/bin/obs', '/snap/bin/obs'];
+    for (const c of candidates) {
+      if (c.includes(path.sep)) { if (fs.existsSync(c)) return c; }
+      else {
+        const found = (process.env.PATH || '').split(path.delimiter).map(p => path.join(p, c)).find(p => fs.existsSync(p));
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+  if (platform === 'win32') {
+    const candidates = [
+      path.join(process.env['ProgramFiles'] || 'C:\\Program Files', 'obs-studio', 'bin', '64bit', 'obs64.exe'),
+      path.join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'obs-studio', 'bin', '64bit', 'obs64.exe'),
+      path.join(process.env.LOCALAPPDATA || '', 'Programs', 'obs-studio', 'bin', '64bit', 'obs64.exe'),
+    ].filter(Boolean);
+    return candidates.find(p => fs.existsSync(p)) || null;
+  }
+  if (platform === 'darwin') {
+    const candidates = ['/Applications/OBS.app', path.join(os.homedir(), 'Applications', 'OBS.app')];
+    return candidates.find(p => fs.existsSync(p)) || null;
+  }
+  return null;
+}
+
+function launchObs(options = {}) {
+  const { spawn } = require('child_process');
+  const platform = process.platform;
+  const startVirtualCam = !!options.startVirtualCam;
+  const obsPath = findObsBinary();
+  if (!obsPath) {
+    return { ok: false, error: `OBS Studio was not found at the default location for ${platform}. Install OBS or launch it manually.` , platform };
+  }
+  try {
+    if (platform === 'darwin') {
+      const args = ['-a', obsPath];
+      if (startVirtualCam) args.push('--args', '--startvirtualcam');
+      const child = spawn('open', args, { detached: true, stdio: 'ignore' });
+      child.unref();
+      return { ok: true, platform, command: 'open', path: obsPath };
+    }
+    const args = [];
+    if (startVirtualCam) args.push('--startvirtualcam');
+    const child = spawn(obsPath, args, { detached: true, stdio: 'ignore', cwd: path.dirname(obsPath) });
+    child.unref();
+    return { ok: true, platform, command: obsPath, path: obsPath };
+  } catch (err) {
+    return { ok: false, error: err.message || String(err), platform, path: obsPath };
+  }
 }
 
 function normalizeMessage(data) {
@@ -1036,270 +1090,314 @@ function assetUrl(storedName) {
   return `/assets/${encodeURIComponent(storedName)}`;
 }
 
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, ASSET_DIR),
-  filename: (_req, file, cb) => cb(null, storedAssetName(file.originalname)),
-});
 
-const upload = multer({
-  storage,
-  limits: { fileSize: MAX_ASSET_BYTES, files: 1 },
-  fileFilter: (_req, file, cb) => {
-    const allowedExts = ASSET_TYPES.get(file.mimetype);
-    const ext = path.extname(sanitizeAssetName(file.originalname)).toLowerCase();
-    if (!allowedExts || !allowedExts.includes(ext)) {
-      return cb(new Error('Unsupported asset type'));
-    }
-    return cb(null, true);
-  },
-});
-
-const app = express();
-app.disable('x-powered-by');
-app.use(express.json({ limit: '256kb' }));
-
-// Local asset library: files in ./assets are served at /assets/<filename>.
-app.use('/assets', express.static(ASSET_DIR, {
-  fallthrough: false,
-  index: false,
-  dotfiles: 'deny',
-  maxAge: '1h',
-}));
-
-app.post('/api/assets', (req, res, next) => {
-  upload.any()(req, res, (err) => {
-    if (err) return next(err);
-    const file = Array.isArray(req.files) ? req.files[0] : null;
-    if (!file) {
-      return res.status(400).json({ ok: false, error: 'No asset file received' });
-    }
-    const asset = {
-      filename: file.filename,
-      originalName: displayAssetName(file.filename),
-      url: assetUrl(file.filename),
-      mimeType: file.mimetype,
-      size: file.size,
-      // Back-compat fields used by existing UI.
-      id: file.filename,
-      name: displayAssetName(file.filename),
-      type: file.mimetype,
-    };
-    return res.status(201).json({ ok: true, asset });
+function createAppServer() {
+  const storage = multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, ASSET_DIR),
+    filename: (_req, file, cb) => cb(null, storedAssetName(file.originalname)),
   });
-});
 
-app.get('/api/assets', async (_req, res) => {
-  try {
-    const entries = await fsp.readdir(ASSET_DIR, { withFileTypes: true });
-    const assets = await Promise.all(entries
-      .filter((entry) => entry.isFile() && !entry.name.startsWith('.'))
-      .map(async (entry) => {
-        const stat = await fsp.stat(path.join(ASSET_DIR, entry.name));
-        const mimeType = mimeForStoredName(entry.name);
-        return {
-          filename: entry.name,
-          originalName: displayAssetName(entry.name),
-          url: assetUrl(entry.name),
-          mimeType,
-          size: stat.size,
-          updatedAt: stat.mtime.toISOString(),
-          // Back-compat fields used by existing UI.
-          id: entry.name,
-          name: displayAssetName(entry.name),
-          type: mimeType,
-        };
-      }));
-    assets.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '') || a.originalName.localeCompare(b.originalName));
-    res.json({ assets });
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
-  }
-});
-
-app.delete('/api/assets/:filename', async (req, res) => {
-  let rawName = req.params.filename;
-  try { rawName = decodeURIComponent(rawName); } catch (_) { /* use raw */ }
-  const safeName = path.basename(rawName);
-  if (!safeName || safeName !== rawName || safeName === '.' || safeName === '..') {
-    return res.status(400).json({ ok: false, error: 'Invalid filename' });
-  }
-
-  const target = path.resolve(ASSET_DIR, safeName);
-  if (path.dirname(target) !== path.resolve(ASSET_DIR)) {
-    return res.status(400).json({ ok: false, error: 'Invalid filename' });
-  }
-
-  try {
-    await fsp.unlink(target);
-    return res.json({ ok: true, id: safeName });
-  } catch (err) {
-    if (err.code === 'ENOENT') {
-      return res.status(404).json({ ok: false, error: 'Asset not found' });
-    }
-    return res.status(500).json({ ok: false, error: err.message });
-  }
-});
-
-app.use('/api/assets', (err, _req, res, _next) => {
-  const tooLarge = err.code === 'LIMIT_FILE_SIZE';
-  res.status(tooLarge ? 413 : 400).json({
-    ok: false,
-    error: tooLarge ? 'Asset exceeds 25MB limit' : (err.message || 'Invalid asset upload'),
-  });
-});
-
-// Static files (index.html served as default for '/')
-app.use(express.static(__dirname, {
-  extensions: ['html'],
-  fallthrough: true,
-}));
-
-app.get('/api/network-info', (_req, res) => {
-  const lanIp = getLanIPv4();
-  const port = PORT;
-  res.json({
-    ok: true,
-    bindHost: HOST,
-    port,
-    lanIp,
-    urls: {
-      obsBrowserSource: `http://localhost:${port}/?obs=1`,
-      laptopDirectorDeck: `http://localhost:${port}/`,
-      mobilePhoneRemote: `http://${lanIp}:${port}/?mode=phone`,
+  const upload = multer({
+    storage,
+    limits: { fileSize: MAX_ASSET_BYTES, files: 1 },
+    fileFilter: (_req, file, cb) => {
+      const allowedExts = ASSET_TYPES.get(file.mimetype);
+      const ext = path.extname(sanitizeAssetName(file.originalname)).toLowerCase();
+      if (!allowedExts || !allowedExts.includes(ext)) {
+        return cb(new Error('Unsupported asset type'));
+      }
+      return cb(null, true);
     },
   });
-});
 
-app.get('/api/state', (_req, res) => {
-  res.json({ ok: true, state: matchState });
-});
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '256kb' }));
 
-app.get('/healthz', (_req, res) => {
-  res.type('text/plain').send('ok');
-});
+  // Local asset library: files in ./assets are served at /assets/<filename>.
+  app.use('/assets', express.static(ASSET_DIR, {
+    fallthrough: false,
+    index: false,
+    dotfiles: 'deny',
+    maxAge: '1h',
+  }));
 
-// Fallback to index.html for root-level SPA-style navigation (if index exists)
-app.get(/^(?!\/api\/).*/, (req, res, next) => {
-  if (req.method !== 'GET') return next();
-  const indexPath = path.join(__dirname, 'index.html');
-  if (fs.existsSync(indexPath)) {
-    return res.sendFile(indexPath);
-  }
-  return next();
-});
-
-const server = http.createServer(app);
-const wss = new WebSocketServer({ server });
-
-wss.on('connection', (ws, req) => {
-  ws.isAlive = true;
-  ws.on('pong', () => { ws.isAlive = true; });
-
-  const clientId = typeof req.url === 'string' && req.url.includes('clientId=')
-    ? new URL(req.url, 'http://localhost').searchParams.get('clientId')
-    : null;
-  const clientKey = ws;
-  clients.set(clientKey, {
-    id: clientId || `anon-${Math.random().toString(36).slice(2, 8)}`,
-    mode: 'unknown',
-    label: 'Unknown device',
-    connectedAt: new Date().toISOString(),
+  app.post('/api/assets', (req, res, next) => {
+    upload.any()(req, res, (err) => {
+      if (err) return next(err);
+      const file = Array.isArray(req.files) ? req.files[0] : null;
+      if (!file) {
+        return res.status(400).json({ ok: false, error: 'No asset file received' });
+      }
+      const asset = {
+        filename: file.filename,
+        originalName: displayAssetName(file.filename),
+        url: assetUrl(file.filename),
+        mimeType: file.mimetype,
+        size: file.size,
+        id: file.filename,
+        name: displayAssetName(file.filename),
+        type: file.mimetype,
+      };
+      return res.status(201).json({ ok: true, asset });
+    });
   });
 
-  const initMessage = {
-    type: 'INIT_STATE',
-    payload: matchState,
-    serverTime: new Date().toISOString(),
-  };
-
-  try {
-    ws.send(JSON.stringify(initMessage));
-  } catch (err) {
-    console.error('[ws] Failed to send INIT_STATE:', err.message);
-  }
-
-  broadcastPresence();
-
-  ws.on('message', (raw) => {
-    let parsed;
+  app.get('/api/assets', async (_req, res) => {
     try {
-      const text = typeof raw === 'string' ? raw : raw.toString('utf8');
-      parsed = JSON.parse(text);
-    } catch (_err) {
-      try {
-        ws.send(JSON.stringify({ type: 'ERROR', payload: { message: 'Invalid JSON message' } }));
-      } catch (_) { /* ignore */ }
-      return;
+      const entries = await fsp.readdir(ASSET_DIR, { withFileTypes: true });
+      const assets = await Promise.all(entries
+        .filter((entry) => entry.isFile() && !entry.name.startsWith('.'))
+        .map(async (entry) => {
+          const stat = await fsp.stat(path.join(ASSET_DIR, entry.name));
+          const mimeType = mimeForStoredName(entry.name);
+          return {
+            filename: entry.name,
+            originalName: displayAssetName(entry.name),
+            url: assetUrl(entry.name),
+            mimeType,
+            size: stat.size,
+            updatedAt: stat.mtime.toISOString(),
+            id: entry.name,
+            name: displayAssetName(entry.name),
+            type: mimeType,
+          };
+        }));
+      assets.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '') || a.originalName.localeCompare(b.originalName));
+      res.json({ assets });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err.message });
     }
-
-    const message = normalizeMessage(parsed);
-    if (!message) {
-      try {
-        ws.send(JSON.stringify({ type: 'ERROR', payload: { message: 'Invalid message format' } }));
-      } catch (_) { /* ignore */ }
-      return;
-    }
-
-    if (message.type === 'HELLO') {
-      const p = isPlainObject(message.payload) ? message.payload : {};
-      clients.set(clientKey, {
-        id: typeof p.id === 'string' && p.id ? p.id : (clients.get(clientKey)?.id || `anon-${Math.random().toString(36).slice(2, 8)}`),
-        mode: typeof p.mode === 'string' ? p.mode : 'unknown',
-        label: typeof p.label === 'string' && p.label ? p.label : 'Unknown device',
-        connectedAt: clients.get(clientKey)?.connectedAt || new Date().toISOString(),
-      });
-      broadcastPresence();
-      return;
-    }
-
-    const applied = applyMessage(message);
-    if (!applied) return;
-
-    const outbound = {
-      type: message.type,
-      payload: message.payload,
-      serverTime: new Date().toISOString(),
-    };
-
-    // Broadcast to all other connected clients immediately (no disk I/O in this path).
-    broadcastToOthers(ws, outbound);
   });
 
-  ws.on('error', (err) => {
-    console.error('[ws] Client error:', err.message);
-  });
-
-  ws.on('close', () => {
-    clients.delete(clientKey);
-    broadcastPresence();
-  });
-});
-
-const heartbeatInterval = setInterval(() => {
-  for (const client of wss.clients) {
-    if (client.isAlive === false) {
-      client.terminate();
-      continue;
+  app.delete('/api/assets/:filename', async (req, res) => {
+    let rawName = req.params.filename;
+    try { rawName = decodeURIComponent(rawName); } catch (_) { /* use raw */ }
+    const safeName = path.basename(rawName);
+    if (!safeName || safeName !== rawName || safeName === '.' || safeName === '..') {
+      return res.status(400).json({ ok: false, error: 'Invalid filename' });
     }
-    client.isAlive = false;
+
+    const target = path.resolve(ASSET_DIR, safeName);
+    if (path.dirname(target) !== path.resolve(ASSET_DIR)) {
+      return res.status(400).json({ ok: false, error: 'Invalid filename' });
+    }
+
     try {
-      client.ping();
-    } catch (_) {
-      client.terminate();
+      await fsp.unlink(target);
+      return res.json({ ok: true, id: safeName });
+    } catch (err) {
+      if (err.code === 'ENOENT') {
+        return res.status(404).json({ ok: false, error: 'Asset not found' });
+      }
+      return res.status(500).json({ ok: false, error: err.message });
     }
-  }
-}, HEARTBEAT_MS);
+  });
 
-const clockInterval = setInterval(broadcastClockTick, CLOCK_TICK_MS);
-clockInterval.unref?.();
+  app.use('/api/assets', (err, _req, res, _next) => {
+    const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+    res.status(tooLarge ? 413 : 400).json({
+      ok: false,
+      error: tooLarge ? 'Asset exceeds 25MB limit' : (err.message || 'Invalid asset upload'),
+    });
+  });
 
-const saveInterval = setInterval(() => {
-  void saveMatchState();
-}, SAVE_INTERVAL_MS);
-saveInterval.unref?.();
+  app.use(express.static(__dirname, { extensions: ['html'], fallthrough: true }));
 
+  app.get('/api/network-info', (_req, res) => {
+    const lanIp = getLanIPv4();
+    res.json({
+      ok: true,
+      bindHost: HOST,
+      port: PORT,
+      lanIp,
+      urls: {
+        obsBrowserSource: `http://localhost:${PORT}/?obs=1`,
+        laptopDirectorDeck: `http://localhost:${PORT}/`,
+        mobilePhoneRemote: `http://${lanIp}:${PORT}/?mode=phone`,
+      },
+    });
+  });
+
+  app.get('/api/state', (_req, res) => {
+    res.json({ ok: true, state: matchState });
+  });
+
+  app.get('/healthz', (_req, res) => {
+    res.type('text/plain').send('ok');
+  });
+
+  app.get('/manifest.webmanifest', (_req, res) => {
+    res.type('application/manifest+json').json({
+      name: 'PitchCast Pro Remote',
+      short_name: 'PitchCast',
+      description: 'Phone remote and broadcast control for PitchCast Pro.',
+      start_url: '/?mode=phone',
+      scope: '/',
+      display: 'standalone',
+      orientation: 'portrait',
+      background_color: '#0b0f19',
+      theme_color: '#0b0f19',
+      icons: [
+        { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+        { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+      ]
+    });
+  });
+
+  app.post('/api/launch-obs', (req, res) => {
+    const body = isPlainObject(req.body) ? req.body : {};
+    const result = launchObs({ startVirtualCam: !!body.startVirtualCam });
+    res.status(result.ok ? 200 : 500).json(result);
+  });
+
+  app.get(/^(?!\/api\/).*/, (req, res, next) => {
+    if (req.method !== 'GET') return next();
+    const indexPath = path.join(__dirname, 'index.html');
+    if (fs.existsSync(indexPath)) return res.sendFile(indexPath);
+    return next();
+  });
+
+  const server = http.createServer(app);
+  const wss = new WebSocketServer({ server });
+  return { app, server, wss };
+}
+
+let app = null;
+let server = null;
+let wss = null;
+let heartbeatInterval = null;
+let clockInterval = null;
+let saveInterval = null;
 let shuttingDown = false;
-async function shutdown(signal) {
+
+
+function attachWsHandlers() {
+  wss.on('connection', (ws, req) => {
+    ws.isAlive = true;
+    ws.on('pong', () => { ws.isAlive = true; });
+
+    const clientId = typeof req.url === 'string' && req.url.includes('clientId=')
+      ? new URL(req.url, 'http://localhost').searchParams.get('clientId')
+      : null;
+    const clientKey = ws;
+    clients.set(clientKey, {
+      id: clientId || `anon-${Math.random().toString(36).slice(2, 8)}`,
+      mode: 'unknown',
+      label: 'Unknown device',
+      connectedAt: new Date().toISOString(),
+    });
+
+    try {
+      ws.send(JSON.stringify({ type: 'INIT_STATE', payload: matchState, serverTime: new Date().toISOString() }));
+    } catch (err) {
+      console.error('[ws] Failed to send INIT_STATE:', err.message);
+    }
+
+    broadcastPresence();
+
+    ws.on('message', (raw) => {
+      let parsed;
+      try {
+        const text = typeof raw === 'string' ? raw : raw.toString('utf8');
+        parsed = JSON.parse(text);
+      } catch (_err) {
+        try { ws.send(JSON.stringify({ type: 'ERROR', payload: { message: 'Invalid JSON message' } })); } catch (_) { /* ignore */ }
+        return;
+      }
+
+      const message = normalizeMessage(parsed);
+      if (!message) {
+        try { ws.send(JSON.stringify({ type: 'ERROR', payload: { message: 'Invalid message format' } })); } catch (_) { /* ignore */ }
+        return;
+      }
+
+      if (message.type === 'HELLO') {
+        const p = isPlainObject(message.payload) ? message.payload : {};
+        clients.set(clientKey, {
+          id: typeof p.id === 'string' && p.id ? p.id : (clients.get(clientKey)?.id || `anon-${Math.random().toString(36).slice(2, 8)}`),
+          mode: typeof p.mode === 'string' ? p.mode : 'unknown',
+          label: typeof p.label === 'string' && p.label ? p.label : 'Unknown device',
+          connectedAt: clients.get(clientKey)?.connectedAt || new Date().toISOString(),
+        });
+        broadcastPresence();
+        return;
+      }
+
+      const applied = applyMessage(message);
+      if (!applied) return;
+
+      broadcastToOthers(ws, {
+        type: message.type,
+        payload: message.payload,
+        serverTime: new Date().toISOString(),
+      });
+    });
+
+    ws.on('error', (err) => { console.error('[ws] Client error:', err.message); });
+    ws.on('close', () => { clients.delete(clientKey); broadcastPresence(); });
+  });
+}
+
+async function startServer(options = {}) {
+  if (server && server.listening) return { server, port: PORT, close: shutdown };
+
+  PORT = Number(options.port || DEFAULT_PORT) || DEFAULT_PORT;
+  const userDataDir = options.userDataDir ? path.resolve(options.userDataDir) : __dirname;
+  STATE_FILE = path.join(userDataDir, 'match_state.json');
+  ASSET_DIR = path.join(userDataDir, 'assets');
+  fs.mkdirSync(ASSET_DIR, { recursive: true });
+
+  matchState = loadMatchState();
+  lastSavedSnapshot = '';
+  saveInFlight = false;
+  savePending = false;
+  clients.clear();
+  overlayTimers.clear?.();
+  clearOverlayTimers();
+
+  const created = createAppServer();
+  app = created.app;
+  server = created.server;
+  wss = created.wss;
+  attachWsHandlers();
+
+  heartbeatInterval = setInterval(() => {
+    for (const client of wss.clients) {
+      if (client.isAlive === false) { client.terminate(); continue; }
+      client.isAlive = false;
+      try { client.ping(); } catch (_) { client.terminate(); }
+    }
+  }, HEARTBEAT_MS);
+
+  clockInterval = setInterval(broadcastClockTick, CLOCK_TICK_MS);
+  clockInterval.unref?.();
+
+  saveInterval = setInterval(() => { void saveMatchState(); }, SAVE_INTERVAL_MS);
+  saveInterval.unref?.();
+
+  resumeActiveOverlay();
+
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(PORT, HOST, () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
+
+  console.log('[server] PitchCast Pro server running');
+  console.log(`[server] Local:   http://localhost:${PORT}/`);
+  console.log(`[server] Network: http://${getLanIPv4()}:${PORT}/`);
+  console.log(`[server] OBS:     http://localhost:${PORT}/?obs=1`);
+  console.log(`[server] Phone:   http://${getLanIPv4()}:${PORT}/?mode=phone`);
+  console.log(`[server] Assets:  http://localhost:${PORT}/api/assets`);
+  console.log(`[server] Data:    ${userDataDir}`);
+
+  return { server, port: PORT, close: shutdown, userDataDir, stateFile: STATE_FILE, assetDir: ASSET_DIR };
+}
+
+async function shutdown(signal = 'shutdown') {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`\n[server] Received ${signal}, shutting down...`);
@@ -1309,49 +1407,46 @@ async function shutdown(signal) {
   clearInterval(clockInterval);
   clearOverlayTimers();
 
+  const activeServer = server;
+  const activeWss = wss;
+  saveInterval = heartbeatInterval = clockInterval = null;
+
   let resolveClosed;
   const closed = new Promise((resolve) => { resolveClosed = resolve; });
-  server.close(() => resolveClosed());
+  if (activeServer) activeServer.close(() => resolveClosed()); else resolveClosed();
 
-  for (const client of wss.clients) {
-    try {
-      client.close(1001, 'Server shutting down');
-    } catch (_) {
-      try { client.terminate(); } catch (_) { /* ignore */ }
+  if (activeWss) {
+    for (const client of activeWss.clients) {
+      try { client.close(1001, 'Server shutting down'); } catch (_) { try { client.terminate(); } catch (_) { /* ignore */ } }
     }
   }
 
   const forceTimer = setTimeout(() => {
-    for (const client of wss.clients) {
-      try { client.terminate(); } catch (_) { /* ignore */ }
+    if (activeWss) {
+      for (const client of activeWss.clients) { try { client.terminate(); } catch (_) { /* ignore */ } }
     }
     resolveClosed();
   }, 1000);
 
   await closed;
   clearTimeout(forceTimer);
-
   await saveMatchState(true);
+  shuttingDown = false;
+  server = null;
+  wss = null;
+  app = null;
   console.log('[server] State saved. Bye.');
-  process.exit(0);
 }
 
-process.on('SIGINT', () => { void shutdown('SIGINT'); });
-process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
+if (require.main === module) {
+  process.on('SIGINT', () => { void shutdown('SIGINT').then(() => process.exit(0)); });
+  process.on('SIGTERM', () => { void shutdown('SIGTERM').then(() => process.exit(0)); });
+  process.on('uncaughtException', (err) => { console.error('[server] Uncaught exception:', err); });
+  process.on('unhandledRejection', (reason) => { console.error('[server] Unhandled rejection:', reason); });
+  startServer().catch((err) => {
+    console.error('[server] Failed to start:', err);
+    process.exit(1);
+  });
+}
 
-process.on('uncaughtException', (err) => {
-  console.error('[server] Uncaught exception:', err);
-});
-process.on('unhandledRejection', (reason) => {
-  console.error('[server] Unhandled rejection:', reason);
-});
-
-resumeActiveOverlay();
-server.listen(PORT, HOST);
-
-console.log('[server] PitchCast Pro server running');
-console.log(`[server] Local:   http://localhost:${PORT}/`);
-console.log(`[server] Network: http://${getLanIPv4()}:${PORT}/`);
-console.log(`[server] OBS:     http://localhost:${PORT}/?obs=1`);
-console.log(`[server] Phone:   http://${getLanIPv4()}:${PORT}/?mode=phone`);
-console.log(`[server] Assets:  http://localhost:${PORT}/api/assets`);
+module.exports = { startServer, launchObs, getLanIPv4, defaultMatchState };

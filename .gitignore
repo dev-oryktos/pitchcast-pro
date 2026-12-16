@@ -1,7 +1,13 @@
 node_modules/
+dist/
+build/*
+!build/icon.png
 match_state.json
 match_state.json.tmp
-assets/*
-!assets/.gitkeep
+*.bak
 .DS_Store
 *.log
+assets/*
+!assets/.gitkeep
+!assets/app-icon.png
+!assets/banner.png

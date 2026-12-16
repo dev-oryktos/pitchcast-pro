@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b1020">
+<meta name="theme-color" content="#0b0f19">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PitchCast">
+<link rel="manifest" href="/manifest.webmanifest">
 <title>PitchCast Pro — Broadcast Control</title>
 <style>
 :root{
@@ -69,6 +74,15 @@ a{color:var(--accent)}
 
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px 34px;max-width:1600px;margin:0 auto}
 @media (max-width:1100px){.layout{grid-template-columns:1fr}.side-col{order:-1}}
+.launcher-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:16px 22px 0;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,rgba(76,201,255,.09),rgba(255,255,255,.02));box-shadow:0 12px 30px rgba(0,0,0,.2)}
+.launcher-left{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.launcher-title{font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#bdeaff}
+.launcher-status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.status-dot{width:9px;height:9px;border-radius:50%;background:#999;box-shadow:0 0 0 3px rgba(255,255,255,.05)}
+.launcher-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.launcher-url{padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.25);border:1px solid var(--line);color:#d8e6f7;font-size:12px}
+.install-tip{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 13px;margin-bottom:14px;border-radius:14px;border:1px solid rgba(76,201,255,.28);background:rgba(76,201,255,.1)}
+@media (max-width:700px){.launcher-bar{margin:12px 12px 0}.launcher-url{width:100%;overflow:auto}}
 .card{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.24)}
 .card h2{margin:0 0 12px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .card h3{margin:18px 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
@@ -3535,6 +3549,17 @@ function directorTemplate(){
     <button class="btn primary" id="open-pair">📱 Pair phone</button>
     <button class="btn" id="obs-open" target="_blank">🖥 Open OBS output</button>
   </header>
+  <div class="launcher-bar" id="launcher-bar">
+    <div class="launcher-left">
+      <div class="launcher-title">Broadcast Launcher</div>
+      <div class="launcher-status"><span class="status-dot" id="server-status-dot"></span><span id="server-status-text">Server status: checking…</span></div>
+    </div>
+    <div class="launcher-actions">
+      <button class="btn good" id="launch-obs-btn">🚀 Launch OBS Studio</button>
+      <button class="btn" id="copy-obs-url-btn">📋 Copy OBS Overlay URL</button>
+      <code class="launcher-url" id="obs-overlay-url">http://localhost:3000/?obs=1</code>
+    </div>
+  </div>
   <div class="layout">
     <div>
       <div class="director-preview" id="director-preview"></div>
@@ -3837,9 +3862,17 @@ function renderDirector(){
    PHONE REMOTE
    ============================================================ */
 function phoneTemplate(){
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isAndroid = /android/i.test(navigator.userAgent);
+  const dismissed = (()=>{ try { return localStorage.getItem('pitchcast-install-tip-dismissed')==='1'; } catch { return false; } })();
+  const showTip = !dismissed && (isIOS || isAndroid) && !window.matchMedia('(display-mode: standalone)').matches && !window.navigator.standalone;
+  const tipText = isIOS
+    ? 'For full-screen app behavior: tap Share, then “Add to Home Screen”.'
+    : 'For full-screen app behavior: tap the browser menu, then “Install App” / “Add to Home screen”.';
   return `<div class="phone-shell">
     <header class="phone-header"><div class="brand"><div class="brand-mark">P</div><div><div>PitchCast</div><div class="brand-sub">Spotter remote</div></div></div><span data-sync-badge="" class="sync-badge"></span></header>
     <div class="phone-body">
+      ${showTip?`<div class="install-tip" id="install-tip"><div><strong>Install PitchCast Remote</strong><div class="tiny muted" style="margin-top:4px">${tipText}</div></div><button class="btn sm" id="dismiss-install-tip">Got it</button></div>`:''}
       <div class="phone-score">
         <div><div class="phone-team">${esc(abbrev('home'))}</div><div class="tiny muted">${esc(state.teamNames?.home)}</div></div>
         <div><div class="phone-score-num" id="phone-score">0 - 0</div><div class="phone-clock" id="phone-clock">00:00 · 1ST</div></div>
@@ -4107,6 +4140,57 @@ function render(){
   syncClockDom();
 }
 
+async function launchObsFromUi(){
+  const btn = $('#launch-obs-btn');
+  const status = $('#server-status-text');
+  if(btn) { btn.disabled = true; btn.textContent = 'Launching OBS…'; }
+  try{
+    let result;
+    if(window.pitchcastDesktop?.launchObs){
+      result = await window.pitchcastDesktop.launchObs();
+    } else {
+      const r = await fetch('/api/launch-obs', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+      result = await r.json();
+    }
+    if(status) status.textContent = result?.ok ? 'OBS launch requested.' : (result?.error || 'Could not launch OBS.');
+  }catch(err){
+    if(status) status.textContent = 'Could not launch OBS: ' + (err?.message || err);
+  }finally{
+    if(btn) { btn.disabled = false; btn.textContent = '🚀 Launch OBS Studio'; }
+  }
+}
+
+async function copyObsUrlFromUi(){
+  const url = $('#obs-overlay-url')?.textContent?.trim() || `http://localhost:${location.port||'3000'}/?obs=1`;
+  const status = $('#server-status-text');
+  try{
+    if(window.pitchcastDesktop?.copyText) await window.pitchcastDesktop.copyText(url);
+    else if(navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
+    else {
+      const ta=document.createElement('textarea'); ta.value=url; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    if(status) status.textContent = 'OBS overlay URL copied.';
+  }catch(err){
+    if(status) status.textContent = 'Could not copy URL: ' + (err?.message || err);
+  }
+}
+
+async function refreshServerStatus(){
+  const dot = $('#server-status-dot');
+  const text = $('#server-status-text');
+  const urlEl = $('#obs-overlay-url');
+  try{
+    const r = await fetch('/healthz', {cache:'no-store'});
+    const ok = r.ok;
+    if(dot) dot.style.background = ok ? '#31d27c' : '#ff6b6b';
+    if(text) text.textContent = ok ? (window.pitchcastDesktop?.isDesktop ? 'Desktop server running locally.' : 'Server online.') : 'Server offline.';
+  }catch{
+    if(dot) dot.style.background = '#ff6b6b';
+    if(text) text.textContent = 'Server offline.';
+  }
+  if(urlEl) urlEl.textContent = `http://localhost:${location.port || '3000'}/?obs=1`;
+}
+
 function wireDirector(){
   $$('.tab').forEach(tab=>tab.onclick=()=>{
     $$('.tab').forEach(t=>t.classList.toggle('active',t===tab));
@@ -4114,6 +4198,10 @@ function wireDirector(){
   });
   $('#open-pair')?.addEventListener('click',openPairModal);
   const obsBtn=$('#obs-open'); if(obsBtn) obsBtn.onclick=()=>window.open('/?obs=1','pitchcast-obs');
+  $('#launch-obs-btn')?.addEventListener('click',launchObsFromUi);
+  $('#copy-obs-url-btn')?.addEventListener('click',copyObsUrlFromUi);
+  refreshServerStatus();
+  setInterval(refreshServerStatus, 5000);
 
   $$('[data-team]').forEach(el=>el.addEventListener('change',()=>{
     const side=el.dataset.team,key=el.dataset.key;
@@ -4240,6 +4328,10 @@ function wirePhone(){
   $$('[data-score]').forEach(b=>b.onclick=()=>{
     const side=b.dataset.score,delta=Number(b.dataset.delta);
     sync.update({scores:{[side]:Math.max(0,Number(state.scores?.[side]||0)+delta)}});
+  });
+  $('#dismiss-install-tip')?.addEventListener('click',()=>{
+    $('#install-tip')?.remove();
+    try{ localStorage.setItem('pitchcast-install-tip-dismissed','1'); }catch{}
   });
   $('#phone-clock-toggle')?.addEventListener('click',()=>sync.update({clockRunning:!state.clockRunning}));
   $('#phone-period')?.addEventListener('click',()=>{
@@ -4443,6 +4535,9 @@ document.getElementById('app').innerHTML = IS_OBS
   : IS_PHONE ? phoneTemplate() : directorTemplate();
 render();
 if(!IS_OBS){ IS_PHONE?wirePhone():wireDirector(); }
+if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1')){
+  window.addEventListener('load',()=>{ navigator.serviceWorker.register('/sw.js').catch(()=>{}); });
+}
 window.addEventListener('resize',scaleObs);
 </script>
 </body>
