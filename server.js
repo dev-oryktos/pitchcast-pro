@@ -18,7 +18,7 @@ const SAVE_INTERVAL_MS = 5000;
 const CLOCK_TICK_MS = 1000;
 const HEARTBEAT_MS = 30000;
 const MAX_ASSET_BYTES = 25 * 1024 * 1024;
-const OVERLAY_DEFAULT_MS = 7000;
+const OVERLAY_DEFAULT_MS = 7500;
 const OVERLAY_EXIT_MS = 600;
 const SIDES = ['home', 'away'];
 const KIT_PATTERNS = new Set(['solid', 'stripes', 'hoops', 'halves']);
@@ -65,13 +65,19 @@ function deepMerge(target, source) {
   return out;
 }
 
-function sideDefaults(formation = '4-3-3') {
+function sideDefaults(formation = '4-3-3', side = 'home') {
+  const isHome = side === 'home';
   return {
+    name: isHome ? 'HOME TEAM' : 'AWAY TEAM',
+    abbr: isHome ? 'HOM' : 'AWY',
+    primaryColor: isHome ? '#0b1f3a' : '#c8102e',
+    secondaryColor: '#ffffff',
+    logoUrl: '',
+    kitPattern: 'solid',
+    formation,
+    manager: '',
     xi: [],
     bench: [],
-    manager: '',
-    formation,
-    kitPattern: 'solid',
     events: [],
   };
 }
@@ -103,6 +109,83 @@ function normalizeEventAssets(state) {
     scale: Number.isFinite(scale) ? Math.max(40, Math.min(200, scale)) : 100,
     visible: !!sb.visible,
   };
+}
+
+function normalizeAssetsConfig(state) {
+  const ac = isPlainObject(state.assetsConfig) ? state.assetsConfig : {};
+  const legacy = isPlainObject(state.eventAssets) ? state.eventAssets : {};
+  const legacySb = isPlainObject(legacy.sponsorBug) ? legacy.sponsorBug : {};
+  const scale = Number(ac.sponsorScale ?? legacySb.scale);
+  state.assetsConfig = {
+    goalStingerUrl: clampTextValue(ac.goalStingerUrl ?? ac.goalStinger ?? legacy.goalStinger?.home ?? '', 1000),
+    sponsorBugUrl: clampTextValue(ac.sponsorBugUrl ?? ac.sponsorBug ?? legacySb.url ?? '', 1000),
+    sponsorPosition: SPONSOR_POSITIONS.has(ac.sponsorPosition ?? legacySb.position) ? (ac.sponsorPosition ?? legacySb.position) : 'bottom-right',
+    sponsorScale: Number.isFinite(scale) ? Math.max(40, Math.min(200, scale)) : 100,
+    sponsorVisible: hasOwn(ac, 'sponsorVisible') ? !!ac.sponsorVisible : !!legacySb.visible,
+  };
+
+  // Keep legacy eventAssets in sync for existing UI.
+  if (!isPlainObject(state.eventAssets)) state.eventAssets = {};
+  if (!isPlainObject(state.eventAssets.goalStinger)) state.eventAssets.goalStinger = {};
+  if (!state.eventAssets.goalStinger.home && state.assetsConfig.goalStingerUrl) state.eventAssets.goalStinger.home = state.assetsConfig.goalStingerUrl;
+  if (!isPlainObject(state.eventAssets.sponsorBug)) state.eventAssets.sponsorBug = {};
+  state.eventAssets.sponsorBug.url = state.assetsConfig.sponsorBugUrl || state.eventAssets.sponsorBug.url || '';
+  state.eventAssets.sponsorBug.position = state.assetsConfig.sponsorPosition || state.eventAssets.sponsorBug.position || 'top-right';
+  state.eventAssets.sponsorBug.scale = state.assetsConfig.sponsorScale;
+  state.eventAssets.sponsorBug.visible = state.assetsConfig.sponsorVisible;
+}
+
+function normalizeActiveOverlays(state) {
+  if (!isPlainObject(state.activeOverlayTriggers)) state.activeOverlayTriggers = {};
+  const t = state.activeOverlayTriggers;
+  const a = isPlainObject(state.activeOverlays) ? state.activeOverlays : {};
+
+  // Derive activeOverlays from existing triggers if not explicitly provided.
+  const lineup = hasOwn(a, 'lineup')
+    ? (a.lineup === 'home' || a.lineup === 'away' || a.lineup === 'compare' ? a.lineup : (a.lineup ? (['home','away','both'].includes(state.lineupView)?(state.lineupView==='both'?'compare':state.lineupView):'home') : null))
+    : (t.lineup ? (t.lineup.view === 'both' ? 'compare' : (t.lineup.view === 'away' ? 'away' : (['home','away','both'].includes(state.lineupView)?(state.lineupView==='both'?'compare':state.lineupView):'home'))) : null);
+
+  const eventBanner = hasOwn(a, 'eventBanner')
+    ? a.eventBanner
+    : (state.activeOverlay ? { ...state.activeOverlay.active, type: state.activeOverlay.key, key: state.activeOverlay.key, overlay: state.activeOverlay.key, exiting: !!state.activeOverlay.exiting, hold: !!state.activeOverlay.hold, duration: state.activeOverlay.duration } : null);
+
+  state.activeOverlays = {
+    scoreboard: hasOwn(a, 'scoreboard') ? !!a.scoreboard : (t.scoreboard !== false),
+    lineup,
+    stats: hasOwn(a, 'stats') ? !!a.stats : !!t.stats,
+    lowerThird: hasOwn(a, 'lowerThird') ? a.lowerThird : (t.lowerThird || null),
+    var: hasOwn(a, 'var') ? a.var : (t.var || null),
+    eventBanner,
+  };
+
+  // Mirror back into legacy triggers for existing UI.
+  t.scoreboard = state.activeOverlays.scoreboard;
+  t.stats = state.activeOverlays.stats;
+  t.lowerThird = state.activeOverlays.lowerThird;
+  t.var = state.activeOverlays.var;
+  if (state.activeOverlays.lineup === null) {
+    t.lineup = false;
+  } else if (state.activeOverlays.lineup) {
+    const view = state.activeOverlays.lineup === 'compare' ? 'both' : state.activeOverlays.lineup;
+    state.lineupView = view;
+    t.lineup = isPlainObject(t.lineup) ? { ...t.lineup, view } : { active: true, view };
+  }
+
+  // If an eventBanner was explicitly provided, hydrate activeOverlay/trigger.
+  if (hasOwn(a, 'eventBanner')) {
+    if (!a.eventBanner) {
+      // clear handled elsewhere
+    } else if (isPlainObject(a.eventBanner)) {
+      const key = String(a.eventBanner.overlay || a.eventBanner.type || a.eventBanner.key || 'event');
+      if (!state.activeOverlay || state.activeOverlay.key !== key) {
+        // let TRIGGER_EVENT path manage timers; for raw UPDATE_STATE just reflect
+        state.activeOverlay = { ...(state.activeOverlay || {}), key, type: key, active: { ...a.eventBanner }, exiting: !!a.eventBanner.exiting, hold: !!a.eventBanner.hold };
+      }
+      if (['goal','card','substitution','var','lowerThird'].includes(key)) {
+        t[key] = { ...a.eventBanner };
+      }
+    }
+  }
 }
 
 function normalizeCustomOverlays(state) {
@@ -147,7 +230,7 @@ function defaultMatchState() {
       home: { primary: '#0b1f3a', secondary: '#ffffff' },
       away: { primary: '#c8102e', secondary: '#ffffff' },
     },
-    activeTheme: 'default',
+    activeTheme: 'pl',
     skin: { bg: '', fg: '', accent: '', accent2: '' },
 
     // Server-authoritative clock fields. Clients compute seconds from these.
@@ -192,6 +275,13 @@ function defaultMatchState() {
       competitionLogo: '',
       sponsorBug: { url: '', position: 'top-right', scale: 100, visible: false },
     },
+    assetsConfig: {
+      goalStingerUrl: '',
+      sponsorBugUrl: '',
+      sponsorPosition: 'bottom-right',
+      sponsorScale: 100,
+      sponsorVisible: false,
+    },
     customOverlays: defaultCustomOverlays(),
 
     activeOverlayTriggers: {
@@ -200,7 +290,7 @@ function defaultMatchState() {
       substitution: null,
       lowerThird: null,
       var: null,
-      lineup: false,
+      lineup: null,
       stats: false,
       scoreboard: true,
     },
@@ -216,9 +306,14 @@ function clampCoord(value, fallback = 50) {
   return Math.max(0, Math.min(100, num));
 }
 
+function makeId(prefix = 'p') {
+  return `${prefix}_${crypto.randomUUID()}`;
+}
+
 function toXi(player = {}, index = 0) {
   const num = player.num ?? player.number ?? index + 1;
   return {
+    id: String(player.id || makeId('xi')),
     num,
     name: String(player.name ?? ''),
     pos: String(player.pos ?? player.position ?? ''),
@@ -240,6 +335,7 @@ function fromXi(player = {}) {
 
 function toBenchPlayer(player = {}) {
   return {
+    id: String(player.id || makeId('bench')),
     num: player.num ?? player.number ?? '',
     name: String(player.name ?? ''),
     pos: String(player.pos ?? player.position ?? ''),
@@ -257,17 +353,36 @@ function fromBenchPlayer(player = {}) {
 function ensureStateShape(state) {
   if (!isPlainObject(state)) return defaultMatchState();
 
+  if (!isPlainObject(state.teamNames)) state.teamNames = {};
+  if (!isPlainObject(state.abbreviations)) state.abbreviations = {};
+  if (!isPlainObject(state.logos)) state.logos = {};
+  if (!isPlainObject(state.kitColors)) state.kitColors = {};
+
   for (const side of SIDES) {
-    if (!isPlainObject(state[side])) state[side] = sideDefaults();
+    if (!isPlainObject(state[side])) state[side] = sideDefaults('4-3-3', side);
     if (!Array.isArray(state.lineups?.[side])) state.lineups = { ...(state.lineups || {}), [side]: [] };
     if (!Array.isArray(state.bench?.[side])) state.bench = { ...(state.bench || {}), [side]: [] };
     if (typeof state.manager?.[side] !== 'string') state.manager = { ...(state.manager || {}), [side]: '' };
     if (!isPlainObject(state.formation)) state.formation = {};
     if (!isPlainObject(state.lineupFormation)) state.lineupFormation = {};
     if (!isPlainObject(state.kitPattern)) state.kitPattern = {};
+    if (!isPlainObject(state.kitColors[side])) state.kitColors[side] = { primary: side === 'home' ? '#0b1f3a' : '#c8102e', secondary: '#ffffff' };
 
-    const formation = state.formation[side] || state.lineupFormation[side] || '4-3-3';
-    const pattern = KIT_PATTERNS.has(state.kitPattern[side]) ? state.kitPattern[side] : 'solid';
+    const formation = state[side].formation || state.formation[side] || state.lineupFormation[side] || '4-3-3';
+    const pattern = KIT_PATTERNS.has(state[side].kitPattern) ? state[side].kitPattern : (KIT_PATTERNS.has(state.kitPattern[side]) ? state.kitPattern[side] : 'solid');
+
+    // Mirror canonical side fields to legacy fields.
+    state[side].name = String(state[side].name || state.teamNames[side] || sideDefaults(formation, side).name);
+    state[side].abbr = String(state[side].abbr || state.abbreviations[side] || sideDefaults(formation, side).abbr).slice(0, 4).toUpperCase();
+    state[side].primaryColor = String(state[side].primaryColor || state.kitColors[side].primary || sideDefaults(formation, side).primaryColor);
+    state[side].secondaryColor = String(state[side].secondaryColor || state.kitColors[side].secondary || '#ffffff');
+    state[side].logoUrl = String(state[side].logoUrl || state.logos[side] || '');
+
+    state.teamNames[side] = state[side].name;
+    state.abbreviations[side] = state[side].abbr;
+    state.logos[side] = state[side].logoUrl;
+    state.kitColors[side].primary = state[side].primaryColor;
+    state.kitColors[side].secondary = state[side].secondaryColor;
 
     state.formation[side] = formation;
     state.lineupFormation[side] = formation;
@@ -277,11 +392,15 @@ function ensureStateShape(state) {
 
     if (!Array.isArray(state[side].xi)) {
       state[side].xi = state.lineups[side].map(toXi);
+    } else {
+      state[side].xi = state[side].xi.map(toXi);
     }
     state.lineups[side] = state[side].xi.map(fromXi);
 
     if (!Array.isArray(state[side].bench)) {
       state[side].bench = state.bench[side].map(toBenchPlayer);
+    } else {
+      state[side].bench = state[side].bench.map(toBenchPlayer);
     }
     state.bench[side] = state[side].bench.map(fromBenchPlayer);
 
@@ -311,7 +430,9 @@ function ensureStateShape(state) {
   if (!['home', 'away', 'both'].includes(state.lineupView)) state.lineupView = 'home';
   state.autoUpdateLineup = state.autoUpdateLineup !== false;
   normalizeEventAssets(state);
+  normalizeAssetsConfig(state);
   normalizeCustomOverlays(state);
+  normalizeActiveOverlays(state);
 
   return state;
 }
@@ -319,17 +440,46 @@ function ensureStateShape(state) {
 // Mirrors legacy roster fields and structured side objects after each update.
 function normalizeRosters(state, changed = {}) {
   if (!isPlainObject(state)) return;
+  if (!isPlainObject(state.teamNames)) state.teamNames = {};
+  if (!isPlainObject(state.abbreviations)) state.abbreviations = {};
+  if (!isPlainObject(state.logos)) state.logos = {};
+  if (!isPlainObject(state.kitColors)) state.kitColors = {};
 
   for (const side of SIDES) {
-    if (!isPlainObject(state[side])) state[side] = sideDefaults();
+    if (!isPlainObject(state[side])) state[side] = sideDefaults('4-3-3', side);
     if (!isPlainObject(state.lineups)) state.lineups = {};
     if (!isPlainObject(state.bench)) state.bench = {};
     if (!isPlainObject(state.manager)) state.manager = {};
     if (!isPlainObject(state.formation)) state.formation = {};
     if (!isPlainObject(state.lineupFormation)) state.lineupFormation = {};
     if (!isPlainObject(state.kitPattern)) state.kitPattern = {};
+    if (!isPlainObject(state.kitColors[side])) state.kitColors[side] = { primary: side === 'home' ? '#0b1f3a' : '#c8102e', secondary: '#ffffff' };
 
     const sidePatch = isPlainObject(changed[side]) ? changed[side] : null;
+
+    // Canonical name/abbr/logo/colors.
+    if (changed.teamNames || (sidePatch && hasOwn(sidePatch, 'name'))) {
+      state[side].name = String((sidePatch && sidePatch.name) ?? state.teamNames[side] ?? state[side].name ?? sideDefaults('4-3-3', side).name);
+    }
+    if (changed.abbreviations || (sidePatch && hasOwn(sidePatch, 'abbr'))) {
+      state[side].abbr = String((sidePatch && sidePatch.abbr) ?? state.abbreviations[side] ?? state[side].abbr ?? sideDefaults('4-3-3', side).abbr).slice(0, 4).toUpperCase();
+    }
+    if (changed.logos || (sidePatch && hasOwn(sidePatch, 'logoUrl'))) {
+      state[side].logoUrl = String((sidePatch && sidePatch.logoUrl) ?? state.logos[side] ?? state[side].logoUrl ?? '');
+    }
+    if (changed.kitColors || (sidePatch && (hasOwn(sidePatch, 'primaryColor') || hasOwn(sidePatch, 'secondaryColor')))) {
+      state[side].primaryColor = String((sidePatch && sidePatch.primaryColor) ?? state.kitColors[side]?.primary ?? state[side].primaryColor ?? sideDefaults('4-3-3', side).primaryColor);
+      state[side].secondaryColor = String((sidePatch && sidePatch.secondaryColor) ?? state.kitColors[side]?.secondary ?? state[side].secondaryColor ?? '#ffffff');
+    }
+
+    state.teamNames[side] = String(state[side].name || state.teamNames[side] || sideDefaults('4-3-3', side).name);
+    state.abbreviations[side] = String(state[side].abbr || state.abbreviations[side] || sideDefaults('4-3-3', side).abbr).slice(0, 4).toUpperCase();
+    state.logos[side] = String(state[side].logoUrl || state.logos[side] || '');
+    state.kitColors[side].primary = String(state[side].primaryColor || state.kitColors[side].primary || sideDefaults('4-3-3', side).primaryColor);
+    state.kitColors[side].secondary = String(state[side].secondaryColor || state.kitColors[side].secondary || '#ffffff');
+    state[side].primaryColor = state.kitColors[side].primary;
+    state[side].secondaryColor = state.kitColors[side].secondary;
+    state[side].logoUrl = state.logos[side];
 
     if (changed.lineups) {
       if (!Array.isArray(state.lineups[side])) state.lineups[side] = [];
@@ -339,8 +489,9 @@ function normalizeRosters(state, changed = {}) {
       state.lineups[side] = state[side].xi.map(fromXi);
     } else if (!Array.isArray(state[side].xi)) {
       state[side].xi = (state.lineups[side] || []).map(toXi);
-    } else if (!Array.isArray(state.lineups[side])) {
-      state.lineups[side] = state[side].xi.map(fromXi);
+    } else {
+      state[side].xi = state[side].xi.map(toXi);
+      if (!Array.isArray(state.lineups[side])) state.lineups[side] = state[side].xi.map(fromXi);
     }
 
     if (changed.bench) {
@@ -351,8 +502,9 @@ function normalizeRosters(state, changed = {}) {
       state.bench[side] = state[side].bench.map(fromBenchPlayer);
     } else if (!Array.isArray(state[side].bench)) {
       state[side].bench = (state.bench[side] || []).map(toBenchPlayer);
-    } else if (!Array.isArray(state.bench[side])) {
-      state.bench[side] = state[side].bench.map(fromBenchPlayer);
+    } else {
+      state[side].bench = state[side].bench.map(toBenchPlayer);
+      if (!Array.isArray(state.bench[side])) state.bench[side] = state[side].bench.map(fromBenchPlayer);
     }
 
     if (changed.manager) {
@@ -395,6 +547,8 @@ function normalizeRosters(state, changed = {}) {
       state[side].kitPattern = pattern;
     } else if (!KIT_PATTERNS.has(state[side].kitPattern)) {
       state[side].kitPattern = KIT_PATTERNS.has(state.kitPattern[side]) ? state.kitPattern[side] : 'solid';
+    } else {
+      state.kitPattern[side] = state[side].kitPattern;
     }
 
     if (!Array.isArray(state.events)) state.events = [];
@@ -621,11 +775,13 @@ function clearActiveOverlay(id) {
   if (active.key && isPlainObject(matchState.activeOverlayTriggers)) {
     matchState.activeOverlayTriggers[active.key] = null;
   }
+  normalizeActiveOverlays(matchState);
   broadcastToAll({
     type: 'UPDATE_STATE',
     payload: {
       activeOverlay: null,
       activeOverlayTriggers: matchState.activeOverlayTriggers,
+      activeOverlays: matchState.activeOverlays,
       serverNow: matchState.serverNow,
       clockSeconds: matchState.clockSeconds,
     },
@@ -652,11 +808,13 @@ function scheduleOverlayClear(overlay, key, remainingMs) {
         { exiting: true }
       );
     }
+    normalizeActiveOverlays(matchState);
     broadcastToAll({
       type: 'UPDATE_STATE',
       payload: {
         activeOverlay: matchState.activeOverlay,
         activeOverlayTriggers: matchState.activeOverlayTriggers,
+        activeOverlays: matchState.activeOverlays,
         serverNow: matchState.serverNow,
         clockSeconds: matchState.clockSeconds,
       },
@@ -753,7 +911,9 @@ function applyMessage(message) {
 
   normalizeRosters(matchState, patch);
   normalizeEventAssets(matchState);
+  normalizeAssetsConfig(matchState);
   normalizeCustomOverlays(matchState);
+  normalizeActiveOverlays(matchState);
 
   if (patch.activeOverlay === null) {
     clearOverlayTimers();
@@ -785,12 +945,14 @@ function applyMessage(message) {
   matchState.serverNow = Date.now();
   matchState.clockSeconds = currentClockSeconds(matchState, matchState.serverNow);
   matchState.updatedAt = new Date(matchState.serverNow).toISOString();
+  normalizeActiveOverlays(matchState);
 
   patch.serverNow = matchState.serverNow;
   patch.clockSeconds = matchState.clockSeconds;
   patch.clockRunning = matchState.clockRunning;
   patch.clockBaseSeconds = matchState.clockBaseSeconds;
   patch.clockStartedAt = matchState.clockStartedAt;
+  patch.activeOverlays = matchState.activeOverlays;
   message.payload = patch;
   return true;
 }
@@ -911,12 +1073,18 @@ app.post('/api/assets', (req, res, next) => {
     if (!file) {
       return res.status(400).json({ ok: false, error: 'No asset file received' });
     }
-    return res.status(201).json({
+    const asset = {
+      filename: file.filename,
+      originalName: displayAssetName(file.filename),
+      url: assetUrl(file.filename),
+      mimeType: file.mimetype,
+      size: file.size,
+      // Back-compat fields used by existing UI.
       id: file.filename,
       name: displayAssetName(file.filename),
-      url: assetUrl(file.filename),
       type: file.mimetype,
-    });
+    };
+    return res.status(201).json({ ok: true, asset });
   });
 });
 
@@ -927,17 +1095,22 @@ app.get('/api/assets', async (_req, res) => {
       .filter((entry) => entry.isFile() && !entry.name.startsWith('.'))
       .map(async (entry) => {
         const stat = await fsp.stat(path.join(ASSET_DIR, entry.name));
+        const mimeType = mimeForStoredName(entry.name);
         return {
-          id: entry.name,
-          name: displayAssetName(entry.name),
+          filename: entry.name,
+          originalName: displayAssetName(entry.name),
           url: assetUrl(entry.name),
-          type: mimeForStoredName(entry.name),
+          mimeType,
           size: stat.size,
           updatedAt: stat.mtime.toISOString(),
+          // Back-compat fields used by existing UI.
+          id: entry.name,
+          name: displayAssetName(entry.name),
+          type: mimeType,
         };
       }));
-    assets.sort((a, b) => a.name.localeCompare(b.name));
-    res.json({ ok: true, assets });
+    assets.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '') || a.originalName.localeCompare(b.originalName));
+    res.json({ assets });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
