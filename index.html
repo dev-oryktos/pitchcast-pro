@@ -3070,7 +3070,11 @@ class SyncEngine {
     if(opts.localOnly){ applyRemote(payload); return; }
     if(type==='TRIGGER_EVENT'&&payload?.overlay){
       // Mirror the server's overlay bookkeeping locally so the sender previews instantly.
-      payload={...payload,activeOverlayTriggers:{[payload.overlay]:{...payload,exiting:false}}};
+      const overlayKey = payload.overlay;
+      payload={...payload,activeOverlayTriggers:{...(payload.activeOverlayTriggers||{}),[overlayKey]:{...payload,exiting:false}}};
+      if(!payload.activeOverlays && ['goal','card','substitution','lowerThird','var'].includes(overlayKey)){
+        payload.activeOverlays = {...(state.activeOverlays||{}), eventBanner: overlayKey};
+      }
     }
     const msg={type,payload,clientId:DEVICE_ID};
     if(connection.ws && connection.ws.readyState===WebSocket.OPEN){
@@ -3783,10 +3787,11 @@ function renderDirector(){
     </div>`;
   }
   $$('[data-team]').forEach(el=>{
+    if(document.activeElement===el) return;
     const side=el.dataset.team,key=el.dataset.key;
     if(key==='teamNames'||key==='abbreviations') el.value=state[key]?.[side]??'';
     else if(key==='primary'||key==='secondary') el.value=kit(side)[key]||'#000000';
-    else if(key==='logo') el.value=state.logos?.[side]||'';
+    else if(key==='logo') el.value=state.logos?.[side]??'';
   });
   const set=(sel,val)=>{const el=$(sel); if(el && document.activeElement!==el) el.value=val;};
   set('#score-home',state.scores?.home??0); set('#score-away',state.scores?.away??0);
@@ -3933,7 +3938,13 @@ function triggerSubs(side,changes, autoSwap=state.autoUpdateLineup!==false){
 function triggerVar(){ sync.trigger({type:'var',overlay:'var',text:'CHECK IN PROGRESS'}); }
 function triggerLowerThird(){ sync.trigger({type:'lowerThird',overlay:'lowerThird',tag:'MATCHDAY',title:'Live from the touchline',sub:'PitchCast Pro broadcast' }); }
 function clearOverlays(){
-  sync.update({activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null}});
+  clearTimeout(lineupHideTimer); lineupHideTimer=null;
+  sync.update({
+    activeOverlay:null,
+    activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,lineup:false,stats:false,scoreboard:state.activeOverlayTriggers?.scoreboard!==false},
+    activeOverlays:{scoreboard:state.activeOverlayTriggers?.scoreboard!==false,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null},
+    lineupView: state.lineupView || 'home'
+  });
 }
 function handleEventName(name){
   const [kind,side]=name.split('-');
@@ -4068,23 +4079,36 @@ function closeRosterEventModal(){ if(rosterPicker) rosterPicker.close(); }
 let lineupHideTimer=null;
 function lineupViewNow(){
   const flag=state.activeOverlayTriggers?.lineup;
-  if(isObj(flag)&&['home','away','both'].includes(flag.view)) return flag.view;
+  if(isObj(flag)&&['home','away','both','compare'].includes(flag.view)) return flag.view==='compare'?'both':flag.view;
+  const ao=state.activeOverlays?.lineup;
+  if(ao==='compare') return 'both';
+  if(['home','away','both'].includes(ao)) return ao;
   return ['home','away','both'].includes(state.lineupView)?state.lineupView:'home';
 }
-function hideLineup(){
+function hideLineup(force=false){
   const flag=state.activeOverlayTriggers?.lineup;
-  if(!flag||overlayExiting('lineup')) return;
+  if(!flag && !force) {
+    // still ensure normalized clear
+    sync.update({activeOverlayTriggers:{lineup:false},activeOverlays:{lineup:null}});
+    return;
+  }
+  if(overlayExiting('lineup') && !force) {
+    clearTimeout(lineupHideTimer); lineupHideTimer=null;
+    sync.update({activeOverlayTriggers:{lineup:false},activeOverlays:{lineup:null}});
+    return;
+  }
   clearTimeout(lineupHideTimer);
   const view=lineupViewNow();
-  sync.update({lineupView:view,activeOverlayTriggers:{lineup:{exiting:true,view}}});
+  sync.update({lineupView:view,activeOverlayTriggers:{lineup:{exiting:true,view}},activeOverlays:{lineup:view==='both'?'compare':view}});
   lineupHideTimer=setTimeout(()=>{
     lineupHideTimer=null;
-    if(state.activeOverlayTriggers?.lineup?.exiting) sync.update({activeOverlayTriggers:{lineup:false}});
+    sync.update({activeOverlayTriggers:{lineup:false},activeOverlays:{lineup:null}});
   },430);
 }
 function toggleLineup(){
   const flag=state.activeOverlayTriggers?.lineup;
-  if(flag&&!overlayExiting('lineup')) hideLineup();
+  if(flag && !overlayExiting('lineup')) hideLineup();
+  else if(flag && overlayExiting('lineup')) hideLineup(true);
   else setLineupView(lineupViewNow());
 }
 function setLineupView(view){

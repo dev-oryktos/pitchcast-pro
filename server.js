@@ -975,13 +975,18 @@ function applyMessage(message) {
   }
   if (isPlainObject(patch.activeOverlayTriggers)) {
     const eventKeys = ['goal', 'card', 'substitution', 'lowerThird', 'var'];
-    const explicitlyCleared = eventKeys.every((key) => (
-      hasOwn(patch.activeOverlayTriggers, key) && !patch.activeOverlayTriggers[key]
-    ));
-    if (explicitlyCleared) {
+    const eventCleared = eventKeys.some((key) => hasOwn(patch.activeOverlayTriggers, key) && !patch.activeOverlayTriggers[key]);
+    const anyEventActive = eventKeys.some((key) => !!matchState.activeOverlayTriggers?.[key]);
+    if (eventCleared && !anyEventActive) {
       clearOverlayTimers();
-      matchState.activeOverlay = null;
-      patch.activeOverlay = null;
+      if (matchState.activeOverlay && eventKeys.includes(matchState.activeOverlay.key)) {
+        matchState.activeOverlay = null;
+      }
+      patch.activeOverlay = patch.activeOverlay === undefined ? null : patch.activeOverlay;
+    }
+    // Honor explicit lineup/stats clear.
+    if (hasOwn(patch.activeOverlayTriggers, 'lineup') && !patch.activeOverlayTriggers.lineup) {
+      // no active overlay object for lineup, just state flag
     }
   }
 

@@ -1,14 +1,15 @@
 'use strict';
 
 const path = require('path');
-const { app, BrowserWindow, Menu, Tray, shell, ipcMain, clipboard, nativeImage } = require('electron');
+const { app, BrowserWindow, Menu, Tray, shell, ipcMain, clipboard, nativeImage, dialog } = require('electron');
 const { startServer, launchObs } = require('./server');
 
 const PORT = Number(process.env.PORT) || 3000;
 let mainWindow = null;
 let tray = null;
 let serverHandle = null;
-let isQuitting = false;
+let quitConfirmed = false;
+let shutdownPromise = null;
 
 function obsUrl() {
   return `http://localhost:${PORT}/?obs=1`;
@@ -40,9 +41,21 @@ function createWindow() {
   mainWindow.loadURL(`http://localhost:${PORT}/`);
 
   mainWindow.on('close', (event) => {
-    if (!isQuitting) {
-      event.preventDefault();
-      mainWindow.hide();
+    if (quitConfirmed) return;
+    event.preventDefault();
+    const choice = dialog.showMessageBoxSync(mainWindow, {
+      type: 'question',
+      buttons: ['Close App', 'Cancel'],
+      defaultId: 0,
+      cancelId: 1,
+      title: 'Close PitchCast Pro?',
+      message: 'Close PitchCast Pro?',
+      detail: 'Closing the app will stop the local server and disconnect browser/OBS/phone sessions immediately.',
+      noLink: true,
+    });
+    if (choice === 0) {
+      quitConfirmed = true;
+      app.quit();
     }
   });
 
@@ -66,6 +79,25 @@ function showMainWindow() {
   mainWindow.focus();
 }
 
+function requestQuit() {
+  if (quitConfirmed) { app.quit(); return; }
+  const target = mainWindow || null;
+  const choice = dialog.showMessageBoxSync(target, {
+    type: 'question',
+    buttons: ['Close App', 'Cancel'],
+    defaultId: 0,
+    cancelId: 1,
+    title: 'Close PitchCast Pro?',
+    message: 'Close PitchCast Pro?',
+    detail: 'Closing the app will stop the local server and disconnect browser/OBS/phone sessions immediately.',
+    noLink: true,
+  });
+  if (choice === 0) {
+    quitConfirmed = true;
+    app.quit();
+  }
+}
+
 function buildMenu() {
   const template = [
     {
@@ -79,7 +111,7 @@ function buildMenu() {
         { role: 'forceReload' },
         { role: 'toggleDevTools' },
         { type: 'separator' },
-        { label: 'Quit', click: () => { isQuitting = true; app.quit(); } },
+        { label: 'Quit', click: requestQuit },
       ],
     },
     {
@@ -113,7 +145,7 @@ function createTray() {
     { label: 'Launch OBS Studio', click: () => launchObs() },
     { label: 'Copy OBS Browser URL', click: () => clipboard.writeText(obsUrl()) },
     { type: 'separator' },
-    { label: 'Quit', click: () => { isQuitting = true; app.quit(); } },
+    { label: 'Quit', click: requestQuit },
   ]);
   tray.setContextMenu(contextMenu);
   tray.on('click', showMainWindow);
@@ -163,20 +195,28 @@ if (!gotLock) {
     showMainWindow();
   });
 
-  app.on('before-quit', () => {
-    isQuitting = true;
+  app.on('before-quit', (event) => {
+    if (!quitConfirmed) {
+      // Defensive: block unexpected quit paths and require explicit confirmation.
+      event.preventDefault();
+      requestQuit();
+      return;
+    }
+    if (shutdownPromise) return;
+    if (serverHandle && serverHandle.close) {
+      event.preventDefault();
+      shutdownPromise = Promise.resolve()
+        .then(() => serverHandle.close('electron-quit'))
+        .catch((err) => { console.error('[electron] Shutdown error:', err); })
+        .finally(() => {
+          serverHandle = null;
+          app.exit(0);
+        });
+    }
   });
 
   app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
-      // Keep tray-driven app behavior simple; quit when windows are closed on Linux/Windows.
-      app.quit();
-    }
-  });
-
-  app.on('quit', async () => {
-    if (serverHandle && serverHandle.close) {
-      try { await serverHandle.close('electron-quit'); } catch (err) { console.error('[electron] Shutdown error:', err); }
-    }
+    // Do not auto-quit on window close; close is handled with confirmation.
+    // Quit only happens after explicit confirmation.
   });
 }
