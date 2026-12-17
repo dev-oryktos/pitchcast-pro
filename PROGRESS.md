@@ -53,6 +53,8 @@
 - [x] Linux packaging config and local builds (`.deb` / `.AppImage`) produced.
 - [x] Desktop close confirmation + server shutdown on confirmed quit (fix committed).
 - [x] Recent bug-fix commit pushed (`eaa0d9e`, no AI co-author text): overlay clear/lineup clear consistency, team-name input overwrite guard, trigger-state sync hardening.
+- [x] Scorebug away-team binding, full-width centered Match Stats Card, and Premier League-style wave lineup reveal (GK → DEF → MID → FWD → bench/coach, incl. simultaneous `mode-both` comparison) implemented in `index.html`.
+- [x] Saved Preset Trigger/Delete double-dispatch fixed and full broadcast overlay suite added (channel bug + LIVE badge, 2nd-yellow→red, offside, replay wipe, matchday intro, referee, fixtures, form, standings).
 
 ## Pending / Next Tasks
 - [ ] **Validate current uncommitted fixes in a real OBS/phone session** (repo source, not old installed deb): home/away lineup pitch cards, saved preset one-click trigger, theme differences across all overlays/cards, stats bars + possession auto-balance, 3-row ticker show/hide, channel logo placement, logo flicker.
@@ -62,9 +64,9 @@
 - [ ] Commit/push validated fixes (no AI/model attribution).
 
 ## Latest uncommitted changes (local)
-- `index.html`: added main-screen/lineups Home+Away XI pitch-card buttons; 3-row manual ticker (show/hide + editable rows) rendered in OBS; channel logo field/wiring (`assetsConfig.channelLogoUrl`) shown on scorebug; stats comparison bars; possession input auto-balances to 100%; stronger theme styling across scorebug/lineup/stats/sub/card/lower-third/ticker; logo/image DOM preservation tweaks to reduce flicker; delegated preset trigger/delete click fallback.
+- `index.html`: broadcast overlay polish/refactor (no IDs, `data-*` attrs, WS/BroadcastChannel payloads, REST endpoints, or core JS flow renamed/removed): scorebug now renders explicit home/away blocks (away binds to away state only), kit stripes sit flush at the bottom, red-card ticks render only when count > 0, and scorebug shadow is softened for transparent OBS; 3D lineup pitch spacing/perspective/padding adjusted, jerseys use a subtle gradient/collar/highlight, bench row contrast tightened, and manager falls back to `TBD` when empty; goal banner uses a dark metallic right-side gradient with a team-color seam and tighter score/minute alignment; card slate is shrink-wrapped with a 3D beveled card face and centered copy; Saved Presets panel is a responsive card grid with type badges, duplicate-title suppression, and safer Trigger/Delete actions.
 - `server.js`: normalized/defaulted `ticker` and `activeOverlays.ticker`; normalized/mirrored `assetsConfig.channelLogoUrl`.
-- Checks run: `node --check server.js` and inline `index.html` script check passed. Full live OBS/phone smoke test not completed in this environment.
+- Checks run: inline `index.html` script syntax check passed (`node --check` on extracted script); local smoke server returned `200` for `/` and `/?obs=1`. Full live OBS/phone visual validation still not completed in this environment.
 
 ## Agent Rules for Future Edits
 - **Read this file first** before opening `server.js`, `index.html`, or `electron-main.js`.
@@ -73,3 +75,37 @@
 - Keep server authoritative for clock/overlay state; client should mirror but not fight server state.
 - When changing state shape, update normalization/mirroring in both `server.js` and `index.html`.
 - Before finishing a task: update this file (Completed/Pending + File Map/API/state notes if changed) and note any uncommitted/risky areas.
+
+## This session — scorebug / stats / lineup wave update (uncommitted)
+- `index.html` (main `<style>` block, appended so it wins the cascade):
+  - Scorebug: clean drop shadow + hairline box-shadow, rounded clipped shell, flush 4px bottom kit bar, conditional card ticks, right-aligned away `.sb-info`/`.sb-cards`.
+  - Stats card: 1180px centered broadcast card, team dots/labels, tabular possession + mirrored stat bars with a center divider.
+  - Lineups: pitch tilt/padding tweaks, `plWaveIn` / `plGkPop` keyframes, positional wave classes (`wave-gk`/`wave-def`/`wave-mid`/`wave-fwd`), larger jersey/plate styling, bench delayed to 2.2s.
+  - Compatibility rules added after the supplied CSS so existing `playerOut` / `subsOut` exit animations still override the reveal rules (including `mode-both`), and the theme `border-color` rules don't wash out the stats card's accent top stripe.
+- `index.html` (OBS graphics JS):
+  - `gfxScorebug()` now renders explicit home/away blocks bound to their own state (away uses `teamNames.away` / `away.name` / `abbrev('away')` / `badge('away')` / `kit('away')` / `scores.away`), with yellow+red card ticks (max 5) and preserved `obs-period-text` / `obs-clock-text` / `obs-stop-text` IDs.
+  - `statBarRow()` / `gfxStats()` now emit the centered layout markup (team dots, mirrored bars with divider, period pill).
+  - `waveInfo()` added; `lineupPlayers()` assigns positional wave classes and `--wave-delay` (GK 350ms, DEF 750ms, MID 1250ms, FWD 1750ms + 65ms stagger); `lineupTeam()` uses `FORMATION` pill, full league label (incl. UCL), and `TBD` coach fallback.
+- Preserved: all element IDs, `data-*` attributes, tabs/modals, REST endpoints, WS/BroadcastChannel payloads, FC/EA lower-third system (`fc-dock`, `fc-card`, `gfxGoal`, `gfxCard`, `gfxSub`), and all required helpers (`esc`, `kit`, `badge`, `abbrev`, `formationFor`, `patternFor`, `managerName`, `roster`, `benchRoster`, `overlayExitClass`).
+- Checks: inline script `node --check` passed; CSS braces balanced (631/631); stubbed render smoke test passed for scorebug side-binding, wave classes/delays, and stats markup. Live OBS visual validation still pending.
+
+## This session — preset trigger fix + broadcast overlay suite (uncommitted)
+- `index.html` preset fix:
+  - Removed the duplicate `[data-trigger-preset]` / `[data-delete-preset]` branches from the global `document` click listener in `wireDirector()`; the `#preset-list` delegated listener is now the sole handler, so a Trigger click no longer fires twice.
+  - `triggerCustomOverlay()` now mirrors the payload into BOTH `activeOverlayTriggers.lowerThird` and `activeOverlays.lowerThird` before `sync.trigger()`.
+  - `gfxLowerThirdLayer()` renders whenever an overlay object exists, regardless of `exiting:false`/undefined, with a guarded `activeOverlays.lowerThird` fallback.
+- `index.html` broadcast CSS (appended inside main `<style>`): top-right `.channel-bug` + animated `.live-pill`, `.fc-card.is-double-yellow` morph + `.fc-dual-badges`, `.offside-banner` flag sweep, full-screen `.replay-wipe`, `.matchday-slate` intro, and `.bc-card-slate` referee/fixtures/form/standings slates. Added `#layer-channelbug{z-index:40}` / `#layer-replay{z-index:90}` so high-z graphics aren't trapped by `#layer-event`.
+- `index.html` overlay JS: added `gfxChannelBug`, `gfxDoubleYellow`, `gfxOffside`, `gfxReplayWipe`, `gfxMatchdayIntro`, `gfxReferee`, `gfxFixtures`, `gfxTeamForm`, `gfxStandings`, plus `gfxReplayLayer`/`gfxChannelBugLayer`. Extended `gfxEvent()` routing (incl. `secondYellow` card flag, direct arrays or `.list` / `.rows` payloads, and `.home` / `.away` form payloads), used the `matchday` exit key for the intro slate, and extended `renderObs()` to paint the two new persistent layers.
+- `index.html` Director: new "Broadcast graphics suite" panel in the Events tab with one-tap buttons and editable data fields (`#bc-*`), plus `triggerBroadcastOverlay()`, `toggleChannelBug()`, `bcVal()`/`bcLines()`. `openRosterEventModal()` gained an optional `presetReason` argument; `triggerCard()` sets `secondYellow` when the reason is "2nd Yellow". `clearOverlays()` and client defaults now include the new keys.
+- `index.html` OBS DOM: added `#layer-channelbug` and `#layer-replay` (existing layer IDs untouched). All existing IDs, `data-*` attrs, tabs/modals, REST/WS payloads, FC/EA lower-third system and required helpers preserved.
+- `server.js`: extended `EVENT_OVERLAY_KEYS`, `applyMessage` event clear keys, and default `activeOverlayTriggers` with `offside/replay/matchday/referee/fixtures/form/standings/channelBug` so server-authoritative auto-clear and state mirroring cover the new overlays.
+- Follow-up (user reported no visible triggers + automatic score bump):
+  - Added all nine broadcast triggers to the Director **One-tap event graphics** grid and to the Phone remote **Broadcast graphics** section, so they are visible without opening the detailed sub-panel.
+  - Extended `handleEventName()` to route the new names through `triggerBroadcastOverlay()` / `toggleChannelBug()`.
+  - `bcLines()` / form parsing now fall back to sample data when the Director-only `#bc-*` fields are absent (phone quick triggers).
+  - Removed the duplicate direct `onclick` for `[data-phone-event]`; only the delegated document listener remains.
+  - `triggerGoal()` no longer mutates `state.scores` — score changes are manual via the score inputs / phone steppers only.
+- Checks: inline script `node --check` passed; `node --check server.js` passed; CSS braces balanced (695/695); `git diff --check` clean; stubbed render smoke test passed for all nine new renderers, event routing, lowerThird rendering with `exiting:false`/undefined, and preset state-map writes; routing smoke confirmed goal leaves score unchanged and all nine new events route from Director/Phone names; local server smoke returned `200` for `/`, `/?obs=1`, `/api/state`, `/healthz` and confirmed new trigger keys are present. Live OBS visual validation still pending.
+
+## Operational note
+- If triggers are missing in the running app, it is likely the old installed package/deb or a cached browser source. Run from repo source (`npm start` → `http://localhost:3000/`) and hard-refresh Director/Phone/OBS browser sources.
