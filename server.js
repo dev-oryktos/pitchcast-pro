@@ -20,7 +20,7 @@ const OVERLAY_DEFAULT_MS = 7500;
 const OVERLAY_EXIT_MS = 600;
 const SIDES = ['home', 'away'];
 const KIT_PATTERNS = new Set(['solid', 'stripes', 'hoops', 'halves']);
-const EVENT_OVERLAY_KEYS = new Set(['goal', 'card', 'substitution', 'var', 'lowerThird']);
+const EVENT_OVERLAY_KEYS = new Set(['goal', 'card', 'substitution', 'var', 'lowerThird', 'offside', 'replay', 'matchday', 'referee', 'fixtures', 'form', 'standings']);
 const SPONSOR_POSITIONS = new Set(['top-right', 'bottom-left', 'bottom-right']);
 const CUSTOM_OVERLAY_VARIANTS = new Set(['lower-third', 'title-card', 'full-time']);
 
@@ -299,6 +299,14 @@ function defaultMatchState() {
       substitution: null,
       lowerThird: null,
       var: null,
+      offside: null,
+      replay: null,
+      matchday: null,
+      referee: null,
+      fixtures: null,
+      form: null,
+      standings: null,
+      channelBug: true,
       lineup: null,
       stats: false,
       scoreboard: true,
@@ -1005,7 +1013,7 @@ function applyMessage(message) {
     matchState.activeOverlay = null;
   }
   if (isPlainObject(patch.activeOverlayTriggers)) {
-    const eventKeys = ['goal', 'card', 'substitution', 'lowerThird', 'var'];
+    const eventKeys = ['goal', 'card', 'substitution', 'lowerThird', 'var', 'offside', 'replay', 'matchday', 'referee', 'fixtures', 'form', 'standings'];
     const eventCleared = eventKeys.some((key) => hasOwn(patch.activeOverlayTriggers, key) && !patch.activeOverlayTriggers[key]);
     const anyEventActive = eventKeys.some((key) => !!matchState.activeOverlayTriggers?.[key]);
     if (eventCleared && !anyEventActive) {
