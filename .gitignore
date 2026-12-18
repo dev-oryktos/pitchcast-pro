@@ -11,3 +11,17 @@ assets/*
 !assets/.gitkeep
 !assets/app-icon.png
 !assets/banner.png
+!assets/screenshots/
+!assets/screenshots/.gitkeep
+
+# Local-only AI agent instructions and development progress notes.
+# These stay on disk for development but must never be committed.
+CLAUDE.md
+PROGRESS.md
+AGENTS.md
+PROGRESS_LEDGER.md
+opencode.md
+progress.md
+instructions.md
+.antigravity/
+.opencode/
