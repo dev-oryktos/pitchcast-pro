@@ -398,6 +398,8 @@ body.is-obs.live-output .obs-toolbar{display:none}
   background: linear-gradient(155deg, rgba(6, 10, 22, 0.98), rgba(14, 22, 42, 0.98));
   border-right: 3px solid var(--skin-accent);
   overflow: hidden;
+  position: relative;
+  z-index: 3;
 }
 .strip-logo-box img {
   width: 100%;
@@ -460,6 +462,9 @@ body.is-obs.live-output .obs-toolbar{display:none}
   font-size: 16px;
   font-weight: 750;
   padding: 0;
+  overflow: hidden;
+  position: relative;
+  min-width: 0;
 }
 
 .strip-marquee-track {
@@ -467,6 +472,7 @@ body.is-obs.live-output .obs-toolbar{display:none}
   align-items: center;
   white-space: nowrap;
   will-change: transform;
+  padding-left: 24px;
   animation: tickerFlow 28s linear infinite;
 }
 .strip-marquee-item {
@@ -1285,6 +1291,98 @@ input[type=range]{accent-color:var(--accent);padding:0;height:38px}
 .standings-table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
 .standings-table th { text-align: left; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--skin-accent); padding: 6px 10px; border-bottom: 1px solid rgba(255, 255, 255, .15); }
 .standings-table td { padding: 9px 10px; border-bottom: 1px solid rgba(255, 255, 255, .07); font-weight: 800; }
+/* ============================================================
+   RIGHT-SIDE FULL-HEIGHT LEAGUE TABLE STANDINGS RAIL
+   Starts directly below the top-right channel bug down to bottom
+   ============================================================ */
+.standings-rail {
+  position: absolute;
+  top: 132px;       /* directly below .channel-bug */
+  right: 48px;
+  bottom: 48px;     /* full height down to safe area */
+  width: 480px;
+  z-index: 34;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  overflow: hidden;
+  background: linear-gradient(165deg, rgba(8, 14, 28, .96), rgba(4, 7, 16, .98));
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-top: 4px solid var(--skin-accent);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .65);
+  animation: standingsSlideIn .45s cubic-bezier(.16, .9, .22, 1) both;
+}
+.standings-rail.exiting {
+  animation: standingsSlideOut .35s ease forwards;
+}
+@keyframes standingsSlideIn {
+  from { opacity: 0; transform: translate3d(60px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes standingsSlideOut {
+  to { opacity: 0; transform: translate3d(70px, 0, 0); }
+}
+.standings-rail .bc-card-head {
+  padding: 16px 22px;
+  font-size: 14px;
+  font-weight: 1000;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--skin-accent);
+  background: rgba(255, 255, 255, .05);
+  border-bottom: 1px solid rgba(255, 255, 255, .12);
+}
+.standings-rail .bc-card-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 18px 18px;
+}
+.standings-rail .standings-table {
+  font-size: 17px;
+}
+.standings-rail .standings-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--skin-accent);
+  padding: 8px 8px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, .16);
+}
+.standings-rail .standings-table td {
+  padding: 11px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  font-weight: 800;
+  color: #f8fafc;
+}
+.standings-rail .standings-table tr:nth-child(-n+4) td:first-child {
+  color: var(--skin-accent);
+  font-weight: 1000;
+}
+.standings-rail .standings-table tr:last-child td { border-bottom: 0; }
+
+/* Director Deck manual table editor */
+.standings-editor-row {
+  display: grid;
+  grid-template-columns: 1fr 58px 66px 58px 30px;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.standings-editor-row input {
+  padding: 7px 8px;
+  font-size: 12px;
+}
+.standings-editor-row .remove {
+  width: 30px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(244, 63, 94, .14);
+  color: #fda4af;
+}
 /* ============================================================
    LIVE / HIGHLIGHT WIPES (CHANNEL LOGO BAKED IN)
    ============================================================ */
@@ -3797,6 +3895,14 @@ function defaultState(){
       {id:'preset-full-time',name:'Full-Time Summary',variant:'full-time',tag:'FULL-TIME',title:'Full-Time Summary',sub:'Thanks for watching — catch the highlights next.',logoUrl:'',venue:'',kickoff:'',duration:9000,hold:false},
     ],
     events:[],
+    standings:{rows:[
+      {team:'Metro Rovers',p:'5',gd:'+7',pts:'13'},
+      {team:'Harbor United',p:'5',gd:'+4',pts:'10'},
+      {team:'Riverside FC',p:'5',gd:'+1',pts:'8'},
+      {team:'Northside Albion',p:'5',gd:'0',pts:'7'},
+      {team:'Valley Athletic',p:'5',gd:'-2',pts:'5'},
+      {team:'Eastport City',p:'5',gd:'-4',pts:'3'},
+    ]},
     stats:{possession:{home:50,away:50},shots:{home:0,away:0},shotsOnTarget:{home:0,away:0},corners:{home:0,away:0},fouls:{home:0,away:0},offsides:{home:0,away:0},yellowCards:{home:0,away:0},redCards:{home:0,away:0},saves:{home:0,away:0}},
     activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,matchday:null,referee:null,fixtures:null,form:null,standings:null,channelBug:true,lineup:null,stats:false,scoreboard:true},
     activeOverlays:{scoreboard:true,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:false,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null},
@@ -3867,6 +3973,7 @@ function normalizeRemoteState(payload){
     }
   }
   if(isObj(payload.ticker)) patch.ticker = {...(state.ticker||{}), ...payload.ticker, scroll: payload.ticker.scroll !== false};
+  if(isObj(payload.standings)) patch.standings = { rows: Array.isArray(payload.standings.rows) ? payload.standings.rows.slice(0, 20).map(r => ({team:String(r?.team||'').slice(0,60),p:String(r?.p??'').slice(0,6),gd:String(r?.gd??'').slice(0,6),pts:String(r?.pts??'').slice(0,6)})) : [] };
   return patch;
 }
 function hasOwn(obj,key){ return Object.prototype.hasOwnProperty.call(obj,key); }
@@ -4531,8 +4638,9 @@ function gfxTeamForm(homeForm = ['W','W','D','W','L'], awayForm = ['W','D','W','
 }
 
 function gfxStandings(rows = []) {
-  const trs = rows.slice(0, 6).map((t, i) => `<tr><td>${i + 1}</td><td>${esc(t.team)}</td><td>${esc(t.p)}</td><td>${esc(t.gd)}</td><td><strong>${esc(t.pts)}</strong></td></tr>`).join('');
-  return `<div class="gfx bc-card-slate${overlayExitClass('standings')}" style="min-width:620px">
+  const tableRows = Array.isArray(rows) && rows.length ? rows : (Array.isArray(state.standings?.rows) ? state.standings.rows : []);
+  const trs = tableRows.slice(0, 20).map((t, i) => `<tr><td>${i + 1}</td><td>${esc(t.team)}</td><td>${esc(t.p)}</td><td>${esc(t.gd)}</td><td><strong>${esc(t.pts)}</strong></td></tr>`).join('');
+  return `<div class="standings-rail${overlayExitClass('standings')}">
     <div class="bc-card-head">League Table Standings</div>
     <div class="bc-card-body">
       <table class="standings-table">
@@ -4945,6 +5053,11 @@ function directorTemplate(){
             <div class="field"><label>Standings — club | P | GD | PTS</label><textarea id="bc-standings" rows="3">Home FC | 5 | +7 | 13</textarea></div>
           </div>
           <div class="sep"></div>
+          <h3>League table editor (manual)</h3>
+          <div class="tiny muted" style="margin:-4px 0 8px">Add, edit and remove rows here. The table on OBS is controlled only by these rows.</div>
+          <div id="standings-editor"></div>
+          <div class="row wrap" style="margin-top:8px"><button class="btn sm" id="standings-add">+ Add club</button><button class="btn sm primary" data-broadcast-trigger="standings">Show table on OBS</button></div>
+          <div class="sep"></div>
           <h3>Tactical lineup output</h3>
           <div class="row wrap"><button class="btn sm" data-lineup-view="home">Show Home XI</button><button class="btn sm" data-lineup-view="away">Show Away XI</button><button class="btn sm" data-lineup-view="both">Side-by-Side Comparison</button><button class="btn sm bad" data-lineup-view="hide">Hide Lineup</button></div>
           <label class="check" style="margin-top:10px"><input type="checkbox" id="auto-update-lineup" checked> Auto-update Lineup</label>
@@ -5240,6 +5353,7 @@ function renderDirector(){
   const tr3=$('#ticker-row3'); if(tr3 && document.activeElement!==tr3) tr3.value=state.ticker?.row3||'';
   const tScroll=$('#ticker-scroll-chk'); if(tScroll && document.activeElement!==tScroll) tScroll.checked = state.ticker?.scroll !== false;
   const tStatus=$('#ticker-status'); if(tStatus) tStatus.textContent=(state.ticker?.visible||state.activeOverlays?.ticker)?'Currently visible on output.':'Currently hidden.';
+  renderStandingsEditor();
   const assetSet=(sel,val)=>{const el=$(sel); if(el && document.activeElement!==el) el.value=val||'';};
   assetSet('#asset-home-logo',state.logos?.home);
   assetSet('#asset-away-logo',state.logos?.away);
@@ -5379,6 +5493,38 @@ function triggerSubs(side,changes, autoSwap=state.autoUpdateLineup!==false){
 function triggerVar(){ sync.trigger({type:'var',overlay:'var',text:'CHECK IN PROGRESS'}); }
 function triggerLowerThird(){ sync.trigger({type:'lowerThird',overlay:'lowerThird',tag:'MATCHDAY',title:'Live from the touchline',sub:'PitchCast Pro broadcast' }); }
 function bcVal(id){ return $(`#${id}`)?.value?.trim() || ''; }
+function standingsRows(){
+  const rows = Array.isArray(state.standings?.rows) ? state.standings.rows : [];
+  if(!rows.length) return [
+    {team:'Metro Rovers',p:'0',gd:'0',pts:'0'},
+    {team:'Harbor United',p:'0',gd:'0',pts:'0'},
+  ];
+  return rows;
+}
+function renderStandingsEditor(){
+  const box=$('#standings-editor'); if(!box) return;
+  const rows=standingsRows();
+  if(box.dataset.count === String(rows.length) && box.querySelector('input')){
+    rows.forEach((r,i)=>{
+      for(const key of ['team','p','gd','pts']){
+        const el=box.querySelector(`[data-standings-row="${i}"][data-standings-key="${key}"]`);
+        if(el && document.activeElement!==el) el.value = String(r[key]??'');
+      }
+    });
+    return;
+  }
+  box.innerHTML=rows.map((r,i)=>`<div class="standings-editor-row">
+    <input data-standings-row="${i}" data-standings-key="team" value="${esc(r.team)}" placeholder="Club">
+    <input data-standings-row="${i}" data-standings-key="p" value="${esc(r.p)}" placeholder="P">
+    <input data-standings-row="${i}" data-standings-key="gd" value="${esc(r.gd)}" placeholder="GD">
+    <input data-standings-row="${i}" data-standings-key="pts" value="${esc(r.pts)}" placeholder="PTS">
+    <button class="remove" data-standings-remove="${i}" title="Remove row">×</button>
+  </div>`).join('');
+  box.dataset.count=String(rows.length);
+}
+function commitStandings(rows){
+  sync.update({standings:{rows:rows.slice(0,20).map(r=>({team:String(r.team||''),p:String(r.p??''),gd:String(r.gd??''),pts:String(r.pts??'')}))}});
+}
 function bcLines(id){
   const raw=bcVal(id);
   if(raw) return raw.split('\n').map(s=>s.trim()).filter(Boolean);
@@ -5392,6 +5538,11 @@ function toggleChannelBug(){
   sync.update({activeOverlayTriggers:{channelBug:!on}});
 }
 function triggerBroadcastOverlay(kind){
+  if(kind==='standings'){
+    const rows=standingsRows();
+    sync.trigger({type:'standings',overlay:'standings',rows,duration:7000});
+    return;
+  }
   const side=bcVal('bc-side')==='away'?'away':'home';
   if(kind==='double-yellow'){ openRosterEventModal('card',side,'yellow','2nd Yellow'); return; }
   if(kind==='offside'){ sync.trigger({type:'offside',overlay:'offside',side,duration:5000}); return; }
@@ -5431,10 +5582,8 @@ function triggerBroadcastOverlay(kind){
     return;
   }
   if(kind==='standings'){
-    const rows=bcLines('bc-standings').map(line=>{
-      const [team,p='0',gd='0',pts='0']=line.split('|').map(s=>s.trim());
-      return {team,p,gd,pts};
-    }).slice(0,6);
+    // Manual editor is authoritative; keep the textarea as a quick one-row fallback.
+    const rows=standingsRows();
     sync.trigger({type:'standings',overlay:'standings',rows,duration:7000});
   }
 }
@@ -6119,6 +6268,20 @@ function wireDirector(){
   $$('[data-broadcast-trigger]').forEach(b=>b.onclick=()=>triggerBroadcastOverlay(b.dataset.broadcastTrigger));
   $('#toggle-channel-bug')?.addEventListener('click',toggleChannelBug);
   wireLineupViewButtons();
+  $('#standings-add')?.addEventListener('click',()=>{
+    const rows=standingsRows();
+    rows.push({team:'New Club',p:'0',gd:'0',pts:'0'});
+    commitStandings(rows);
+  });
+  $('#standings-editor')?.addEventListener('click',(e)=>{
+    const b=e.target.closest?.('[data-standings-remove]'); if(!b) return;
+    const rows=standingsRows(); rows.splice(Number(b.dataset.standingsRemove),1); commitStandings(rows);
+  });
+  $('#standings-editor')?.addEventListener('change',(e)=>{
+    const el=e.target.closest?.('[data-standings-row][data-standings-key]'); if(!el) return;
+    const rows=standingsRows(); const row=rows[Number(el.dataset.standingsRow)]; if(!row) return;
+    row[el.dataset.standingsKey]=el.value; commitStandings(rows);
+  });
   $('#clear-overlays')?.addEventListener('click',clearOverlays);
   $('#clear-side')?.addEventListener('click',clearOverlays);
 
