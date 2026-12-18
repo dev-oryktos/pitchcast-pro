@@ -20,7 +20,9 @@ const OVERLAY_DEFAULT_MS = 7500;
 const OVERLAY_EXIT_MS = 600;
 const SIDES = ['home', 'away'];
 const KIT_PATTERNS = new Set(['solid', 'stripes', 'hoops', 'halves']);
-const EVENT_OVERLAY_KEYS = new Set(['goal', 'card', 'substitution', 'var', 'lowerThird', 'offside', 'replay', 'matchday', 'referee', 'fixtures', 'form', 'standings']);
+const EVENT_OVERLAY_KEYS = new Set(['goal', 'card', 'substitution', 'var', 'lowerThird', 'offside', 'replay', 'liveWipe', 'highlightWipe', 'gridGraphic', 'penalties', 'matchday', 'referee', 'fixtures', 'form', 'standings']);
+const GRAPHIC_ELEMENT_TYPES = new Set(['text', 'title', 'logo', 'image', 'shape', 'score']);
+const GRAPHIC_ANIMATIONS = new Set(['fade', 'pop', 'slide', 'wipe', 'float']);
 const SPONSOR_POSITIONS = new Set(['top-right', 'bottom-left', 'bottom-right']);
 const CUSTOM_OVERLAY_VARIANTS = new Set(['lower-third', 'title-card', 'full-time']);
 
@@ -160,6 +162,10 @@ function normalizeActiveOverlays(state) {
     var: hasOwn(a, 'var') ? a.var : (t.var || null),
     eventBanner,
     ticker: hasOwn(a, 'ticker') ? !!a.ticker : !!state.ticker?.visible,
+    liveWipe: hasOwn(a, 'liveWipe') ? a.liveWipe : (t.liveWipe || null),
+    highlightWipe: hasOwn(a, 'highlightWipe') ? a.highlightWipe : (t.highlightWipe || null),
+    gridGraphic: hasOwn(a, 'gridGraphic') ? a.gridGraphic : (t.gridGraphic || null),
+    penalties: hasOwn(a, 'penalties') ? a.penalties : (t.penalties || null),
   };
   if (!isPlainObject(state.ticker)) state.ticker = { visible:false,row1:'',row2:'',row3:'' };
   state.ticker.visible = !!(state.ticker.visible || state.activeOverlays.ticker);
@@ -171,6 +177,9 @@ function normalizeActiveOverlays(state) {
   t.stats = state.activeOverlays.stats;
   t.lowerThird = state.activeOverlays.lowerThird;
   t.var = state.activeOverlays.var;
+  for (const key of ['liveWipe', 'highlightWipe', 'gridGraphic', 'penalties']) {
+    t[key] = state.activeOverlays[key] || null;
+  }
   if (state.activeOverlays.lineup === null) {
     t.lineup = false;
   } else if (state.activeOverlays.lineup) {
@@ -227,6 +236,94 @@ function normalizeCustomOverlays(state) {
     });
 }
 
+function clampCssColor(value, fallback) {
+  const text = clampTextValue(value, 60);
+  return /^#[0-9a-f]{3,8}$/i.test(text) || /^rgba?\([0-9.,% ]+\)$/i.test(text) ? text : fallback;
+}
+
+function clampGraphicText(value, max) {
+  return clampTextValue(value, max).replace(/[<>]/g, '');
+}
+
+// Overlay triggers and mirrors must change together. Normalization prefers the
+// mirror, so writing only one map lets a stale value resurrect or hide an overlay.
+function setObjectOverlay(key, value) {
+  if (!isPlainObject(matchState.activeOverlayTriggers)) matchState.activeOverlayTriggers = {};
+  if (!isPlainObject(matchState.activeOverlays)) matchState.activeOverlays = {};
+  matchState.activeOverlayTriggers[key] = value;
+  matchState.activeOverlays[key] = value;
+}
+
+function normalizeGraphicElement(el) {
+  if (!isPlainObject(el)) return null;
+  const col = Math.max(1, Math.min(12, Number(el.col) || 1));
+  const row = Math.max(1, Math.min(6, Number(el.row) || 1));
+  return {
+    type: GRAPHIC_ELEMENT_TYPES.has(el.type) ? el.type : 'text',
+    text: clampGraphicText(el.text, 120),
+    color: clampCssColor(el.color, '#ffffff'),
+    size: Math.max(12, Math.min(140, Number(el.size) || 36)),
+    col,
+    row,
+    colSpan: Math.max(1, Math.min(13 - col, Number(el.colSpan) || 3)),
+    rowSpan: Math.max(1, Math.min(7 - row, Number(el.rowSpan) || 2)),
+    animation: GRAPHIC_ANIMATIONS.has(el.animation) ? el.animation : 'fade',
+    delay: Math.max(0, Math.min(4000, Number(el.delay) || 0)),
+    url: clampTextValue(el.url, 1000),
+  };
+}
+
+function normalizeGraphicElements(elements) {
+  return (Array.isArray(elements) ? elements : [])
+    .map(normalizeGraphicElement)
+    .filter(Boolean)
+    .slice(0, 24);
+}
+
+function normalizeVisualTemplates(state) {
+  if (!Array.isArray(state.visualTemplates)) {
+    state.visualTemplates = [];
+    return;
+  }
+  const seen = new Set();
+  state.visualTemplates = state.visualTemplates
+    .filter((t) => isPlainObject(t))
+    .slice(0, 24)
+    .map((t, index) => {
+      let id = clampTextValue(t.id, 80) || `vt_${index + 1}_${crypto.randomUUID()}`;
+      if (seen.has(id)) id = `vt_${index + 1}_${crypto.randomUUID()}`;
+      seen.add(id);
+      const rawData = isPlainObject(t.data) ? t.data : {};
+      const kind = t.kind === 'grid' ? 'grid' : 'card';
+      const data = kind === 'grid'
+        ? {
+            name: clampGraphicText(rawData.name, 60),
+            background: clampCssColor(rawData.background, '#070b14'),
+            animation: GRAPHIC_ANIMATIONS.has(rawData.animation) ? rawData.animation : 'fade',
+            animationMs: Math.max(200, Math.min(4000, Number(rawData.animationMs) || 700)),
+            elements: normalizeGraphicElements(rawData.elements),
+          }
+        : {
+            style: ['lower-third', 'title-card', 'full-time'].includes(rawData.style) ? rawData.style : 'lower-third',
+            tag: clampGraphicText(rawData.tag, 40),
+            title: clampGraphicText(rawData.title, 120),
+            sub: clampGraphicText(rawData.sub, 200),
+            logoUrl: clampTextValue(rawData.logoUrl, 1000),
+            color: clampCssColor(rawData.color, '#4cc9ff'),
+            bg: clampCssColor(rawData.bg, '#0b1120'),
+            duration: Math.max(1000, Math.min(60000, Number(rawData.duration) || 7000)),
+          };
+      return { id, kind, name: clampGraphicText(t.name, 60) || 'Untitled', data };
+    });
+}
+
+function normalizeMatchBasics(state) {
+  if (!isPlainObject(state.penalties)) state.penalties = { home: 0, away: 0, round: 1 };
+  const home = Math.max(0, Math.floor(Number(state.penalties.home) || 0));
+  const away = Math.max(0, Math.floor(Number(state.penalties.away) || 0));
+  state.penalties = { home, away, round: Math.max(1, Math.floor(Number(state.penalties.round) || 1)) };
+}
+
 function defaultMatchState() {
   const now = Date.now();
   return {
@@ -250,6 +347,7 @@ function defaultMatchState() {
 
     period: 'PRE',
     stoppageTime: 0,
+    penalties: { home: 0, away: 0, round: 1 },
 
     // Legacy fields kept so the existing Director/Phone/OBS UI keeps working.
     lineupFormation: { home: '4-3-3', away: '4-2-3-1' },
@@ -292,6 +390,7 @@ function defaultMatchState() {
       channelLogoUrl: '',
     },
     customOverlays: defaultCustomOverlays(),
+    visualTemplates: [],
 
     activeOverlayTriggers: {
       goal: null,
@@ -301,6 +400,10 @@ function defaultMatchState() {
       var: null,
       offside: null,
       replay: null,
+      liveWipe: null,
+      highlightWipe: null,
+      gridGraphic: null,
+      penalties: null,
       matchday: null,
       referee: null,
       fixtures: null,
@@ -319,6 +422,10 @@ function defaultMatchState() {
       var: null,
       eventBanner: null,
       ticker: false,
+      liveWipe: null,
+      highlightWipe: null,
+      gridGraphic: null,
+      penalties: null,
     },
     ticker: {
       visible: false,
@@ -471,6 +578,8 @@ function ensureStateShape(state) {
   normalizeEventAssets(state);
   normalizeAssetsConfig(state);
   normalizeCustomOverlays(state);
+  normalizeVisualTemplates(state);
+  normalizeMatchBasics(state);
   normalizeActiveOverlays(state);
 
   return state;
@@ -865,9 +974,7 @@ function clearActiveOverlay(id) {
   if (!active || (id && active.id !== id)) return;
   clearOverlayTimers(active.id);
   matchState.activeOverlay = null;
-  if (active.key && isPlainObject(matchState.activeOverlayTriggers)) {
-    matchState.activeOverlayTriggers[active.key] = null;
-  }
+  if (active.key) setObjectOverlay(active.key, null);
   normalizeActiveOverlays(matchState);
   broadcastToAll({
     type: 'UPDATE_STATE',
@@ -894,12 +1001,12 @@ function scheduleOverlayClear(overlay, key, remainingMs) {
   const exitTimer = setTimeout(() => {
     if (matchState.activeOverlay?.id !== overlay.id) return;
     matchState.activeOverlay.exiting = true;
-    if (key && isPlainObject(matchState.activeOverlayTriggers)) {
-      matchState.activeOverlayTriggers[key] = overlayTriggerValue(
-        matchState.activeOverlayTriggers[key],
+    if (key) {
+      setObjectOverlay(key, overlayTriggerValue(
+        matchState.activeOverlayTriggers?.[key],
         matchState.activeOverlay.active,
         { exiting: true }
-      );
+      ));
     }
     normalizeActiveOverlays(matchState);
     broadcastToAll({
@@ -951,6 +1058,22 @@ function normalizeTriggerEvent(payload) {
   delete cleanActive.hold;
   delete cleanActive.duration;
 
+  // Keep newly added graphic overlays in the same normalized shape as saved
+  // templates so every client renders identical, bounded values.
+  if (overlayKey === 'gridGraphic') {
+    cleanActive.name = clampGraphicText(cleanActive.name, 60);
+    cleanActive.background = clampCssColor(cleanActive.background, '#070b14');
+    cleanActive.animationMs = Math.max(200, Math.min(4000, Number(cleanActive.animationMs) || 700));
+    cleanActive.elements = normalizeGraphicElements(cleanActive.elements);
+  } else if (overlayKey === 'liveWipe' || overlayKey === 'highlightWipe') {
+    cleanActive.label = clampGraphicText(cleanActive.label, 40);
+    cleanActive.sub = clampGraphicText(cleanActive.sub, 120);
+  } else if (overlayKey === 'penalties') {
+    cleanActive.home = Math.max(0, Math.floor(Number(cleanActive.home ?? matchState.penalties?.home) || 0));
+    cleanActive.away = Math.max(0, Math.floor(Number(cleanActive.away ?? matchState.penalties?.away) || 0));
+    cleanActive.round = Math.max(1, Math.floor(Number(cleanActive.round ?? matchState.penalties?.round) || 1));
+  }
+
   const overlay = {
     id: crypto.randomUUID(),
     key: overlayKey,
@@ -964,12 +1087,11 @@ function normalizeTriggerEvent(payload) {
   };
 
   matchState.activeOverlay = overlay;
-  if (!isPlainObject(matchState.activeOverlayTriggers)) matchState.activeOverlayTriggers = {};
-  matchState.activeOverlayTriggers[overlayKey] = overlayTriggerValue(
-    matchState.activeOverlayTriggers[overlayKey],
+  setObjectOverlay(overlayKey, overlayTriggerValue(
+    matchState.activeOverlayTriggers?.[overlayKey],
     cleanActive,
     { startedAt: now, duration, hold, exiting: false }
-  );
+  ));
 
   appendEventLog(payload, overlayKey);
 
@@ -1006,6 +1128,8 @@ function applyMessage(message) {
   normalizeEventAssets(matchState);
   normalizeAssetsConfig(matchState);
   normalizeCustomOverlays(matchState);
+  normalizeVisualTemplates(matchState);
+  normalizeMatchBasics(matchState);
   normalizeActiveOverlays(matchState);
 
   if (patch.activeOverlay === null) {
@@ -1013,7 +1137,7 @@ function applyMessage(message) {
     matchState.activeOverlay = null;
   }
   if (isPlainObject(patch.activeOverlayTriggers)) {
-    const eventKeys = ['goal', 'card', 'substitution', 'lowerThird', 'var', 'offside', 'replay', 'matchday', 'referee', 'fixtures', 'form', 'standings'];
+    const eventKeys = [...EVENT_OVERLAY_KEYS];
     const eventCleared = eventKeys.some((key) => hasOwn(patch.activeOverlayTriggers, key) && !patch.activeOverlayTriggers[key]);
     const anyEventActive = eventKeys.some((key) => !!matchState.activeOverlayTriggers?.[key]);
     if (eventCleared && !anyEventActive) {

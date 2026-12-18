@@ -1170,9 +1170,141 @@ input[type=range]{accent-color:var(--accent);padding:0;height:38px}
 .standings-table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
 .standings-table th { text-align: left; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--skin-accent); padding: 6px 10px; border-bottom: 1px solid rgba(255, 255, 255, .15); }
 .standings-table td { padding: 9px 10px; border-bottom: 1px solid rgba(255, 255, 255, .07); font-weight: 800; }
-/* Dedicated layers so high-z overlays are not trapped by #layer-event (z:30) */
-#layer-channelbug{z-index:40}
-#layer-replay{z-index:90}
+/* ============================================================
+   LIVE / HIGHLIGHT WIPES (CHANNEL LOGO BAKED IN)
+   ============================================================ */
+.channel-wipe{
+  position:absolute; inset:0; z-index:95; pointer-events:none;
+  overflow:hidden; display:grid; place-items:center;
+}
+.channel-wipe::before{
+  content:""; position:absolute; inset:-20%;
+  background:linear-gradient(115deg,var(--skin-bg) 0%,var(--skin-bg) 34%,var(--skin-accent) 50%,#040812 68%,#040812 100%);
+  transform:translateX(-115%) skewX(-14deg);
+  animation:channelWipeSweep var(--wipe-ms,1800ms) cubic-bezier(.65,0,.35,1) forwards;
+}
+.channel-wipe.is-highlight::before{
+  background:linear-gradient(115deg,#070b14 0%,#13233d 34%,#ffc247 50%,#070b14 68%,#070b14 100%);
+}
+.channel-wipe-inner{
+  position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; gap:18px;
+  opacity:0; animation:channelWipeText var(--wipe-ms,1800ms) ease forwards;
+}
+.channel-wipe-logo{
+  min-width:180px; padding:12px 18px; border-radius:16px;
+  background:rgba(4,8,18,.78); border:1px solid rgba(255,255,255,.24);
+  box-shadow:0 18px 50px rgba(0,0,0,.6); display:grid; place-items:center;
+}
+.channel-wipe-logo img{max-width:230px;max-height:96px;object-fit:contain}
+.channel-wipe-logo span{font-size:22px;font-weight:1000;letter-spacing:.16em;color:#fff;text-transform:uppercase}
+.channel-wipe-label{
+  font-size:86px;font-weight:1000;font-style:italic;letter-spacing:.14em;text-transform:uppercase;
+  color:#fff;text-shadow:0 10px 34px rgba(0,0,0,.7)
+}
+.channel-wipe.is-highlight .channel-wipe-label{color:#ffe08a}
+.channel-wipe-sub{font-size:24px;font-weight:800;letter-spacing:.12em;color:rgba(255,255,255,.86);text-transform:uppercase}
+.channel-wipe.is-live .channel-wipe-sub{color:#ff9aa5}
+@keyframes channelWipeSweep{
+  0%{transform:translateX(-115%) skewX(-14deg)}
+  42%,60%{transform:translateX(0) skewX(-14deg)}
+  100%{transform:translateX(115%) skewX(-14deg)}
+}
+@keyframes channelWipeText{
+  0%,100%{opacity:0;transform:scale(.92)}
+  18%,72%{opacity:1;transform:scale(1)}
+}
+
+/* ============================================================
+   PENALTY SHOOTOUT BOARD
+   ============================================================ */
+.penalty-board{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:34;
+  min-width:560px;padding:26px 34px;border-radius:18px;
+  background:linear-gradient(155deg,rgba(12,20,36,.97),rgba(4,8,18,.98));
+  border:1px solid rgba(255,255,255,.2);border-top:5px solid var(--skin-accent);
+  box-shadow:0 30px 80px rgba(0,0,0,.7);text-align:center;
+  animation:fcBannerSlide .45s cubic-bezier(.16,.9,.22,1) both;
+}
+.penalty-board.exiting{animation:fcBannerOut .35s ease both}
+.penalty-head{font-size:20px;font-weight:1000;letter-spacing:.22em;text-transform:uppercase;color:var(--skin-accent)}
+.penalty-round{font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.penalty-score{display:flex;align-items:center;justify-content:center;gap:34px;margin:18px 0 6px}
+.penalty-side{min-width:170px}
+.penalty-side strong{display:block;font-size:76px;line-height:1;font-variant-numeric:tabular-nums;color:#fff}
+.penalty-side span{display:block;font-size:18px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;margin-top:8px}
+.penalty-dash{font-size:46px;font-weight:900;color:rgba(255,255,255,.35)}
+.penalty-kicks{display:flex;justify-content:center;gap:7px;margin-top:12px}
+.penalty-kick{width:15px;height:15px;border-radius:50%;border:2px solid rgba(255,255,255,.45)}
+.penalty-kick.on{background:var(--good);border-color:var(--good);box-shadow:0 0 12px rgba(34,211,138,.8)}
+.penalty-kick.off{background:var(--bad);border-color:var(--bad);box-shadow:0 0 12px rgba(255,77,94,.7)}
+
+/* ============================================================
+   GRID GRAPHIC BUILDER / OUTPUT (12 x 6 canvas)
+   ============================================================ */
+.grid-graphic{position:absolute;inset:0;z-index:88;pointer-events:none;overflow:hidden;background:var(--gg-bg,rgba(7,11,20,.9))}
+.grid-graphic-canvas{position:absolute;inset:0;display:grid;grid-template-columns:repeat(12,1fr);grid-template-rows:repeat(6,1fr);gap:0}
+.gg-el{
+  position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  padding:10px;font-weight:850;text-align:center;line-height:1.15;
+  animation:ggFade var(--gg-dur,700ms) ease both;animation-delay:var(--gg-delay,0ms)
+}
+.gg-el.type-text{font-size:clamp(26px,var(--gg-size,48px),120px);color:var(--gg-color,#fff)}
+.gg-el.type-title{font-size:clamp(34px,var(--gg-size,64px),150px);letter-spacing:-.02em;color:var(--gg-color,#fff)}
+.gg-el.type-logo img,.gg-el.type-image img{max-width:100%;max-height:100%;object-fit:contain}
+.gg-el.type-shape{border-radius:var(--gg-radius,18px);background:var(--gg-color,#38bdf8);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.gg-el.type-score{font-size:clamp(34px,var(--gg-size,72px),150px);font-variant-numeric:tabular-nums;color:var(--gg-color,#fff)}
+.gg-el.anim-pop{animation-name:ggPop}
+.gg-el.anim-slide{animation-name:ggSlide}
+.gg-el.anim-wipe{animation-name:ggWipe}
+.gg-el.anim-float{animation:ggFloat 2.4s ease-in-out infinite alternate;animation-delay:var(--gg-delay,0ms)}
+@keyframes ggFade{from{opacity:0}to{opacity:1}}
+@keyframes ggPop{from{opacity:0;transform:scale(.65)}to{opacity:1;transform:scale(1)}}
+@keyframes ggSlide{from{opacity:0;transform:translateX(-60px)}to{opacity:1;transform:translateX(0)}}
+@keyframes ggWipe{from{clip-path:inset(0 100% 0 0);opacity:.6}to{clip-path:inset(0 0 0 0);opacity:1}}
+@keyframes ggFloat{from{transform:translateY(0)}to{transform:translateY(-14px)}}
+#layer-wipe{z-index:95}
+#layer-grid{z-index:88}
+#layer-pens{z-index:34}
+
+/* ============================================================
+   VISUAL CMS / GRID EDITOR (DIRECTOR ONLY)
+   ============================================================ */
+.cms-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.cms-tpl{border:1px solid var(--line);border-radius:14px;background:rgba(0,0,0,.18);padding:10px;display:flex;flex-direction:column;gap:9px;min-width:0}
+.cms-tpl strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cms-tpl small{color:var(--muted);font-size:11px}
+.cms-preview{
+  position:relative;height:84px;border-radius:9px;overflow:hidden;padding:9px;
+  background:linear-gradient(135deg,rgba(76,201,255,.12),rgba(124,92,255,.12));border:1px solid var(--line)
+}
+.cms-preview b{display:block;font-size:14px;line-height:1.2}
+.cms-preview em{display:block;font-size:10px;font-style:normal;color:var(--muted);margin-top:4px}
+.cms-preview img{max-width:64px;max-height:32px;object-fit:contain}
+/* Cards built in the Visual CMS can carry their own colours on the OBS output. */
+.gfx.lower-third.custom-card .lt-inner,.gfx.custom-intro.custom-card .custom-intro-inner{background:var(--card-bg,#0b1120);border-left:8px solid var(--card-accent,#38bdf8)}
+.gfx.lower-third.custom-card .lt-tag{background:var(--card-accent,#38bdf8);color:#06101e}
+.gfx.custom-intro.custom-card .custom-intro-tag{color:var(--card-accent,#38bdf8)}
+.gc-el.active{border-color:#fff;box-shadow:0 0 0 2px rgba(76,201,255,.5)}
+.gc-editor{
+  display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:38px;gap:4px;
+  padding:8px;border:1px solid var(--line);border-radius:14px;
+  background:repeating-linear-gradient(90deg,rgba(76,201,255,.05) 0 1px,transparent 1px 8.333%),rgba(0,0,0,.25);
+  min-height:250px
+}
+.gc-cell{border:1px dashed rgba(76,201,255,.14);border-radius:6px;min-height:38px;transition:background .12s ease}
+.gc-cell.drop-target{background:rgba(76,201,255,.22);border-color:var(--accent)}
+.gc-el{
+  grid-column:var(--gc-col,span 3);grid-row:var(--gc-row,span 2);
+  border:1px solid rgba(76,201,255,.4);border-radius:9px;padding:6px;overflow:hidden;
+  background:rgba(8,16,30,.86);cursor:grab;display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:800;text-align:center;user-select:none
+}
+.gc-el.dragging{opacity:.35}
+.gc-el img{max-width:100%;max-height:100%;object-fit:contain}
+.gc-el.type-shape{background:var(--gc-color,#38bdf8);border-color:transparent}
+.gc-legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.gc-legend span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 8px}
+@media (max-width:900px){.gc-editor{grid-auto-rows:30px}.gc-el{font-size:10px}}
 </style>
 </head>
 <body data-skin="pl">
@@ -3531,6 +3663,8 @@ function defaultState(){
     skin:{bg:'',fg:'',accent:'',accent2:''},
     clockSeconds:0, period:'PRE', stoppageTime:0, clockRunning:false,
     clockBaseSeconds:0, clockStartedAt:null, serverNow:Date.now(),
+    penalties:{home:0,away:0,round:1},
+    visualTemplates:[],
     lineupFormation:{home:'4-3-3',away:'4-2-3-1'},
     lineups:{home:legacy(hXI),away:legacy(aXI)},
     bench:{home:legacy(hBench),away:legacy(aBench)},
@@ -3549,8 +3683,8 @@ function defaultState(){
     ],
     events:[],
     stats:{possession:{home:50,away:50},shots:{home:0,away:0},shotsOnTarget:{home:0,away:0},corners:{home:0,away:0},fouls:{home:0,away:0},offsides:{home:0,away:0},yellowCards:{home:0,away:0},redCards:{home:0,away:0},saves:{home:0,away:0}},
-    activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,offside:null,replay:null,matchday:null,referee:null,fixtures:null,form:null,standings:null,channelBug:true,lineup:null,stats:false,scoreboard:true},
-    activeOverlays:{scoreboard:true,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:false},
+    activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,matchday:null,referee:null,fixtures:null,form:null,standings:null,channelBug:true,lineup:null,stats:false,scoreboard:true},
+    activeOverlays:{scoreboard:true,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:false,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null},
     ticker:{visible:false,row1:'Follow us for more live matches',row2:'Upcoming: Local Derby — Saturday 7:30 PM',row3:'Tournament Results: Tigers 2-1 Royals | Lions 0-0 United'},
     lastEvent:null,updatedAt:new Date().toISOString()
   };
@@ -3589,6 +3723,9 @@ function normalizeRemoteState(payload){
     if(hasOwn(ao,'stats')) patch.activeOverlayTriggers.stats = !!ao.stats;
     if(hasOwn(ao,'lowerThird')) patch.activeOverlayTriggers.lowerThird = ao.lowerThird || null;
     if(hasOwn(ao,'var')) patch.activeOverlayTriggers.var = ao.var || null;
+    for(const key of ['liveWipe','highlightWipe','gridGraphic','penalties']){
+      if(hasOwn(ao,key)) patch.activeOverlayTriggers[key] = ao[key] || null;
+    }
     if(hasOwn(ao,'lineup')){
       if(!ao.lineup) patch.activeOverlayTriggers.lineup = null;
       else {
@@ -3726,7 +3863,19 @@ const $ = (sel,root=document)=>root.querySelector(sel);
 const $$ = (sel,root=document)=>[...root.querySelectorAll(sel)];
 const esc = (s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtClock = (sec)=>{ const s=Math.max(0,Math.floor(Number(sec)||0)); return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; };
-const abbrev = (side)=>String(state.abbreviations?.[side]||'???').slice(0,3).toUpperCase();
+const DEFAULT_ABBREV = {home:'HOM',away:'AWY'};
+const DEFAULT_TEAM_NAME = {home:'HOME TEAM',away:'AWAY TEAM'};
+const abbrev = (side)=>{
+  const explicit=String(state.abbreviations?.[side]||'').trim();
+  const name=String(state.teamNames?.[side]||state[side]?.name||'').trim();
+  const untouched=!explicit || explicit.toUpperCase()===DEFAULT_ABBREV[side];
+  const named=name && name.toUpperCase()!==DEFAULT_TEAM_NAME[side];
+  if(untouched && named){
+    const derived=name.replace(/[^A-Za-z0-9]/g,'').slice(0,3).toUpperCase();
+    if(derived) return derived;
+  }
+  return (explicit||DEFAULT_ABBREV[side]||'???').slice(0,3).toUpperCase();
+};
 const kit = (side)=>state.kitColors?.[side]||{primary:'#0b1f3a',secondary:'#fff'};
 function badge(side,cls=''){
   const logo=state.logos?.[side];
@@ -4083,12 +4232,15 @@ function gfxSub(s) {
 function gfxLowerThird(lt){
   const variant=['title-card','full-time'].includes(lt.variant)?lt.variant:'lower-third';
   const logoUrl=String(lt.logoUrl||'');
+  const design=isObj(lt.design)?lt.design:{};
+  const custom=design.color||design.bg?' custom-card':'';
+  const style=`--card-accent:${esc(design.color||'#38bdf8')};--card-bg:${esc(design.bg||'#0b1120')}`;
   if(variant==='lower-third'){
-    return `<div class="gfx lower-third show${overlayExitClass('lowerThird')}"><div class="lt-inner">${logoUrl?`<img class="lt-logo" src="${esc(logoUrl)}" alt="">`:''}<div class="lt-tag">${esc(lt.tag||'LIVE')}</div><div class="lt-body"><div class="lt-title">${esc(lt.title||'')}</div><div class="lt-sub">${esc(lt.sub||'')}</div></div></div></div>`;
+    return `<div class="gfx lower-third${custom} show${overlayExitClass('lowerThird')}" style="${style}"><div class="lt-inner">${logoUrl?`<img class="lt-logo" src="${esc(logoUrl)}" alt="">`:''}<div class="lt-tag">${esc(lt.tag||'LIVE')}</div><div class="lt-body"><div class="lt-title">${esc(lt.title||'')}</div><div class="lt-sub">${esc(lt.sub||'')}</div></div></div></div>`;
   }
   const meta=[lt.venue?esc(lt.venue):'',lt.kickoff?`Kick-off ${esc(lt.kickoff)}`:''].filter(Boolean);
   const sc=state.scores||{};
-  return `<div class="gfx custom-intro variant-${variant} show${overlayExitClass('lowerThird')}">
+  return `<div class="gfx custom-intro variant-${variant}${custom} show${overlayExitClass('lowerThird')}" style="${style}">
     <div class="custom-intro-inner">
       ${logoUrl?`<img class="custom-intro-logo" src="${esc(logoUrl)}" alt="">`:''}
       <div class="custom-intro-copy">
@@ -4143,6 +4295,80 @@ function gfxOffside(o = {}) {
 
 function gfxReplayWipe(label = 'REPLAY') {
   return `<div class="gfx replay-wipe"><div class="replay-wipe-label">${esc(label)}</div></div>`;
+}
+function channelLogoUrl(){
+  return state.assetsConfig?.channelLogoUrl || state.eventAssets?.competitionLogo || '';
+}
+/* Both new wipes always carry the broadcaster's own channel logo. */
+function gfxChannelWipe(kind,payload={}){
+  const live = kind==='live';
+  const logo = channelLogoUrl();
+  const label = String(payload.label || (live?'LIVE':'HIGHLIGHTS')).toUpperCase();
+  const sub = String(payload.sub || (live
+    ? (state.channelName||'ON AIR NOW')
+    : `${state.teamNames?.home||'HOME'} vs ${state.teamNames?.away||'AWAY'}`));
+  const ms = Math.max(800,Math.min(6000,Number(payload.duration)||1800));
+  return `<div class="gfx channel-wipe ${live?'is-live':'is-highlight'}" style="--wipe-ms:${ms}ms">
+    <div class="channel-wipe-inner">
+      <div class="channel-wipe-logo">${logo?`<img src="${esc(logo)}" alt="">`:`<span>${esc(state.channelName||'PITCHCAST PRO')}</span>`}</div>
+      <div class="channel-wipe-label">${esc(label)}</div>
+      <div class="channel-wipe-sub">${esc(sub)}</div>
+    </div>
+  </div>`;
+}
+function gfxWipeLayer(){
+  const t=state.activeOverlayTriggers||{};
+  if(t.liveWipe) return gfxChannelWipe('live',t.liveWipe);
+  if(t.highlightWipe) return gfxChannelWipe('highlight',t.highlightWipe);
+  return '';
+}
+function gfxPenaltyBoard(p={}){
+  const home=Math.max(0,Number(p.home??state.penalties?.home??0)||0);
+  const away=Math.max(0,Number(p.away??state.penalties?.away??0)||0);
+  const round=Math.max(1,Number(p.round??state.penalties?.round??1)||1);
+  const marks=(n)=>Array.from({length:5},(_,i)=>`<i class="penalty-kick ${i<n?'on':''}"></i>`).join('');
+  return `<div class="gfx penalty-board${overlayExitClass('penalties')}">
+    <div class="penalty-head">Penalty Shootout</div>
+    <div class="penalty-round">Round ${round} · Best of five</div>
+    <div class="penalty-score">
+      <div class="penalty-side"><strong>${home}</strong><span>${esc(abbrev('home'))}</span></div>
+      <div class="penalty-dash">–</div>
+      <div class="penalty-side"><strong>${away}</strong><span>${esc(abbrev('away'))}</span></div>
+    </div>
+    <div class="penalty-round">Home ${esc(state.teamNames?.home||'HOME')} &nbsp;·&nbsp; Away ${esc(state.teamNames?.away||'AWAY')}</div>
+    <div class="penalty-kicks">${marks(home)}<span style="width:22px"></span>${marks(away)}</div>
+  </div>`;
+}
+function gfxPenaltyLayer(){
+  const p=state.activeOverlayTriggers?.penalties;
+  return p ? gfxPenaltyBoard(p) : '';
+}
+function gfxGridGraphic(g={}){
+  const els=Array.isArray(g.elements)?g.elements:[];
+  const bg=String(g.background||'rgba(7,11,20,.92)');
+  const dur=Math.max(200,Math.min(4000,Number(g.animationMs)||700));
+  const nodes=els.slice(0,24).map((el,i)=>{
+    const type=['text','title','logo','image','shape','score'].includes(el.type)?el.type:'text';
+    const col=Math.max(1,Math.min(12,Number(el.col)||1));
+    const row=Math.max(1,Math.min(6,Number(el.row)||1));
+    const cs=Math.max(1,Math.min(13-col,Number(el.colSpan)||3));
+    const rs=Math.max(1,Math.min(7-row,Number(el.rowSpan)||2));
+    const anim=['fade','pop','slide','wipe','float'].includes(el.animation)?el.animation:'fade';
+    const style=`grid-column:${col}/span ${cs};grid-row:${row}/span ${rs};--gg-color:${esc(el.color||'#ffffff')};--gg-size:${Math.max(12,Math.min(140,Number(el.size)||48))}px;--gg-delay:${Math.max(0,Math.min(4000,Number(el.delay??i*90)))}ms;--gg-dur:${dur}ms;--gg-radius:${Number(el.radius)||18}px`;
+    let inner;
+    if(type==='logo'||type==='image'){
+      const src=el.url||(type==='logo'?channelLogoUrl():'');
+      inner=src?`<img src="${esc(src)}" alt="">`:`<span>${esc(el.text||'Logo')}</span>`;
+    } else if(type==='shape'){ inner=''; }
+    else if(type==='score'){ inner=esc(el.text||`${state.scores?.home??0} - ${state.scores?.away??0}`); }
+    else { inner=esc(el.text||'Text'); }
+    return `<div class="gg-el type-${type} anim-${anim}" style="${style}">${inner}</div>`;
+  }).join('');
+  return `<div class="gfx grid-graphic" style="--gg-bg:${esc(bg)}"><div class="grid-graphic-canvas">${nodes}</div></div>`;
+}
+function gfxGridLayer(){
+  const g=state.activeOverlayTriggers?.gridGraphic;
+  return g ? gfxGridGraphic(g) : '';
 }
 
 function gfxMatchdayIntro(lt = {}) {
@@ -4438,6 +4664,9 @@ function renderObs(){
   setGfxLayer('channelbug','#layer-channelbug',gfxChannelBugLayer());
   setGfxLayer('event','#layer-event',gfxEvent());
   setGfxLayer('replay','#layer-replay',gfxReplayLayer());
+  setGfxLayer('wipe','#layer-wipe',gfxWipeLayer());
+  setGfxLayer('grid','#layer-grid',gfxGridLayer());
+  setGfxLayer('pens','#layer-pens',gfxPenaltyLayer());
   setGfxLayer('lineup','#layer-lineup',gfxLineup());
   setGfxLayer('stats','#layer-stats',gfxStats());
   setGfxLayer('lowerthird','#layer-lowerthird',gfxLowerThirdLayer());
@@ -4480,6 +4709,7 @@ function directorTemplate(){
           <button class="tab" data-tab="lineups">Lineups</button>
           <button class="tab" data-tab="stats">Stats</button>
           <button class="tab" data-tab="assets">Assets & Custom Overlays</button>
+          <button class="tab" data-tab="studio">Visual CMS</button>
           <button class="tab" data-tab="skins">Broadcast skins</button>
         </div>
         <section class="tab-pane active" data-pane="match">
@@ -4495,9 +4725,29 @@ function directorTemplate(){
           </div>
           <div class="sep"></div>
           <div class="grid3">
-            <div class="field"><label>Period</label><select id="period"><option>1ST</option><option>2ND</option><option>HT</option><option>FT</option><option>ET</option><option>PEN</option><option>PRE</option></select></div>
+            <div class="field"><label>Period</label><select id="period"><option>1ST</option><option>2ND</option><option>HT</option><option>FT</option><option>ET</option><option>ET1</option><option>ET2</option><option>PEN</option><option>PENS</option><option>PRE</option></select></div>
             <div class="field"><label>Clock</label><div class="row"><button class="btn good" id="clock-toggle">Start</button><button class="btn sm" id="clock-reset">Reset</button></div></div>
             <div class="field"><label>Scorebug</label><div class="row"><button class="btn sm" id="scorebug-toggle">Toggle</button><span class="pill" id="scorebug-state">ON</span></div></div>
+          </div>
+          <div class="sep"></div>
+          <h3>Extra time &amp; penalties — one tap</h3>
+          <div class="tiny muted" style="margin:-4px 0 10px">These buttons set the period and reset the match clock. The clock stays under server control, so every screen stays together.</div>
+          <div class="row wrap">
+            <button class="btn sm" data-match-phase="ET1">1st extra time</button>
+            <button class="btn sm" data-match-phase="ET2">2nd extra time</button>
+            <button class="btn sm" data-match-phase="PENS">Penalty shootout</button>
+            <button class="btn sm" data-match-phase="FT">Back to full time</button>
+            <button class="btn sm primary" id="penalty-show">Show penalty board on OBS</button>
+          </div>
+          <div class="grid3" style="margin-top:10px">
+            <div class="field"><label>Penalties — home</label><input id="pen-home" type="number" min="0" value="0"></div>
+            <div class="field"><label>Penalties — away</label><input id="pen-away" type="number" min="0" value="0"></div>
+            <div class="field"><label>Shootout round</label><input id="pen-round" type="number" min="1" value="1"></div>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn sm good" data-pen-step="home">+ Home scored</button>
+            <button class="btn sm good" data-pen-step="away">+ Away scored</button>
+            <button class="btn sm" data-pen-step="reset">Reset shootout</button>
           </div>
         </section>
         <section class="tab-pane" data-pane="events">
@@ -4516,6 +4766,9 @@ function directorTemplate(){
             <button class="event-card card-ev" data-event="double-yellow"><span class="emoji">🟨🟥</span><strong>2nd Yellow → Red</strong><small>Dual-card reveal</small></button>
             <button class="event-card card-ev" data-event="offside"><span class="emoji">🚩</span><strong>Offside flag</strong><small>Flag sweep</small></button>
             <button class="event-card var" data-event="replay"><span class="emoji">⏪</span><strong>Replay wipe</strong><small>Transition sweep</small></button>
+            <button class="event-card" data-event="live-wipe"><span class="emoji">🔴</span><strong>Live wipe</strong><small>Channel logo + LIVE</small></button>
+            <button class="event-card goal" data-event="highlight-wipe"><span class="emoji">✨</span><strong>Highlight wipe</strong><small>Channel logo + highlights</small></button>
+            <button class="event-card goal" data-event="penalties"><span class="emoji">🎯</span><strong>Penalty board</strong><small>Shootout score card</small></button>
             <button class="event-card goal" data-event="matchday"><span class="emoji">🏟️</span><strong>Matchday intro</strong><small>Full-screen slate</small></button>
             <button class="event-card" data-event="referee"><span class="emoji">📋</span><strong>Match officials</strong><small>Referee card</small></button>
             <button class="event-card sub" data-event="fixtures"><span class="emoji">📅</span><strong>Next 5 fixtures</strong><small>Fixture list</small></button>
@@ -4531,6 +4784,9 @@ function directorTemplate(){
             <button class="btn sm" data-broadcast-trigger="double-yellow">2nd Yellow → Red</button>
             <button class="btn sm" data-broadcast-trigger="offside">Offside flag</button>
             <button class="btn sm" data-broadcast-trigger="replay">Replay wipe</button>
+            <button class="btn sm" data-broadcast-trigger="live-wipe">Live wipe</button>
+            <button class="btn sm" data-broadcast-trigger="highlight-wipe">Highlight wipe</button>
+            <button class="btn sm" data-broadcast-trigger="penalties">Penalty board</button>
             <button class="btn sm" data-broadcast-trigger="matchday">Matchday intro</button>
             <button class="btn sm" data-broadcast-trigger="referee">Match officials</button>
             <button class="btn sm" data-broadcast-trigger="fixtures">Next 5 fixtures</button>
@@ -4540,6 +4796,8 @@ function directorTemplate(){
           </div>
           <div class="grid2" style="margin-top:10px">
             <div class="field"><label>Replay label</label><input id="bc-replay-label" placeholder="REPLAY"></div>
+            <div class="field"><label>Live wipe subtitle</label><input id="bc-live-sub" placeholder="ON AIR NOW"></div>
+            <div class="field"><label>Highlight wipe label</label><input id="bc-highlight-label" placeholder="HIGHLIGHTS"></div>
             <div class="field"><label>Competition</label><input id="bc-competition" placeholder="Champions League"></div>
             <div class="field"><label>Venue</label><input id="bc-venue" placeholder="Emirates Stadium"></div>
             <div class="field"><label>Kick-off</label><input id="bc-kickoff" placeholder="20:00"></div>
@@ -4602,7 +4860,7 @@ function directorTemplate(){
           <div class="sep"></div>
           <h3>Asset library</h3>
           <div id="asset-library" class="asset-library"><div class="tiny muted">No assets uploaded yet. Upload a crest, sponsor bug or transparent animation above.</div></div>
-          <div class="tiny muted" style="margin-top:6px">Use the small buttons on any asset to assign it instantly to a logo, stinger, sponsor bug or competition logo.</div>
+          <div class="tiny muted" style="margin-top:6px">Use the small buttons on any asset to assign it instantly to a logo, stinger, sponsor bug or competition logo. The channel logo above also appears inside the Live and Highlight wipes.</div>
           <div class="sep"></div>
           <h3>Assignments</h3>
           <div class="grid3">
@@ -4661,6 +4919,76 @@ function directorTemplate(){
           <h3>Saved presets — one-click trigger</h3>
           <div class="tiny muted" style="margin:-4px 0 8px">Click <strong>Trigger</strong> to send a preset live to OBS. Use <strong>Clear all overlays</strong> to remove it.</div>
           <div id="preset-list" class="preset-list"></div>
+        </section>
+        <section class="tab-pane" data-pane="studio">
+          <h3>Visual CMS — no coding needed</h3>
+          <div class="tiny muted" style="margin:-4px 0 12px">Upload your pictures and logos, build a card or a graphic by clicking, then press <strong>Show on OBS</strong>. Templates are saved with the match and sync to every device.</div>
+
+          <h3>1 · Your asset library</h3>
+          <div class="grid2">
+            <div class="field"><label>Picture / logo / animation from your computer</label><input type="file" id="cms-asset-file" accept="image/png,image/jpeg,image/svg+xml,image/gif,image/webp,video/mp4,video/webm"></div>
+            <div class="field"><label>After choosing a file</label><div class="row"><button class="btn primary" id="cms-asset-upload">Upload to library</button><button class="btn sm" id="cms-asset-refresh">Refresh</button></div></div>
+          </div>
+          <div class="tiny muted" id="cms-asset-status" style="margin-top:6px">PNG / JPG / SVG / GIF / WebP / MP4 / WebM, up to 25 MB. The “Comp logo” button sets your channel logo (used by the wipes).</div>
+          <div id="cms-asset-library" class="asset-library" style="margin-top:10px"></div>
+
+          <div class="sep"></div>
+          <h3>2 · Visual card builder</h3>
+          <div class="tiny muted" style="margin:-4px 0 10px">Type your words, pick a colour, preview it here, then save it as a template or show it live.</div>
+          <div class="grid3">
+            <div class="field"><label>Card name</label><input id="cms-card-name" placeholder="e.g. sponsors"></div>
+            <div class="field"><label>Card style</label><select id="cms-card-style"><option value="lower-third">Lower third</option><option value="title-card">Full-screen title card</option><option value="full-time">Full-time summary</option></select></div>
+            <div class="field"><label>Seconds on screen</label><input id="cms-card-duration" type="number" min="1" max="60" value="7"></div>
+            <div class="field"><label>Small tag</label><input id="cms-card-tag" placeholder="LIVE"></div>
+            <div class="field"><label>Big line</label><input id="cms-card-title" placeholder="Your headline"></div>
+            <div class="field"><label>Small line</label><input id="cms-card-sub" placeholder="Extra detail"></div>
+            <div class="field"><label>Logo from library</label><select id="cms-card-logo"><option value="">No logo</option></select></div>
+            <div class="field"><label>Accent colour</label><input id="cms-card-color" type="color" value="#4cc9ff"></div>
+            <div class="field"><label>Card background</label><input id="cms-card-bg" type="color" value="#0b1120"></div>
+          </div>
+          <div class="cms-preview" id="cms-card-preview" style="margin-top:12px"></div>
+          <div class="row wrap" style="margin-top:10px">
+            <button class="btn primary" id="cms-card-save">Save as template</button>
+            <button class="btn good" id="cms-card-trigger">Show on OBS now</button>
+            <button class="btn sm" id="cms-card-clear">Clear form</button>
+          </div>
+
+          <div class="sep"></div>
+          <h3>3 · Grid graphic builder (with small animations)</h3>
+          <div class="tiny muted" style="margin:-4px 0 10px">Add blocks, then click a block and click any square to move it. Click a block to edit its words, colour, size and animation.</div>
+          <div class="row wrap">
+            <button class="btn sm" data-gg-add="title">+ Big title</button>
+            <button class="btn sm" data-gg-add="text">+ Text</button>
+            <button class="btn sm" data-gg-add="logo">+ Channel logo</button>
+            <button class="btn sm" data-gg-add="image">+ Library image</button>
+            <button class="btn sm" data-gg-add="shape">+ Colour block</button>
+            <button class="btn sm" data-gg-add="score">+ Score</button>
+          </div>
+          <div class="grid4" style="margin-top:10px">
+            <div class="field"><label>Graphic name</label><input id="gg-name" placeholder="e.g. Match intro"></div>
+            <div class="field"><label>Background colour</label><input id="gg-bg" type="color" value="#070b14"></div>
+            <div class="field"><label>Intro animation</label><select id="gg-anim"><option value="fade">Fade in</option><option value="pop">Pop in</option><option value="slide">Slide in</option><option value="wipe">Wipe in</option><option value="float">Float (loop)</option></select></div>
+            <div class="field"><label>Animation length (ms)</label><input id="gg-duration" type="number" min="200" max="4000" step="100" value="700"></div>
+          </div>
+          <div class="gc-editor" id="gc-editor" style="margin-top:10px"></div>
+          <div class="gc-legend"><span>12 columns × 6 rows</span><span>Click block → click square to move</span><span>Drag also works</span></div>
+          <div id="gg-element-editor" class="grid3" style="margin-top:10px"></div>
+          <div class="row wrap" style="margin-top:10px">
+            <button class="btn primary" id="gg-save">Save graphic</button>
+            <button class="btn good" id="gg-trigger">Show on OBS now</button>
+            <button class="btn sm" id="gg-sample">Load sample</button>
+            <button class="btn sm" id="gg-clear">Start blank</button>
+          </div>
+
+          <div class="sep"></div>
+          <h3>Saved templates</h3>
+          <div class="row wrap">
+            <button class="btn sm" id="cms-template-sample">Add sample templates</button>
+            <label class="btn sm" style="position:relative;overflow:hidden;cursor:pointer">Upload template JSON<input type="file" id="cms-template-file" accept=".json,application/json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
+            <button class="btn sm" id="cms-template-export">Download all templates</button>
+            <span class="tiny muted" id="cms-template-status">Templates can be shared with another PitchCast computer.</span>
+          </div>
+          <div id="cms-template-list" class="cms-list" style="margin-top:10px"></div>
         </section>
         <section class="tab-pane" data-pane="skins">
           <div class="tiny muted" style="margin-bottom:10px">Themes visibly change OBS scorebug style (shape/colors/font/accents). Pick one, then optionally fine-tune custom colors.</div>
@@ -4789,6 +5117,12 @@ function renderDirector(){
     sbPreview.innerHTML=sb.url?mediaLayer(sb.url,'sponsor-preview-media'):'<span class="empty">No sponsor bug assigned yet.</span>';
   }
   renderPresetList();
+  const pens=penaltiesState();
+  [['pen-home','home'],['pen-away','away'],['pen-round','round']].forEach(([id,key])=>{
+    const el=$('#'+id); if(el && document.activeElement!==el) el.value=pens[key];
+  });
+  renderCmsAssetLibrary(); renderCmsTemplates(); renderCmsCardPreview();
+  renderGcEditor(); renderGgElementEditor();
   $$('[data-lineup-view]').forEach(b=>b.classList.toggle('active',b.dataset.lineupView===(state.lineupView||'home')));
   const autoUpdate=$('#auto-update-lineup'); if(autoUpdate) autoUpdate.checked=state.autoUpdateLineup!==false;
   $$('[data-stat]').forEach(el=>{ const v=state.stats?.[el.dataset.stat]?.[el.dataset.side]; if(document.activeElement!==el) el.value=v??0; });
@@ -4855,7 +5189,8 @@ function phoneTemplate(){
       <div class="phone-section"><h3>Goal</h3><div class="phone-grid"><button class="phone-big good" data-phone-event="goal-home">⚽ ${esc(abbrev('home'))} goal</button><button class="phone-big good" data-phone-event="goal-away">⚽ ${esc(abbrev('away'))} goal</button></div></div>
       <div class="phone-section"><h3>Cards</h3><div class="phone-grid"><button class="phone-big" data-phone-event="yellow-home">🟨 ${esc(abbrev('home'))}</button><button class="phone-big" data-phone-event="yellow-away">🟨 ${esc(abbrev('away'))}</button><button class="phone-big bad" data-phone-event="red-home">🟥 ${esc(abbrev('home'))}</button><button class="phone-big bad" data-phone-event="red-away">🟥 ${esc(abbrev('away'))}</button></div></div>
       <div class="phone-section"><h3>Subs & review</h3><div class="phone-grid"><button class="phone-big" data-phone-event="sub-home">🔁 ${esc(abbrev('home'))} sub</button><button class="phone-big" data-phone-event="sub-away">🔁 ${esc(abbrev('away'))} sub</button><button class="phone-big" data-phone-event="var">📺 VAR check</button><button class="phone-big" data-phone-event="clear">✕ Clear graphics</button></div></div>
-      <div class="phone-section"><h3>Broadcast graphics</h3><div class="phone-grid"><button class="phone-big" data-phone-event="double-yellow">🟨🟥 2nd yellow</button><button class="phone-big" data-phone-event="offside">🚩 Offside</button><button class="phone-big" data-phone-event="replay">⏪ Replay</button><button class="phone-big" data-phone-event="matchday">🏟️ Intro</button><button class="phone-big" data-phone-event="referee">📋 Officials</button><button class="phone-big" data-phone-event="fixtures">📅 Fixtures</button><button class="phone-big" data-phone-event="form">📈 Form</button><button class="phone-big" data-phone-event="standings">🏆 Table</button><button class="phone-big" data-phone-event="channelbug">🔴 Channel bug</button></div></div>
+      <div class="phone-section"><h3>Broadcast graphics</h3><div class="phone-grid"><button class="phone-big" data-phone-event="double-yellow">🟨🟥 2nd yellow</button><button class="phone-big" data-phone-event="offside">🚩 Offside</button><button class="phone-big" data-phone-event="replay">⏪ Replay</button><button class="phone-big" data-phone-event="live-wipe">🔴 Live wipe</button><button class="phone-big" data-phone-event="highlight-wipe">✨ Highlight wipe</button><button class="phone-big" data-phone-event="penalties">🎯 Penalties</button><button class="phone-big" data-phone-event="matchday">🏟️ Intro</button><button class="phone-big" data-phone-event="referee">📋 Officials</button><button class="phone-big" data-phone-event="fixtures">📅 Fixtures</button><button class="phone-big" data-phone-event="form">📈 Form</button><button class="phone-big" data-phone-event="standings">🏆 Table</button><button class="phone-big" data-phone-event="channelbug">🔴 Channel bug</button></div></div>
+      <div class="phone-section"><h3>Extra time &amp; penalties</h3><div class="phone-grid"><button class="phone-big" data-match-phase="ET1">1st extra time</button><button class="phone-big" data-match-phase="ET2">2nd extra time</button><button class="phone-big" data-match-phase="PENS">Shootout</button><button class="phone-big" data-phone-event="penalties">🎯 Penalty board</button></div><div class="phone-grid" style="margin-top:8px"><button class="phone-big good" data-pen-step="home">+ Home goal</button><button class="phone-big good" data-pen-step="away">+ Away goal</button><button class="phone-big" data-pen-step="reset">Reset pens</button></div></div>
       <div class="phone-section"><h3>Lineup output</h3><div class="phone-grid"><button class="phone-big" data-lineup-view="home">Home XI</button><button class="phone-big" data-lineup-view="away">Away XI</button><button class="phone-big" data-lineup-view="both">Comparison</button><button class="phone-big bad" data-lineup-view="hide">Hide</button></div></div>
       <div class="phone-section"><h3>Overlay switches</h3><div class="phone-grid"><button class="phone-big" id="phone-lineup">Tactical pitch</button><button class="phone-big" id="phone-stats">Stats card</button></div></div>
     </div>
@@ -4919,6 +5254,15 @@ function triggerBroadcastOverlay(kind){
   if(kind==='double-yellow'){ openRosterEventModal('card',side,'yellow','2nd Yellow'); return; }
   if(kind==='offside'){ sync.trigger({type:'offside',overlay:'offside',side,duration:5000}); return; }
   if(kind==='replay'){ sync.trigger({type:'replay',overlay:'replay',label:bcVal('bc-replay-label')||'REPLAY',duration:1400}); return; }
+  if(kind==='live-wipe'){
+    sync.trigger({type:'liveWipe',overlay:'liveWipe',label:'LIVE',sub:bcVal('bc-live-sub')||'ON AIR NOW',duration:1800});
+    return;
+  }
+  if(kind==='highlight-wipe'){
+    sync.trigger({type:'highlightWipe',overlay:'highlightWipe',label:bcVal('bc-highlight-label')||'HIGHLIGHTS',sub:`${state.teamNames?.home||'HOME'} vs ${state.teamNames?.away||'AWAY'}`,duration:1800});
+    return;
+  }
+  if(kind==='penalties'){ showPenaltyBoard(); return; }
   if(kind==='matchday'){
     sync.trigger({type:'matchday',overlay:'matchday',sub:bcVal('bc-competition')||'CHAMPIONS LEAGUE',venue:bcVal('bc-venue')||'STADIUM',kickoff:bcVal('bc-kickoff'),duration:8000});
     return;
@@ -4956,14 +5300,14 @@ function clearOverlays(){
   clearTimeout(lineupHideTimer); lineupHideTimer=null;
   sync.update({
     activeOverlay:null,
-    activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,offside:null,replay:null,matchday:null,referee:null,fixtures:null,form:null,standings:null,lineup:false,stats:false,scoreboard:state.activeOverlayTriggers?.scoreboard!==false},
-    activeOverlays:{scoreboard:state.activeOverlayTriggers?.scoreboard!==false,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:false},
+    activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,matchday:null,referee:null,fixtures:null,form:null,standings:null,lineup:false,stats:false,scoreboard:state.activeOverlayTriggers?.scoreboard!==false},
+    activeOverlays:{scoreboard:state.activeOverlayTriggers?.scoreboard!==false,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:false,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null},
     ticker:{...(state.ticker||{}),visible:false},
     lineupView: state.lineupView || 'home'
   });
 }
 function handleEventName(name){
-  if(['double-yellow','offside','replay','matchday','referee','fixtures','form','standings','channelbug','channel-bug'].includes(name)){
+  if(['double-yellow','offside','replay','live-wipe','highlight-wipe','penalties','matchday','referee','fixtures','form','standings','channelbug','channel-bug'].includes(name)){
     if(name==='channelbug'||name==='channel-bug') toggleChannelBug();
     else triggerBroadcastOverlay(name);
     return;
@@ -4975,6 +5319,359 @@ function handleEventName(name){
   else if(kind==='sub') openRosterEventModal('sub',side);
   else if(kind==='var') triggerVar();
   else if(kind==='lower') triggerLowerThird();
+}
+
+/* ============================================================
+   EXTRA TIME / PENALTIES + VISUAL CMS / GRID BUILDER
+   ============================================================ */
+function setMatchPhase(phase){
+  const next=['ET1','ET2','PENS','FT'].includes(phase)?phase:'FT';
+  const patch={period:next,clockSeconds:0,clockRunning:false};
+  if(next==='PENS') patch.penalties={...penaltiesState(),round:1};
+  sync.update(patch);
+}
+function penaltiesState(){
+  const p=state.penalties||{};
+  return {home:Math.max(0,Number(p.home)||0),away:Math.max(0,Number(p.away)||0),round:Math.max(1,Number(p.round)||1)};
+}
+function updatePenalties(patch){ sync.update({penalties:{...penaltiesState(),...patch}}); }
+function penaltyStep(which){
+  const cur=penaltiesState();
+  if(which==='reset'){ updatePenalties({home:0,away:0,round:1}); return; }
+  if(which!=='home'&&which!=='away') return;
+  const next={...cur,[which]:cur[which]+1};
+  next.round=Math.max(1,Math.ceil((next.home+next.away)/2));
+  updatePenalties(next);
+}
+function showPenaltyBoard(){
+  sync.trigger({type:'penalties',overlay:'penalties',...penaltiesState(),hold:true});
+}
+function visualTemplates(){ return Array.isArray(state.visualTemplates)?state.visualTemplates:[]; }
+function makeVisualId(){ return 'vt_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function saveVisualTemplate(kind,name,data){
+  const tpl={id:makeVisualId(),kind,name:String(name||'Untitled').trim()||'Untitled',data};
+  sync.update({visualTemplates:[...visualTemplates(),tpl]});
+  return tpl;
+}
+function deleteVisualTemplate(id){ sync.update({visualTemplates:visualTemplates().filter(t=>t.id!==id)}); }
+function triggerVisualTemplate(tpl){
+  if(!tpl) return;
+  const d=tpl.data||{};
+  if(tpl.kind==='grid'){
+    const dur=Math.max(1000,(Number(d.animationMs)||700)+4000);
+    sync.trigger({type:'gridGraphic',overlay:'gridGraphic',name:tpl.name,elements:Array.isArray(d.elements)?d.elements:[],background:d.background||'rgba(7,11,20,.92)',animationMs:Number(d.animationMs)||700,duration:dur});
+  } else {
+    const variant=['lower-third','title-card','full-time'].includes(d.style)?d.style:'lower-third';
+    sync.trigger({type:'lowerThird',overlay:'lowerThird',variant,tag:String(d.tag||''),title:String(d.title||''),sub:String(d.sub||''),logoUrl:String(d.logoUrl||''),design:{color:String(d.color||''),bg:String(d.bg||'')},duration:Math.max(1000,Number(d.duration)||7000)});
+  }
+}
+function renderCmsTemplates(){
+  const box=$('#cms-template-list'); if(!box) return;
+  const list=visualTemplates();
+  box.innerHTML=list.length?list.map(t=>{
+    const d=t.data||{};
+    const preview=t.kind==='grid'
+      ? `<div class="cms-preview"><b>${esc(d.name||t.name||'Graphic')}</b><em>${(d.elements||[]).length} blocks · ${esc(d.animation||'fade')}</em></div>`
+      : `<div class="cms-preview" style="background:${esc(d.bg||'#0b1120')}"><b style="color:${esc(d.color||'#4cc9ff')}">${esc(d.title||t.name||'Card')}</b><em>${esc(d.sub||'')}</em></div>`;
+    return `<div class="cms-tpl">${preview}<strong>${esc(t.name||'Untitled')}</strong><small>${t.kind==='grid'?'Grid graphic':'Visual card'}</small><div class="row"><button class="btn sm primary" data-cms-trigger="${esc(t.id)}">Show</button><button class="btn sm" data-cms-load="${esc(t.id)}">Load</button><button class="btn sm bad" data-cms-delete="${esc(t.id)}">×</button></div></div>`;
+  }).join(''):'<div class="tiny muted">No templates yet. Save a card or graphic above, or add the samples below.</div>';
+}
+function cmsCardData(){
+  const v=id=>{const el=$('#'+id); return el&&el.value?String(el.value).trim():'';};
+  return {
+    style:['lower-third','title-card','full-time'].includes(v('cms-card-style'))?v('cms-card-style'):'lower-third',
+    tag:v('cms-card-tag'), title:v('cms-card-title'), sub:v('cms-card-sub'),
+    logoUrl:$('#cms-card-logo')?.value||'',
+    color:$('#cms-card-color')?.value||'#4cc9ff', bg:$('#cms-card-bg')?.value||'#0b1120',
+    duration:Math.max(1,Math.min(60,Number(v('cms-card-duration'))||7))*1000
+  };
+}
+function renderCmsCardPreview(){
+  const box=$('#cms-card-preview'); if(!box) return;
+  const d=cmsCardData();
+  box.style.background=d.bg;
+  box.innerHTML=`<b style="color:${esc(d.color)}">${esc(d.tag||'TAG')} · ${esc(d.title||'Your headline')}</b><em>${esc(d.sub||'Small detail line')}</em>`;
+}
+function loadCmsCard(d){
+  d=d||{};
+  const set=(id,val)=>{const el=$('#'+id); if(el) el.value=val;};
+  set('cms-card-name',d.name||'');
+  set('cms-card-style',d.style||'lower-third');
+  set('cms-card-tag',d.tag||''); set('cms-card-title',d.title||''); set('cms-card-sub',d.sub||'');
+  set('cms-card-logo',d.logoUrl||'');
+  set('cms-card-color',d.color||'#4cc9ff'); set('cms-card-bg',d.bg||'#0b1120');
+  set('cms-card-duration',Math.round((Number(d.duration)||7000)/1000));
+  renderCmsCardPreview();
+}
+function saveCmsCard(){
+  const d=cmsCardData();
+  if(!d.title&&!d.sub&&!d.tag){ const s=$('#cms-template-status'); if(s) s.textContent='Add a title or tag before saving.'; return; }
+  const name=$('#cms-card-name')?.value?.trim()||d.title||'Visual card';
+  saveVisualTemplate('card',name,d);
+  const s=$('#cms-template-status'); if(s) s.textContent=`Saved “${name}”. Find it under Saved templates.`;
+}
+function triggerCmsCard(){
+  const d=cmsCardData();
+  sync.trigger({type:'lowerThird',overlay:'lowerThird',variant:d.style,tag:d.tag,title:d.title,sub:d.sub,logoUrl:d.logoUrl,design:{color:d.color,bg:d.bg},duration:d.duration});
+}
+function clearCmsCardForm(){ ['cms-card-name','cms-card-tag','cms-card-title','cms-card-sub'].forEach(id=>{const el=$('#'+id); if(el) el.value='';}); renderCmsCardPreview(); }
+
+let ggDraft={name:'',background:'#070b14',animation:'fade',animationMs:700,elements:[]};
+let ggSelected=null;
+function gridDefault(type,i){
+  const spots=[{c:1,r:1,cs:6,rs:2},{c:7,r:1,cs:6,rs:2},{c:1,r:3,cs:6,rs:2},{c:7,r:3,cs:6,rs:2}];
+  const p=spots[i%spots.length];
+  const el={type,text:type==='title'?'MATCH DAY':type==='score'?`${state.scores?.home??0} - ${state.scores?.away??0}`:'Your text',color:type==='shape'?'#38bdf8':'#ffffff',size:type==='title'?64:36,col:p.c,row:p.r,colSpan:p.cs,rowSpan:p.rs,animation:'fade',delay:i*90,url:type==='logo'?channelLogoUrl():''};
+  if(type==='shape') el.text='';
+  if(type==='logo'){ el.text='Channel logo'; el.colSpan=3; el.rowSpan=2; }
+  if(type==='image'){ el.colSpan=4; el.rowSpan=3; el.text=''; }
+  return el;
+}
+function renderGcEditor(){
+  const root=$('#gc-editor'); if(!root) return;
+  let html='';
+  for(let r=1;r<=6;r++) for(let c=1;c<=12;c++) html+=`<div class="gc-cell" data-cell="${c},${r}"></div>`;
+  html+=(ggDraft.elements||[]).map((el,i)=>{
+    const c=Math.max(1,Math.min(12,Number(el.col)||1)), r=Math.max(1,Math.min(6,Number(el.row)||1));
+    const cs=Math.max(1,Math.min(13-c,Number(el.colSpan)||3)), rs=Math.max(1,Math.min(7-r,Number(el.rowSpan)||2));
+    const style=`--gc-col:${c}/span ${cs};--gc-row:${r}/span ${rs};--gc-color:${esc(el.color||'#ffffff')}`;
+    const content=(el.type==='logo'||el.type==='image')
+      ? (el.url?`<img src="${esc(el.url)}" alt="">`:'<span>Choose image</span>')
+      : (el.type==='shape'?'':esc(el.text||''));
+    return `<div class="gc-el type-${esc(el.type)}${ggSelected===i?' active':''}" data-gc-index="${i}" draggable="true" style="${style}" title="Click to edit · drag to move">${content}</div>`;
+  }).join('');
+  root.innerHTML=html;
+}
+function renderGgElementEditor(){
+  const box=$('#gg-element-editor'); if(!box) return;
+  if(box.contains(document.activeElement)) return;
+  const el=(ggSelected!=null)?ggDraft.elements[ggSelected]:null;
+  if(!el){ box.innerHTML='<div class="tiny muted">Click a block to edit its words, colour, size and animation.</div>'; return; }
+  const opts=(arr,cur)=>arr.map(v=>`<option value="${v}"${String(cur)===String(v)?' selected':''}>${v}</option>`).join('');
+  const assetOpts=assetLibrary.map(a=>`<option value="${esc(assetUrlOf(a))}"${String(el.url||'')===String(assetUrlOf(a))?' selected':''}>${esc(a.name||a.id||'asset')}</option>`).join('');
+  box.innerHTML=`
+    <div class="field"><label>Words</label><input id="gg-el-text" value="${esc(el.text||'')}"></div>
+    <div class="field"><label>Colour</label><input id="gg-el-color" type="color" value="${esc(el.color||'#ffffff')}"></div>
+    <div class="field"><label>Text size</label><input id="gg-el-size" type="number" min="12" max="140" value="${Math.max(12,Math.min(140,Number(el.size)||36))}"></div>
+    <div class="field"><label>Column</label><input id="gg-el-col" type="number" min="1" max="12" value="${Number(el.col)||1}"></div>
+    <div class="field"><label>Row</label><input id="gg-el-row" type="number" min="1" max="6" value="${Number(el.row)||1}"></div>
+    <div class="field"><label>Columns wide</label><input id="gg-el-colspan" type="number" min="1" max="12" value="${Number(el.colSpan)||3}"></div>
+    <div class="field"><label>Rows tall</label><input id="gg-el-rowspan" type="number" min="1" max="6" value="${Number(el.rowSpan)||2}"></div>
+    <div class="field"><label>Block animation</label><select id="gg-el-animation">${opts(['fade','pop','slide','wipe','float'],el.animation||'fade')}</select></div>
+    <div class="field"><label>Delay (ms)</label><input id="gg-el-delay" type="number" min="0" max="4000" step="50" value="${Number(el.delay)||0}"></div>
+    <div class="field"><label>Image / logo from library</label><select id="gg-el-url"><option value="">— none —</option>${assetOpts}</select></div>
+    <div class="field"><label>Remove block</label><button class="btn bad" id="gg-el-remove">Remove this block</button></div>`;
+}
+function ggFormToDraft(){
+  ggDraft.name=$('#gg-name')?.value?.trim()||'Grid graphic';
+  ggDraft.background=$('#gg-bg')?.value||'#070b14';
+  ggDraft.animation=$('#gg-anim')?.value||'fade';
+  ggDraft.animationMs=Math.max(200,Math.min(4000,Number($('#gg-duration')?.value)||700));
+}
+function loadGridDraft(d,selectFirst){
+  d=d||{};
+  ggDraft={name:d.name||'Grid graphic',background:d.background||'#070b14',animation:d.animation||'fade',animationMs:Number(d.animationMs)||700,elements:Array.isArray(d.elements)?d.elements.map(e=>({...e})):[]};
+  ggSelected=(selectFirst&&ggDraft.elements.length)?0:null;
+  const set=(id,val)=>{const el=$('#'+id); if(el) el.value=val;};
+  set('gg-name',ggDraft.name); set('gg-bg',ggDraft.background); set('gg-anim',ggDraft.animation); set('gg-duration',ggDraft.animationMs);
+  renderGcEditor(); renderGgElementEditor();
+}
+function sampleGrid(){
+  return {name:'Match day intro',background:'#070b14',animation:'pop',animationMs:700,elements:[
+    {type:'shape',text:'',color:'#38bdf8',size:36,col:1,row:1,colSpan:12,rowSpan:1,animation:'wipe',delay:0,url:''},
+    {type:'title',text:'MATCH DAY LIVE',color:'#ffffff',size:76,col:1,row:2,colSpan:12,rowSpan:2,animation:'pop',delay:120,url:''},
+    {type:'logo',text:'Channel logo',color:'#ffffff',size:48,col:5,row:4,colSpan:3,rowSpan:2,animation:'fade',delay:260,url:channelLogoUrl()},
+    {type:'score',text:`${state.scores?.home??0} - ${state.scores?.away??0}`,color:'#7dd3fc',size:64,col:8,row:4,colSpan:4,rowSpan:2,animation:'slide',delay:360,url:''}
+  ]};
+}
+function triggerGridDraft(){
+  ggFormToDraft();
+  sync.trigger({type:'gridGraphic',overlay:'gridGraphic',name:ggDraft.name,elements:ggDraft.elements,background:ggDraft.background,animationMs:ggDraft.animationMs,duration:Math.max(1000,ggDraft.animationMs+4000)});
+}
+function addSampleTemplates(){
+  if(visualTemplates().length){ const s=$('#cms-template-status'); if(s) s.textContent='Templates already exist — yours were left untouched.'; return; }
+  const card={style:'lower-third',tag:'SPONSOR',title:'Your sponsor here',sub:'Thanks for watching',logoUrl:channelLogoUrl(),color:'#4cc9ff',bg:'#0b1120',duration:7000};
+  sync.update({visualTemplates:[
+    {id:makeVisualId(),kind:'card',name:'Sample sponsor card',data:card},
+    {id:makeVisualId(),kind:'grid',name:'Sample match intro',data:sampleGrid()}
+  ]});
+}
+function exportTemplates(){
+  const data=JSON.stringify(visualTemplates(),null,2);
+  try{
+    const blob=new Blob([data],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='pitchcast-templates.json'; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    const s=$('#cms-template-status'); if(s) s.textContent='Templates downloaded.';
+  }catch(err){ const s=$('#cms-template-status'); if(s) s.textContent=`Download failed: ${err.message}`; }
+}
+async function importTemplateFile(file){
+  if(!file) return;
+  const status=$('#cms-template-status');
+  try{
+    const parsed=JSON.parse(await file.text());
+    const list=Array.isArray(parsed)?parsed:[parsed];
+    const clean=list.filter(t=>t&&typeof t==='object').map(t=>({
+      id:String(t.id||makeVisualId()),
+      kind:t.kind==='grid'?'grid':'card',
+      name:String(t.name||'Imported template'),
+      data:(t.data&&typeof t.data==='object')?t.data:t
+    }));
+    if(!clean.length) throw new Error('No templates found in that file');
+    sync.update({visualTemplates:[...visualTemplates(),...clean]});
+    if(status) status.textContent=`Imported ${clean.length} template${clean.length===1?'':'s'}.`;
+  }catch(err){ if(status) status.textContent=`Import failed: ${err.message}`; }
+}
+function renderCmsAssetLibrary(){
+  const box=$('#cms-asset-library'); if(!box) return;
+  const select=$('#cms-card-logo');
+  if(select){
+    const current=select.value;
+    select.innerHTML=`<option value="">No logo</option>`+assetLibrary.map(a=>`<option value="${esc(assetUrlOf(a))}">${esc(a.name||a.id||'asset')}</option>`).join('');
+    select.value=assetLibrary.some(a=>assetUrlOf(a)===current)?current:'';
+  }
+  if(!assetLibrary.length){
+    box.innerHTML='<div class="tiny muted">Nothing uploaded yet. Choose a picture or logo above, then press “Upload to library”.</div>';
+    return;
+  }
+  box.innerHTML=assetLibrary.map(a=>{
+    const url=assetUrlOf(a), name=a.name||a.id||url, type=String(a.type||'');
+    const isVideo=/\.(webm|mp4)(?:\?|$)/i.test(url)||type.startsWith('video/');
+    const thumb=isVideo?`<video src="${esc(url)}" autoplay muted loop playsinline preload="metadata"></video>`:`<img src="${esc(url)}" alt="" loading="lazy">`;
+    return `<div class="asset-item"><div class="asset-thumb">${thumb}</div><div class="asset-name" title="${esc(name)}">${esc(name)}</div><div class="asset-actions"><button class="btn sm" data-cms-assign="channel" data-cms-url="${esc(url)}">Channel logo</button><button class="btn sm" data-cms-assign="card" data-cms-url="${esc(url)}">Use in card</button><button class="btn sm" data-cms-assign="grid" data-cms-url="${esc(url)}">Use in graphic</button></div></div>`;
+  }).join('');
+}
+async function uploadCmsAsset(){
+  const input=$('#cms-asset-file'), status=$('#cms-asset-status');
+  const file=input?.files?.[0];
+  if(!file){ if(status) status.textContent='Choose a picture or logo first.'; return; }
+  if(status) status.textContent=`Uploading ${file.name}…`;
+  try{
+    const fd=new FormData(); fd.append('file',file);
+    const r=await fetch('/api/assets',{method:'POST',body:fd});
+    const data=await r.json().catch(()=>null);
+    if(!r.ok||!data?.url) throw new Error(data?.error||`Upload failed (${r.status})`);
+    if(input) input.value='';
+    await refreshAssetUrls();
+    if(status) status.textContent=`Uploaded ${data.name||file.name}. Assign it to a card, graphic or channel logo below.`;
+  }catch(err){ if(status) status.textContent=`Upload failed: ${err.message}`; }
+}
+function moveGgElement(index,col,row){
+  const el=ggDraft.elements?.[index]; if(!el) return;
+  el.col=Math.max(1,Math.min(12,Number(col)||1));
+  el.row=Math.max(1,Math.min(6,Number(row)||1));
+  el.colSpan=Math.max(1,Math.min(13-el.col,Number(el.colSpan)||3));
+  el.rowSpan=Math.max(1,Math.min(7-el.row,Number(el.rowSpan)||2));
+  ggSelected=index;
+  renderGcEditor(); renderGgElementEditor();
+}
+function wireVisualCms(){
+  $('#cms-asset-upload')?.addEventListener('click',uploadCmsAsset);
+  $('#cms-asset-refresh')?.addEventListener('click',refreshAssetUrls);
+  $('#cms-asset-library')?.addEventListener('click',e=>{
+    const b=e.target.closest?.('[data-cms-assign]'); if(!b) return;
+    const url=b.dataset.cmsUrl||'';
+    if(b.dataset.cmsAssign==='channel'){
+      assignAssetUrl('competitionLogo',url);
+      const s=$('#cms-asset-status'); if(s) s.textContent='Channel logo set. It now appears in the Live and Highlight wipes.';
+    } else if(b.dataset.cmsAssign==='card'){
+      const sel=$('#cms-card-logo'); if(sel) sel.value=url; renderCmsCardPreview();
+    } else if(b.dataset.cmsAssign==='grid'){
+      ggFormToDraft();
+      const el=gridDefault('image',ggDraft.elements.length);
+      el.url=url; ggDraft.elements.push(el); ggSelected=ggDraft.elements.length-1;
+      renderGcEditor(); renderGgElementEditor();
+    }
+  });
+  ['cms-card-tag','cms-card-title','cms-card-sub','cms-card-logo','cms-card-color','cms-card-bg','cms-card-style'].forEach(id=>{
+    $('#'+id)?.addEventListener('input',renderCmsCardPreview);
+    $('#'+id)?.addEventListener('change',renderCmsCardPreview);
+  });
+  $('#cms-card-save')?.addEventListener('click',saveCmsCard);
+  $('#cms-card-trigger')?.addEventListener('click',triggerCmsCard);
+  $('#cms-card-clear')?.addEventListener('click',clearCmsCardForm);
+
+  $$('[data-gg-add]').forEach(b=>b.onclick=()=>{
+    ggFormToDraft();
+    const el=gridDefault(b.dataset.ggAdd,ggDraft.elements.length);
+    ggDraft.elements.push(el); ggSelected=ggDraft.elements.length-1;
+    renderGcEditor(); renderGgElementEditor();
+  });
+  $('#gg-sample')?.addEventListener('click',()=>loadGridDraft(sampleGrid(),true));
+  $('#gg-clear')?.addEventListener('click',()=>loadGridDraft({name:$('#gg-name')?.value||'',background:$('#gg-bg')?.value||'#070b14',animation:$('#gg-anim')?.value||'fade',animationMs:Number($('#gg-duration')?.value)||700,elements:[]}));
+  $('#gg-save')?.addEventListener('click',()=>{
+    ggFormToDraft();
+    if(!ggDraft.elements.length){ const s=$('#cms-template-status'); if(s) s.textContent='Add at least one block before saving.'; return; }
+    saveVisualTemplate('grid',ggDraft.name||'Grid graphic',{...ggDraft,elements:ggDraft.elements.map(e=>({...e}))});
+    const s=$('#cms-template-status'); if(s) s.textContent=`Saved “${ggDraft.name||'Grid graphic'}”.`;
+  });
+  $('#gg-trigger')?.addEventListener('click',triggerGridDraft);
+
+  const editor=$('#gc-editor');
+  editor?.addEventListener('click',e=>{
+    const block=e.target.closest?.('[data-gc-index]');
+    if(block){ ggSelected=Number(block.dataset.gcIndex); renderGcEditor(); renderGgElementEditor(); return; }
+    const cell=e.target.closest?.('[data-cell]');
+    if(cell && ggSelected!=null){
+      const [c,r]=cell.dataset.cell.split(',').map(Number); moveGgElement(ggSelected,c,r);
+    }
+  });
+  editor?.addEventListener('dragstart',e=>{
+    const block=e.target.closest?.('[data-gc-index]'); if(!block) return;
+    ggSelected=Number(block.dataset.gcIndex);
+    e.dataTransfer?.setData('text/plain',String(ggSelected));
+    block.classList.add('dragging');
+  });
+  editor?.addEventListener('dragend',e=>e.target.closest?.('[data-gc-index]')?.classList.remove('dragging'));
+  editor?.addEventListener('dragover',e=>{
+    const cell=e.target.closest?.('[data-cell]'); if(!cell) return;
+    e.preventDefault(); cell.classList.add('drop-target');
+  });
+  editor?.addEventListener('dragleave',e=>e.target.closest?.('[data-cell]')?.classList.remove('drop-target'));
+  editor?.addEventListener('drop',e=>{
+    const cell=e.target.closest?.('[data-cell]'); if(!cell) return;
+    e.preventDefault(); editor.querySelectorAll('.drop-target').forEach(n=>n.classList.remove('drop-target'));
+    const [c,r]=cell.dataset.cell.split(',').map(Number);
+    const index=Number(e.dataTransfer?.getData('text/plain'));
+    moveGgElement(Number.isFinite(index)?index:ggSelected,c,r);
+  });
+
+  $('#gg-element-editor')?.addEventListener('change',e=>{
+    if(ggSelected==null||!ggDraft.elements?.[ggSelected]) return;
+    const el=ggDraft.elements[ggSelected];
+    const map={'gg-el-text':'text','gg-el-color':'color','gg-el-size':'size','gg-el-col':'col','gg-el-row':'row','gg-el-colspan':'colSpan','gg-el-rowspan':'rowSpan','gg-el-animation':'animation','gg-el-delay':'delay','gg-el-url':'url'};
+    const key=map[e.target.id]; if(!key) return;
+    el[key]=['size','col','row','colSpan','rowSpan','delay'].includes(key)?Number(e.target.value)||0:e.target.value;
+    if(key==='col') el.col=Math.max(1,Math.min(12,el.col));
+    if(key==='row') el.row=Math.max(1,Math.min(6,el.row));
+    renderGcEditor(); renderGgElementEditor();
+  });
+  $('#gg-element-editor')?.addEventListener('click',e=>{
+    if(!e.target.closest?.('#gg-el-remove')||ggSelected==null) return;
+    document.activeElement?.blur?.();
+    ggDraft.elements.splice(ggSelected,1); ggSelected=null;
+    renderGcEditor(); renderGgElementEditor();
+  });
+
+  $('#cms-template-list')?.addEventListener('click',e=>{
+    const show=e.target.closest?.('[data-cms-trigger]');
+    if(show){ triggerVisualTemplate(visualTemplates().find(t=>t.id===show.dataset.cmsTrigger)); return; }
+    const load=e.target.closest?.('[data-cms-load]');
+    if(load){
+      const tpl=visualTemplates().find(t=>t.id===load.dataset.cmsLoad); if(!tpl) return;
+      if(tpl.kind==='grid') loadGridDraft(tpl.data,true);
+      else loadCmsCard({...tpl.data,name:tpl.name});
+      const s=$('#cms-template-status'); if(s) s.textContent=`Loaded “${tpl.name}”. Changes here make a new template when saved.`;
+      return;
+    }
+    const del=e.target.closest?.('[data-cms-delete]');
+    if(del) deleteVisualTemplate(del.dataset.cmsDelete);
+  });
+  $('#cms-template-sample')?.addEventListener('click',addSampleTemplates);
+  $('#cms-template-export')?.addEventListener('click',exportTemplates);
+  $('#cms-template-file')?.addEventListener('change',e=>{ importTemplateFile(e.target.files?.[0]); e.target.value=''; });
+
+  renderCmsAssetLibrary(); renderCmsTemplates(); renderCmsCardPreview(); renderGcEditor(); renderGgElementEditor();
 }
 
 /* ============================================================
@@ -5265,6 +5962,17 @@ function wireDirector(){
   $('#scorebug-toggle')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
   $('#toggle-scorebug')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
 
+  /* Extra time / penalties */
+  $$('[data-match-phase]').forEach(b=>b.onclick=()=>setMatchPhase(b.dataset.matchPhase));
+  $$('[data-pen-step]').forEach(b=>b.onclick=()=>penaltyStep(b.dataset.penStep));
+  $('#penalty-show')?.addEventListener('click',showPenaltyBoard);
+  [['pen-home','home'],['pen-away','away'],['pen-round','round']].forEach(([id,key])=>{
+    $('#'+id)?.addEventListener('change',e=>{
+      const value=Math.max(0,Number(e.target.value)||0);
+      updatePenalties({[key]:key==='round'?Math.max(1,value):value});
+    });
+  });
+
   $$('[data-event]').forEach(b=>b.onclick=()=>handleEventName(b.dataset.event));
   $$('[data-broadcast-trigger]').forEach(b=>b.onclick=()=>triggerBroadcastOverlay(b.dataset.broadcastTrigger));
   $('#toggle-channel-bug')?.addEventListener('click',toggleChannelBug);
@@ -5393,6 +6101,7 @@ function wireDirector(){
     $('#'+id)?.addEventListener('change',e=>sync.update({activeTheme:'custom',skin:{[key]:e.target.value}}));
   });
 
+  wireVisualCms();
   loadNetworkInfo();
 }
 function wirePhone(){
@@ -5406,12 +6115,14 @@ function wirePhone(){
   });
   $('#phone-clock-toggle')?.addEventListener('click',()=>sync.update({clockRunning:!state.clockRunning}));
   $('#phone-period')?.addEventListener('click',()=>{
-    const order=['1ST','HT','2ND','FT'];
+    const order=['1ST','HT','2ND','FT','ET1','ET2','PENS'];
     const i=order.indexOf(state.period||'1ST'); sync.update({period:order[(i+1)%order.length]});
   });
   // Delegated only: a direct onclick plus this listener made phone events fire twice.
   document.addEventListener('click',e=>{
     const pe=e.target.closest?.('[data-phone-event]'); if(pe && IS_PHONE){ const name=pe.dataset.phoneEvent; if(name==='clear') clearOverlays(); else handleEventName(name); }
+    const phase=e.target.closest?.('[data-match-phase]'); if(phase && IS_PHONE) setMatchPhase(phase.dataset.matchPhase);
+    const pen=e.target.closest?.('[data-pen-step]'); if(pen && IS_PHONE) penaltyStep(pen.dataset.penStep);
   });
   wireLineupViewButtons();
   $('#phone-lineup')?.addEventListener('click',toggleLineup);
@@ -5557,7 +6268,7 @@ async function refreshAssetUrls(){
     const data=await r.json().catch(()=>null);
     assetLibrary=(Array.isArray(data)?data:(Array.isArray(data?.assets)?data.assets:[])).filter(a=>!String(a?.name||a?.id||a?.filename||'').startsWith('.'));
     if(list) list.innerHTML=assetLibrary.map(a=>`<option value="${esc(assetUrlOf(a))}"></option>`).join('');
-    renderAssetLibrary();
+    renderAssetLibrary(); renderCmsAssetLibrary(); renderGcEditor(); renderGgElementEditor();
   }catch{}
 }
 async function loadNetworkInfo(){
@@ -5630,6 +6341,9 @@ document.getElementById('app').innerHTML = IS_OBS
        <div class="gfx-layer" id="layer-event"></div>
        <div class="gfx-layer" id="layer-channelbug"></div>
        <div class="gfx-layer" id="layer-replay"></div>
+        <div class="gfx-layer" id="layer-wipe"></div>
+        <div class="gfx-layer" id="layer-grid"></div>
+        <div class="gfx-layer" id="layer-pens"></div>
      </div></div>
      <div class="obs-toolbar"><a class="btn sm" href="/">Director</a><a class="btn sm" href="/?mode=phone">Phone</a></div>`
   : IS_PHONE ? phoneTemplate() : directorTemplate();
