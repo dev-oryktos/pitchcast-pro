@@ -167,7 +167,7 @@ function normalizeActiveOverlays(state) {
     gridGraphic: hasOwn(a, 'gridGraphic') ? a.gridGraphic : (t.gridGraphic || null),
     penalties: hasOwn(a, 'penalties') ? a.penalties : (t.penalties || null),
   };
-  if (!isPlainObject(state.ticker)) state.ticker = { visible:false,row1:'',row2:'',row3:'' };
+  if (!isPlainObject(state.ticker)) state.ticker = { visible:false,scroll:true,row1:'',row2:'',row3:'' };
   state.ticker.visible = !!(state.ticker.visible || state.activeOverlays.ticker);
   if (hasOwn(a, 'ticker')) state.ticker.visible = !!a.ticker;
   state.activeOverlays.ticker = !!state.ticker.visible;
@@ -429,9 +429,10 @@ function defaultMatchState() {
     },
     ticker: {
       visible: false,
-      row1: 'Follow us for more live matches',
-      row2: 'Upcoming: Local Derby — Saturday 7:30 PM',
-      row3: 'Tournament Results: Tigers 2-1 Royals | Lions 0-0 United',
+      scroll: true,
+      row1: 'PITCHCAST CHAMPIONS CUP 2026  •  LIVE COMMUNITY BROADCAST',
+      row2: 'METRO ROVERS 1 - 0 HARBOR UNITED  |  RIVERSIDE SPORTS ARENA',
+      row3: 'Original YouTube-Safe Broadcast Package  •  Follow @PitchCastMedia  •  Next Match: RDG vs VLY at 8:00 PM',
     },
     activeOverlay: null,
     lastEvent: null,
@@ -568,8 +569,9 @@ function ensureStateShape(state) {
 
   if (!['home', 'away', 'both'].includes(state.lineupView)) state.lineupView = 'home';
   state.autoUpdateLineup = state.autoUpdateLineup !== false;
-  if (!isPlainObject(state.ticker)) state.ticker = { visible:false,row1:'',row2:'',row3:'' };
+  if (!isPlainObject(state.ticker)) state.ticker = { visible:false,scroll:true,row1:'',row2:'',row3:'' };
   state.ticker.visible = !!state.ticker.visible;
+  state.ticker.scroll = state.ticker.scroll !== false;
   state.ticker.row1 = typeof state.ticker.row1 === 'string' ? state.ticker.row1 : '';
   state.ticker.row2 = typeof state.ticker.row2 === 'string' ? state.ticker.row2 : '';
   state.ticker.row3 = typeof state.ticker.row3 === 'string' ? state.ticker.row3 : '';
