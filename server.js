@@ -361,6 +361,14 @@ function defaultMatchState() {
     home: sideDefaults('4-3-3'),
     away: sideDefaults('4-2-3-1'),
     events: [],
+    standings: { rows: [
+      { team: 'Metro Rovers', p: '5', gd: '+7', pts: '13' },
+      { team: 'Harbor United', p: '5', gd: '+4', pts: '10' },
+      { team: 'Riverside FC', p: '5', gd: '+1', pts: '8' },
+      { team: 'Northside Albion', p: '5', gd: '0', pts: '7' },
+      { team: 'Valley Athletic', p: '5', gd: '-2', pts: '5' },
+      { team: 'Eastport City', p: '5', gd: '-4', pts: '3' },
+    ] },
 
     stats: {
       possession: { home: 50, away: 50 },
@@ -575,6 +583,15 @@ function ensureStateShape(state) {
   state.ticker.row1 = typeof state.ticker.row1 === 'string' ? state.ticker.row1 : '';
   state.ticker.row2 = typeof state.ticker.row2 === 'string' ? state.ticker.row2 : '';
   state.ticker.row3 = typeof state.ticker.row3 === 'string' ? state.ticker.row3 : '';
+  if (!isPlainObject(state.standings)) state.standings = { rows: [] };
+  state.standings.rows = Array.isArray(state.standings.rows)
+    ? state.standings.rows.slice(0, 20).map(row => ({
+      team: clampTextValue(row?.team, 60),
+      p: clampTextValue(row?.p, 6),
+      gd: clampTextValue(row?.gd, 6),
+      pts: clampTextValue(row?.pts, 6),
+    }))
+    : [];
   if (!isPlainObject(state.assetsConfig)) state.assetsConfig = {};
   if (typeof state.assetsConfig.channelLogoUrl !== 'string') state.assetsConfig.channelLogoUrl = '';
   normalizeEventAssets(state);
