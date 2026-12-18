@@ -317,11 +317,46 @@ function normalizeVisualTemplates(state) {
     });
 }
 
+function penaltyOutcome(homeKicks, awayKicks) {
+  const h = homeKicks.filter(k => k === 'scored').length;
+  const a = awayKicks.filter(k => k === 'scored').length;
+  const homeRemaining = Math.max(0, 5 - homeKicks.length);
+  const awayRemaining = Math.max(0, 5 - awayKicks.length);
+  if (h > a + awayRemaining) return { phase: 'complete', winner: 'home' };
+  if (a > h + homeRemaining) return { phase: 'complete', winner: 'away' };
+  if (homeKicks.length >= 5 && awayKicks.length >= 5 && homeKicks.length === awayKicks.length && h === a) return { phase: 'suddenDeath', winner: null };
+  if (homeKicks.length >= 5 || awayKicks.length >= 5) return { phase: 'suddenDeath', winner: null };
+  return { phase: 'bestOf5', winner: null };
+}
+
+function normalizePenaltyState(p) {
+  const kicks = (v) => Array.isArray(v)
+    ? v.slice(0, 12).map(k => (k === true || k === 'scored' || k === 'goal' || k === 'on') ? 'scored' : 'missed')
+    : [];
+  let homeKicks = kicks(p?.homeKicks);
+  let awayKicks = kicks(p?.awayKicks);
+  const hadKicks = Array.isArray(p?.homeKicks) || Array.isArray(p?.awayKicks);
+  const num = (v) => Math.max(0, Math.min(12, Math.floor(Number(v) || 0)));
+  if (!hadKicks) {
+    homeKicks = Array(num(p?.home)).fill('scored');
+    awayKicks = Array(num(p?.away)).fill('scored');
+  }
+  const home = homeKicks.filter(k => k === 'scored').length;
+  const away = awayKicks.filter(k => k === 'scored').length;
+  const round = (homeKicks.length || awayKicks.length)
+    ? Math.max(1, Math.max(homeKicks.length, awayKicks.length))
+    : Math.max(1, num(p?.round) || 1);
+  const outcome = penaltyOutcome(homeKicks, awayKicks);
+  return {
+    home, away, round, homeKicks, awayKicks,
+    phase: outcome.phase,
+    winner: outcome.winner,
+    nextSide: outcome.winner ? null : (homeKicks.length === awayKicks.length ? 'home' : 'away'),
+  };
+}
+
 function normalizeMatchBasics(state) {
-  if (!isPlainObject(state.penalties)) state.penalties = { home: 0, away: 0, round: 1 };
-  const home = Math.max(0, Math.floor(Number(state.penalties.home) || 0));
-  const away = Math.max(0, Math.floor(Number(state.penalties.away) || 0));
-  state.penalties = { home, away, round: Math.max(1, Math.floor(Number(state.penalties.round) || 1)) };
+  state.penalties = normalizePenaltyState(state.penalties);
 }
 
 function defaultMatchState() {
@@ -347,7 +382,7 @@ function defaultMatchState() {
 
     period: 'PRE',
     stoppageTime: 0,
-    penalties: { home: 0, away: 0, round: 1 },
+    penalties: { home: 0, away: 0, round: 1, homeKicks: [], awayKicks: [], phase: 'bestOf5', winner: null, nextSide: 'home' },
 
     // Legacy fields kept so the existing Director/Phone/OBS UI keeps working.
     lineupFormation: { home: '4-3-3', away: '4-2-3-1' },
@@ -1073,7 +1108,7 @@ function normalizeTriggerEvent(payload) {
   const requestedDuration = payload.duration ?? active.duration;
   const duration = Math.max(1000, Math.min(60000, Number(requestedDuration) || OVERLAY_DEFAULT_MS));
 
-  const cleanActive = { ...active };
+  let cleanActive = { ...active };
   delete cleanActive.hold;
   delete cleanActive.duration;
 
@@ -1088,9 +1123,7 @@ function normalizeTriggerEvent(payload) {
     cleanActive.label = clampGraphicText(cleanActive.label, 40);
     cleanActive.sub = clampGraphicText(cleanActive.sub, 120);
   } else if (overlayKey === 'penalties') {
-    cleanActive.home = Math.max(0, Math.floor(Number(cleanActive.home ?? matchState.penalties?.home) || 0));
-    cleanActive.away = Math.max(0, Math.floor(Number(cleanActive.away ?? matchState.penalties?.away) || 0));
-    cleanActive.round = Math.max(1, Math.floor(Number(cleanActive.round ?? matchState.penalties?.round) || 1));
+    cleanActive = normalizePenaltyState(cleanActive);
   }
 
   const overlay = {
