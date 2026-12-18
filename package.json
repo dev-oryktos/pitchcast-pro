@@ -12,12 +12,22 @@
     "build:mac": "electron-builder --mac dmg",
     "test": "echo \"No automated tests configured\" && exit 0"
   },
-  "keywords": [],
+  "keywords": [
+    "football",
+    "soccer",
+    "obs",
+    "obs-overlay",
+    "broadcast-graphics",
+    "electron",
+    "websocket",
+    "pwa",
+    "nodejs"
+  ],
   "author": {
     "name": "dev-oryktos",
     "email": "dev-oryktos@users.noreply.github.com"
   },
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
     "cors": "^2.8.6",
