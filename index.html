@@ -21,12 +21,25 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;width:100%;height:100%;}
-html{background:var(--bg);overflow:hidden;}
+html{background:var(--bg);overflow-x:hidden;}
 body{
   background:radial-gradient(1200px 700px at 15% -10%,rgba(76,201,255,.13),transparent 55%),
              radial-gradient(900px 600px at 100% 100%,rgba(124,92,255,.12),transparent 55%),var(--bg);
   color:var(--ink); font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   overflow:auto;
+  /* Base skin/motion tokens (overridden per skin) */
+  --skin-radius: 14px;
+  --skin-radius-lg: 22px;
+  --skin-border-w: 1px;
+  --skin-skew: 0deg;
+  --skin-counter-skew: 0deg;
+  --skin-ease: cubic-bezier(0.16, 0.9, 0.22, 1);
+  --skin-dur: 0.45s;
+  --skin-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+  --skin-heading-track: 0.04em;
+  --skin-heading-style: normal;
+  --skin-card-bg: linear-gradient(155deg, rgba(10, 16, 30, .96), rgba(4, 7, 16, .98));
+  --skin-anim-in: skinSlideUp;
 }
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -557,7 +570,7 @@ body.is-obs.live-output .obs-toolbar{display:none}
   color: #e2e8f0;
   font-size: 16px;
   font-weight: 750;
-  padding: 0;
+  padding: 0 0 0 26px;
   overflow: hidden;
   position: relative;
 }
@@ -567,7 +580,7 @@ body.is-obs.live-output .obs-toolbar{display:none}
   align-items: center;
   white-space: nowrap;
   will-change: transform;
-  padding-left: 26px;
+  padding-left: 0;
   animation: tickerFlow 28s linear infinite;
 }
 .strip-marquee-item {
@@ -576,7 +589,7 @@ body.is-obs.live-output .obs-toolbar{display:none}
 }
 .strip-static {
   display: inline-block;
-  padding: 0 24px;
+  padding: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -605,7 +618,7 @@ body.is-obs.live-output .obs-toolbar{display:none}
 @keyframes slateOut{0%{opacity:1;transform:translate3d(0,0,0) scale(1)}100%{opacity:0;transform:translate3d(0,34px,0) scale(.985)}}
 .lineup-head{
   position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:20px;
-  padding:20px 34px;border-bottom:1px solid rgba(255,255,255,.14);
+  padding:20px 170px 20px 34px;border-bottom:1px solid rgba(255,255,255,.14);
   background:linear-gradient(90deg,rgba(0,0,0,.42),rgba(0,0,0,.12));
 }
 .lineup-id{display:flex;align-items:center;gap:18px;min-width:0}
@@ -648,15 +661,16 @@ body.is-obs.live-output .obs-toolbar{display:none}
 .mark-arc{left:50%;width:250px;height:100px;border-color:rgba(255,255,255,.72) transparent transparent;transform:translateX(-50%)}
 .mark-arc.top{top:230px}.mark-arc.bottom{bottom:230px;transform:translateX(-50%) rotate(180deg)}
 .pitch-side-label{position:absolute;top:16px;left:20px;font-size:15px;font-weight:1000;letter-spacing:.24em;text-transform:uppercase;color:rgba(255,255,255,.8)}
-.pitch-players{position:absolute;inset:38px 28px 34px;transform-style:preserve-3d}
+.pitch-players{position:absolute;inset:28px 20px 24px;transform-style:preserve-3d}
 .pitch-player{
-  position:absolute;width:96px;display:flex;flex-direction:column;align-items:center;gap:10px;
-  transform:translate(-50%,-50%);animation:playerIn .46s cubic-bezier(.18,.9,.24,1.1) both;
+  position:absolute;width:auto;display:flex;flex-direction:column;align-items:center;gap:0;
+  transform:translate(-50%,-50%) rotateX(-18deg);transform-style:preserve-3d;
+  animation:playerIn .46s cubic-bezier(.18,.9,.24,1.1) both;
   animation-delay:calc(var(--i) * 65ms);
 }
-@keyframes playerIn{0%{opacity:0;transform:translate(-50%,-15%) translate3d(0,-44px,0) scale(.82)}100%{opacity:1;transform:translate(-50%,-50%) translate3d(0,0,0) scale(1)}}
+@keyframes playerIn{0%{opacity:0;transform:translate(-50%,-15%) rotateX(-18deg) translate3d(0,-44px,0) scale(.82)}100%{opacity:1;transform:translate(-50%,-50%) rotateX(-18deg) translate3d(0,0,0) scale(1)}}
 .lineup-overlay.exiting .pitch-player{animation:playerOut .3s ease both;animation-delay:calc((10 - var(--i)) * 25ms)}
-@keyframes playerOut{0%{opacity:1;transform:translate(-50%,-50%) translate3d(0,0,0) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) translate3d(0,52px,0) scale(.86)}}
+@keyframes playerOut{0%{opacity:1;transform:translate(-50%,-50%) rotateX(-18deg) translate3d(0,0,0) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) rotateX(-18deg) translate3d(0,52px,0) scale(.86)}}
 .jersey-wrap{width:74px;height:74px;filter:drop-shadow(0 8px 12px rgba(0,0,0,.55));flex:none}
 .jersey-svg{width:100%;height:100%;display:block}
 .player-plate{
@@ -669,6 +683,33 @@ body.is-obs.live-output .obs-toolbar{display:none}
 .card-indicator{display:inline-block;width:9px;height:13px;border-radius:2px;margin-left:6px;vertical-align:-2px;box-shadow:0 0 8px currentColor}
 .card-indicator.yellow{background:#ffd400;color:#ffd400}
 .card-indicator.red{background:#ff3b4e;color:#ff3b4e}
+/* EA FC-style mini lineup cards (crisp, upright) */
+.fc-mini-card{
+  position:relative;width:96px;height:112px;border-radius:10px 10px 16px 16px;
+  background:linear-gradient(155deg,#131c31,#070b15);
+  border:2px solid color-mix(in srgb, var(--team, var(--skin-accent)) 75%, #fff);
+  box-shadow:0 10px 22px rgba(0,0,0,.65);overflow:hidden;
+  display:flex;flex-direction:column;color:#fff;
+  -webkit-font-smoothing:antialiased;backface-visibility:hidden;transform:translateZ(0);
+}
+.fc-mini-top{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:6px 7px 0;gap:4px}
+.fc-mini-pos{font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--skin-accent);margin:0;line-height:1}
+.fc-mini-num{display:none}
+.fc-mini-crest{width:22px;height:22px;object-fit:contain;border-radius:5px;display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);font-size:7px;font-weight:1000;overflow:hidden}
+.fc-mini-crest img{width:100%;height:100%;object-fit:contain}
+.fc-mini-crest-fallback{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;font-size:7px;font-weight:1000;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.2)}
+.fc-mini-body{position:relative;z-index:2;flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:0;padding:0 4px}
+.fc-mini-photo{width:100%;height:100%;object-fit:contain;object-position:bottom center;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
+.fc-mini-sil{font-size:38px;font-weight:1000;color:#ffffff;opacity:.92;line-height:1;text-shadow:0 3px 10px rgba(0,0,0,.75);font-variant-numeric:tabular-nums;
+  width:auto;height:auto;border-radius:0;background:none;border:0;box-shadow:none;display:block}
+.fc-mini-plate{position:relative;z-index:3;padding:5px 5px 7px;text-align:center;background:rgba(4,8,18,.96);border-top:1px solid rgba(255,255,255,.14);margin-top:0}
+.fc-mini-name{font-size:11px;font-weight:950;letter-spacing:.03em;text-transform:uppercase;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:none}
+.fc-mini-tags{position:absolute;top:-6px;left:50%;transform:translateX(-50%);display:flex;gap:4px;align-items:center;z-index:4}
+.fc-mini-cap{min-width:16px;height:16px;padding:0 4px;border-radius:999px;display:grid;place-items:center;font-size:8px;font-weight:1000;background:#f8fafc;color:#0f172a;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.pitch-player .fc-mini-card{transform:translateZ(0)}
+.lineup-overlay.mode-both .fc-mini-card{width:74px;height:90px;min-height:0}
+.lineup-overlay.mode-both .fc-mini-sil{font-size:28px}
+.lineup-overlay.mode-both .fc-mini-name{font-size:8.5px}
 .subs-column{
   width:320px;flex:none;display:flex;flex-direction:column;min-height:0;padding:20px;
   border-radius:18px;border:1px solid rgba(255,255,255,.2);
@@ -682,7 +723,7 @@ body.is-obs.live-output .obs-toolbar{display:none}
 .subs-column .subs-sub{margin:6px 0 14px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,.6)}
 .bench-list{display:flex;flex-direction:column;gap:8px;overflow:hidden;min-height:0}
 .bench-row{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.085);border:1px solid rgba(255,255,255,.06);font-size:15px;font-weight:750}
-.bench-row b{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:8px;background:rgba(255,255,255,.14);font-size:13px;color:var(--skin-accent2)}
+.bench-row b{width:32px;height:32px;flex:none;display:grid;place-items:center;border-radius:8px;background:rgba(255,255,255,.16);font-size:14px;font-weight:1000;color:#ffffff !important;font-variant-numeric:tabular-nums}
 .bench-row.empty{color:rgba(255,255,255,.5);font-style:italic;justify-content:center}
 .manager-bar{margin-top:auto;padding-top:16px;border-top:1px solid rgba(255,255,255,.16)}
 .manager-bar span{display:block;font-size:11px;font-weight:900;letter-spacing:.2em;text-transform:uppercase;color:var(--skin-accent)}
@@ -691,7 +732,7 @@ body.is-obs.live-output .obs-toolbar{display:none}
 .lineup-overlay.mode-both .lineup-body{gap:16px;padding:20px 24px 24px}
 .team-panel{flex:1;min-width:0;display:flex;flex-direction:column}
 .team-panel .pitch-wrap{min-height:0}
-.team-panel.compact .lineup-head{padding:14px 20px;gap:10px}
+.team-panel.compact .lineup-head{padding:14px 140px 14px 20px;gap:10px}
 .team-panel.compact .lineup-crest{width:54px;height:54px;border-radius:13px;font-size:17px}
 .team-panel.compact .lineup-id h2{font-size:22px}
 .team-panel.compact .formation-pill{padding:7px 13px;font-size:12px}
@@ -762,6 +803,35 @@ body.is-obs.live-output .obs-toolbar{display:none}
 .sub-arrow{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:9px;font-size:19px;font-weight:1000;background:rgba(255,255,255,.1)}
 .sub-player.out .sub-arrow{background:rgba(255,59,78,.18)}
 .sub-player.in .sub-arrow{background:rgba(34,211,138,.18)}
+
+/* FC/EA sub dock (multi-sub support) */
+.fc-sub-slate{min-width:760px;max-width:980px;border-radius:16px;overflow:hidden;background:var(--skin-card-bg);border:1px solid rgba(255,255,255,.16);border-left:6px solid var(--skin-accent);box-shadow:var(--skin-shadow)}
+.fc-sub-head{display:flex;align-items:center;gap:12px;padding:12px 20px;background:linear-gradient(90deg,color-mix(in srgb,var(--team) 50%,#0b1220),rgba(255,255,255,.03));border-bottom:1px solid rgba(255,255,255,.1)}
+.fc-sub-kicker{font-size:12px;font-weight:1000;letter-spacing:.22em;text-transform:uppercase;color:var(--skin-accent)}
+.fc-sub-team{font-size:20px;font-weight:1000;text-transform:uppercase;color:#fff}
+.fc-sub-count-pill{margin-left:auto;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.1);font-size:11px;font-weight:900;letter-spacing:.12em;color:#fff}
+.fc-sub-rows{position:relative}
+.fc-sub-row{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;padding:12px 20px;border-top:1px solid rgba(255,255,255,.08)}
+.fc-sub-row:first-child{border-top:0}
+.fc-sub-person{display:flex;align-items:center;gap:10px;min-width:0;font-size:20px;font-weight:850;color:#fff}
+.fc-sub-person.out .fc-sub-role{color:#ff9ba5}
+.fc-sub-person.in .fc-sub-role{color:#8effc8}
+.fc-sub-role{font-size:11px;font-weight:1000;letter-spacing:.14em;min-width:28px}
+.fc-sub-num{font-variant-numeric:tabular-nums;opacity:.9;min-width:34px}
+.fc-sub-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-sub-mid{display:flex;align-items:center;gap:10px;justify-content:center;color:#fff;font-weight:900}
+.fc-sub-count{display:inline-grid;place-items:center;min-width:34px;height:24px;padding:0 8px;border-radius:999px;background:var(--skin-accent);color:#07101d;font-size:11px;font-weight:1000;letter-spacing:.06em}
+.fc-sub-dock.is-multi .fc-sub-rows{min-height:72px}
+.fc-sub-dock.is-multi .fc-sub-row{position:absolute;inset:0;opacity:0;animation:subCycle 8.4s linear infinite;animation-delay:calc(var(--sub-i) * 2.8s)}
+.fc-sub-dock.is-multi .fc-sub-row:first-child{position:relative}
+@keyframes subCycle{
+  0%{opacity:0;transform:translateY(10px)}
+  4%{opacity:1;transform:translateY(0)}
+  30%{opacity:1;transform:translateY(0)}
+  34%{opacity:0;transform:translateY(-8px)}
+  100%{opacity:0;transform:translateY(-8px)}
+}
+.fc-sub-dock.is-multi{min-height:150px}
 
 /* Floating sponsor bug (persistent OBS layer) */
 .sponsor-bug{pointer-events:none;z-index:28;display:flex;filter:drop-shadow(0 12px 26px rgba(0,0,0,.5));animation:sponsorBugIn .45s cubic-bezier(.2,.9,.2,1) both}
@@ -1218,12 +1288,21 @@ input[type=range]{accent-color:var(--accent);padding:0;height:38px}
   padding: 6px 14px 22px;
 }
 .pitch-3d {
-  transform: perspective(1200px) rotateX(20deg);
+  transform: perspective(1200px) rotateX(18deg);
   transform-origin: 50% 60%;
+  transform-style: preserve-3d;
+}
+.pitch-players {
+  position: absolute;
+  inset: 28px 20px 24px;
+  transform-style: preserve-3d;
 }
 .pitch-player {
-  gap: 8px;
+  gap: 0;
+  width: auto;
   opacity: 0;
+  transform: translate(-50%, -50%) rotateX(-18deg);
+  transform-style: preserve-3d;
   animation: plWaveIn .52s cubic-bezier(.16, .95, .22, 1.08) both;
   animation-delay: var(--wave-delay, 0ms);
 }
@@ -1231,13 +1310,13 @@ input[type=range]{accent-color:var(--accent);padding:0;height:38px}
   animation-name: plGkPop;
 }
 @keyframes plWaveIn {
-  0% { opacity: 0; transform: translate(-50%, -18%) translate3d(0, 36px, 0) scale(.78); }
-  100% { opacity: 1; transform: translate(-50%, -50%) translate3d(0, 0, 0) scale(1); }
+  0% { opacity: 0; transform: translate(-50%, -18%) rotateX(-18deg) translate3d(0, 36px, 0) scale(.84); }
+  100% { opacity: 1; transform: translate(-50%, -50%) rotateX(-18deg) translate3d(0, 0, 0) scale(1); }
 }
 @keyframes plGkPop {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(.55); filter: brightness(1.5); }
-  70% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); filter: brightness(1.2); }
-  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: brightness(1); }
+  0% { opacity: 0; transform: translate(-50%, -50%) rotateX(-18deg) scale(.6); }
+  70% { opacity: 1; transform: translate(-50%, -50%) rotateX(-18deg) scale(1.06); }
+  100% { opacity: 1; transform: translate(-50%, -50%) rotateX(-18deg) scale(1); }
 }
 .jersey-wrap {
   width: 74px;
@@ -1270,6 +1349,153 @@ input[type=range]{accent-color:var(--accent);padding:0;height:38px}
 .lineup-overlay.mode-both.exiting .subs-column{animation:subsOut .3s ease both}
 /* Theme border-color rules must not wash out the stats card accent stripe */
 [data-skin] .stats-card{border-top-color:var(--skin-accent)}
+
+/* ============================================================
+   PREMIER LEAGUE MULTI-SLIDE LINEUP SHOWCASE (UPRIGHT CARDS)
+   ============================================================ */
+.pl-showcase {
+  position: absolute;
+  inset: 0;
+  width: 1920px;
+  height: 1080px;
+  z-index: 38;
+  overflow: hidden;
+  display: flex;
+  background:
+    radial-gradient(circle at 20% 20%, color-mix(in srgb, var(--team) 55%, transparent), transparent 60%),
+    linear-gradient(135deg, color-mix(in srgb, var(--team) 78%, #040812) 0%, #071022 100%);
+  color: #fff;
+  pointer-events: none;
+}
+.pl-wipe {
+  position: absolute;
+  inset: -20%;
+  z-index: 50;
+  pointer-events: none;
+  background: linear-gradient(115deg, var(--team) 0 42%, var(--skin-accent) 42% 52%, var(--team2) 52% 100%);
+  transform: translateX(-115%) skewX(-16deg);
+  animation: plSlideWipe 1.15s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+@keyframes plSlideWipe {
+  0%   { transform: translateX(-115%) skewX(-16deg); }
+  45%  { transform: translateX(0%) skewX(-16deg); }
+  100% { transform: translateX(115%) skewX(-16deg); }
+}
+.pl-rail {
+  width: 210px;
+  flex: none;
+  background: #f8fafc;
+  color: #0b1220;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 130px 0 40px;
+  gap: 28px;
+  box-shadow: -12px 0 36px rgba(0,0,0,0.35);
+  z-index: 5;
+}
+.pl-rail-crest {
+  width: 96px;
+  height: 96px;
+  border-radius: 18px;
+  display:grid;
+  place-items:center;
+  font-size:24px;
+  font-weight:1000;
+  overflow:hidden;
+  box-shadow:0 8px 20px rgba(0,0,0,0.18);
+}
+.pl-rail-crest img { width:100%; height:100%; object-fit:contain; }
+.pl-rail-label {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 64px;
+  font-weight:1000;
+  letter-spacing:0.04em;
+  text-transform:uppercase;
+  color: color-mix(in srgb, var(--team) 85%, #0a1020);
+  margin-top:auto;
+  margin-bottom:auto;
+}
+.pl-stage { flex:1; min-width:0; display:flex; align-items:center; justify-content:center; gap:28px; padding:72px 64px; position:relative; z-index:2; }
+.pl-intro-wrap { width:100%; height:100%; display:grid; grid-template-columns:440px 1fr; align-items:center; gap:56px; }
+.pl-intro-right { position:relative; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; overflow:hidden; }
+.pl-intro-repeat {
+  font-size:138px;
+  font-weight:1000;
+  line-height:0.86;
+  letter-spacing:0.04em;
+  text-transform:uppercase;
+  color:transparent;
+  -webkit-text-stroke:2.5px rgba(255,255,255,0.2);
+  user-select:none;
+  animation: plCodeDrift 4.8s ease-in-out infinite alternate;
+}
+.pl-intro-repeat:nth-child(even) {
+  animation-direction: alternate-reverse;
+}
+@keyframes plCodeDrift {
+  from { transform: translateX(-28px); opacity: 0.22; }
+  to   { transform: translateX(28px); opacity: 0.42; }
+}
+.pl-intro-maincode {
+  position:absolute;
+  font-size:170px;
+  font-weight:1000;
+  letter-spacing:0.04em;
+  text-transform:uppercase;
+  color:#ffffff;
+  text-shadow:0 18px 48px rgba(0,0,0,0.55);
+  animation: plCodePop 0.65s cubic-bezier(0.18, 1.15, 0.28, 1) both;
+}
+@keyframes plCodePop {
+  from { opacity: 0; transform: scale(0.76); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.pl-card-row { width:100%; height:100%; display:flex; align-items:center; justify-content:center; gap:26px; }
+.pl-hero-card {
+  position:relative; flex:1; max-width:380px; height:680px; border-radius:20px; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between;
+  padding:28px; background:linear-gradient(160deg, rgba(16,24,42,0.92), rgba(5,9,18,0.96)); border:2px solid color-mix(in srgb, var(--team) 70%, #fff);
+  box-shadow:0 28px 65px rgba(0,0,0,0.55); animation:plCardPop 0.5s cubic-bezier(0.18,1.08,0.28,1) both; animation-delay:calc(var(--i, 0) * 90ms);
+}
+@keyframes plCardPop { from { opacity:0; transform:translateY(42px) scale(0.92); } to { opacity:1; transform:translateY(0) scale(1); } }
+.pl-hero-num { font-size:112px; font-weight:1000; line-height:0.85; color:rgba(255,255,255,0.24); font-variant-numeric:tabular-nums; }
+.pl-hero-center { position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; }
+.pl-hero-center .big-num { font-size:210px; font-weight:1000; color:rgba(255,255,255,0.92); text-shadow:0 14px 40px rgba(0,0,0,0.65); font-variant-numeric:tabular-nums; }
+.pl-hero-foot { position:relative; z-index:2; padding-top:16px; border-top:2px solid var(--skin-accent); }
+.pl-hero-pos { font-size:16px; font-weight:900; letter-spacing:0.2em; text-transform:uppercase; color:var(--skin-accent); }
+.pl-hero-name { font-size:40px; font-weight:1000; line-height:1.05; text-transform:uppercase; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pl-overview { width:100%; height:100%; display:grid; grid-template-columns:420px 1fr; gap:36px; padding:56px 64px; align-items:stretch; }
+.pl-overview-subs { background:rgba(5,10,22,0.88); border:1px solid rgba(255,255,255,0.16); border-radius:20px; padding:30px; display:flex; flex-direction:column; }
+.pl-overview-subs h3 { margin:0 0 20px; font-size:32px; font-weight:1000; color:#fff; }
+.pl-overview-pitch {
+  position: relative;
+  border-radius: 24px;
+  background:
+    linear-gradient(180deg, rgba(16, 118, 62, 0.94), rgba(11, 88, 46, 0.96)),
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0 64px, transparent 64px 128px);
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.pl-overview-pitch::before {
+  content: "";
+  position: absolute;
+  inset: 28px;
+  border: 3px solid rgba(255, 255, 255, 0.52);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.pl-pitch-lines {
+  position: absolute;
+  inset: 28px;
+  pointer-events: none;
+}
+.pl-ov-card { position:absolute; transform:translate(-50%,-50%); width:112px; padding:8px 8px 7px; border-radius:12px; background:linear-gradient(155deg,#10192d,#060b16); border:2px solid color-mix(in srgb, var(--team) 75%, #fff); box-shadow:0 10px 22px rgba(0,0,0,0.35); text-align:center; color:#fff; }
+.pl-ov-num { font-size:28px; font-weight:1000; line-height:1; font-variant-numeric:tabular-nums; }
+.pl-ov-pos { font-size:10px; font-weight:900; letter-spacing:0.14em; color:var(--skin-accent); margin-top:2px; }
+.pl-ov-name { font-size:12px; font-weight:900; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:4px; padding-top:4px; border-top:1px solid rgba(255,255,255,0.14); }
+
 
 /* ============================================================
    TOP-RIGHT CHANNEL BUG + ANIMATED LIVE BADGE
@@ -1884,6 +2110,249 @@ input[type=range]{accent-color:var(--accent);padding:0;height:38px}
 .gc-legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .gc-legend span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 8px}
 @media (max-width:900px){.gc-editor{grid-auto-rows:30px}.gc-el{font-size:10px}}
+
+/* ========== SKIN DESIGN SYSTEMS (PL / LALIGA / UCL / CUSTOM) ========== */
+/* Dynamic skin-aware keyframes */
+@keyframes skinSlideUp{
+  0%{opacity:0;transform:translate3d(0,28px,0) scale(.98)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+@keyframes plElasticIn{
+  0%{opacity:0;transform:translate3d(0,44px,0) scale(.88)}
+  62%{opacity:1;transform:translate3d(0,-8px,0) scale(1.03)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+@keyframes llWhipIn{
+  0%{opacity:0;transform:translate3d(-90px,0,0) skewX(-14deg)}
+  100%{opacity:1;transform:translate3d(0,0,0) skewX(0deg)}
+}
+@keyframes uclCinemaIn{
+  0%{opacity:0;transform:translate3d(0,18px,0) scale(.94);filter:blur(8px)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+}
+
+/* Base token hooks */
+body[data-skin] .fc-goal-dock,
+body[data-skin] .fc-card-event,
+body[data-skin] .fc-sub-dock,
+body[data-skin] .stats-card,
+body[data-skin] .standings-rail,
+body[data-skin] .pen-overlay,
+body[data-skin] .custom-intro{
+  animation-duration: var(--skin-dur);
+  animation-timing-function: var(--skin-ease);
+}
+
+/* ---------------- Premier League (PL) ---------------- */
+body[data-skin="pl"]{
+  --skin-bg:#37003c; --skin-fg:#ffffff; --skin-accent:#00ff85; --skin-accent2:#e90052;
+  --skin-score-bg:#ffffff; --skin-score-fg:#1a0b1f; --skin-meta-bg:#2a0030;
+  --skin-radius:18px; --skin-radius-lg:24px; --skin-border-w:1px;
+  --skin-skew:0deg; --skin-counter-skew:0deg;
+  --skin-ease:cubic-bezier(0.18, 1.25, 0.28, 1);
+  --skin-dur:.42s;
+  --skin-shadow:0 20px 45px rgba(0,0,0,.45);
+  --skin-heading-track:.03em; --skin-heading-style:normal;
+  --skin-card-bg:linear-gradient(155deg,rgba(43,0,48,.96),rgba(26,2,34,.98));
+  --skin-anim-in:plElasticIn;
+  --skin-font:'Avenir Next','Montserrat',system-ui,sans-serif;
+}
+body[data-skin="pl"] .scorebug,
+body[data-skin="pl"] .lt-inner,
+body[data-skin="pl"] .custom-intro-inner,
+body[data-skin="pl"] .stats-card,
+body[data-skin="pl"] .standings-rail,
+body[data-skin="pl"] .pen-bar,
+body[data-skin="pl"] .fc-goal-strip,
+body[data-skin="pl"] .fc-event-banner,
+body[data-skin="pl"] .lineup-slate,
+body[data-skin="pl"] .strip-shell{border-radius:var(--skin-radius-lg);font-family:var(--skin-font)}
+body[data-skin="pl"] .scorebug{border:0;overflow:hidden;box-shadow:0 16px 34px rgba(0,0,0,.35)}
+body[data-skin="pl"] .sb-score{background:#ffffff;color:#1a0b1f;border-top:4px solid #00ff85;min-width:150px}
+body[data-skin="pl"] .sb-team{background:linear-gradient(180deg,#3f0047,#2b0030)}
+body[data-skin="pl"] .sb-meta{background:#2a0030}
+body[data-skin="pl"] .sb-meta::after{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:#00ff85}
+body[data-skin="pl"] .fc-goal-dock,
+body[data-skin="pl"] .fc-card-event,
+body[data-skin="pl"] .fc-sub-dock{animation-name:plElasticIn;animation-timing-function:cubic-bezier(0.18,1.25,0.28,1)}
+body[data-skin="pl"] .fc-goal-strip::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:linear-gradient(90deg,#00ff85,#e90052)}
+body[data-skin="pl"] .fc-goal-strip{position:relative;overflow:hidden;border-radius:18px}
+body[data-skin="pl"] .fc-card{border-radius:18px}
+body[data-skin="pl"] .fc-event-banner{border-radius:18px;border-left:6px solid #00ff85}
+body[data-skin="pl"] .lineup-slate,
+body[data-skin="pl"] .stats-card,
+body[data-skin="pl"] .standings-rail,
+body[data-skin="pl"] .pen-bar,
+body[data-skin="pl"] .custom-intro-inner{border:1px solid rgba(0,255,133,.18);box-shadow:0 20px 44px rgba(0,0,0,.42)}
+body[data-skin="pl"] .stats-card,
+body[data-skin="pl"] .standings-rail,
+body[data-skin="pl"] .pen-bar{animation-name:plElasticIn;animation-timing-function:cubic-bezier(0.18,1.25,0.28,1)}
+body[data-skin="pl"] .stats-card{border-top:5px solid #00ff85}
+body[data-skin="pl"] .standings-rail .bc-card-head,
+body[data-skin="pl"] .pen-head{border-top:0}
+body[data-skin="pl"] .standings-rail{border-top:5px solid #00ff85}
+body[data-skin="pl"] .pen-bar{border-top:5px solid #00ff85}
+body[data-skin="pl"] .player-plate{border-radius:999px}
+body[data-skin="pl"] .replay-wipe::before{background:linear-gradient(115deg,#2b0030 0%,#37003c 34%,#00ff85 50%,#e90052 68%,#2b0030 100%)}
+body[data-skin="pl"] .custom-intro{animation-name:plElasticIn;animation-timing-function:cubic-bezier(0.18,1.25,0.28,1)}
+
+/* ---------------- LaLiga ---------------- */
+body[data-skin="laliga"]{
+  --skin-bg:#0c1421; --skin-fg:#ffffff; --skin-accent:#ff4b44; --skin-accent2:#ffd100;
+  --skin-score-bg:#ff4b44; --skin-score-fg:#ffffff; --skin-meta-bg:#0c1824;
+  --skin-radius:2px; --skin-radius-lg:4px; --skin-border-w:1px;
+  --skin-skew:-8deg; --skin-counter-skew:8deg;
+  --skin-ease:cubic-bezier(0.08, 0.98, 0.18, 1);
+  --skin-dur:.32s;
+  --skin-shadow:0 18px 40px rgba(0,0,0,.55);
+  --skin-heading-track:.08em; --skin-heading-style:italic;
+  --skin-card-bg:linear-gradient(155deg,rgba(12,20,33,.97),rgba(5,9,16,.98));
+  --skin-anim-in:llWhipIn;
+  --skin-font:'Trebuchet MS','Montserrat','Arial Narrow',sans-serif;
+}
+body[data-skin="laliga"] .scorebug,
+body[data-skin="laliga"] .fc-event-banner,
+body[data-skin="laliga"] .lt-inner,
+body[data-skin="laliga"] .pen-bar,
+body[data-skin="laliga"] .custom-intro-inner,
+body[data-skin="laliga"] .stats-card,
+body[data-skin="laliga"] .standings-rail,
+body[data-skin="laliga"] .lineup-slate,
+body[data-skin="laliga"] .strip-shell{border-radius:2px !important;font-family:var(--skin-font)}
+body[data-skin="laliga"] .scorebug,
+body[data-skin="laliga"] .fc-event-banner,
+body[data-skin="laliga"] .lt-inner,
+body[data-skin="laliga"] .pen-bar,
+body[data-skin="laliga"] .custom-intro-inner{transform:skewX(var(--skin-skew))}
+body[data-skin="laliga"] .scorebug > *,
+body[data-skin="laliga"] .fc-event-banner > *,
+body[data-skin="laliga"] .lt-inner > *,
+body[data-skin="laliga"] .pen-bar > *,
+body[data-skin="laliga"] .custom-intro-inner > *{transform:skewX(var(--skin-counter-skew))}
+body[data-skin="laliga"] .sb-score{background:#ff4b44;color:#fff;min-width:150px}
+body[data-skin="laliga"] .sb-team.home{border-right:2px solid rgba(255,255,255,.2)}
+body[data-skin="laliga"] .sb-team.away{border-left:2px solid rgba(255,255,255,.2)}
+body[data-skin="laliga"] .fc-goal-dock,
+body[data-skin="laliga"] .fc-card-event,
+body[data-skin="laliga"] .fc-sub-dock,
+body[data-skin="laliga"] .stats-card,
+body[data-skin="laliga"] .standings-rail,
+body[data-skin="laliga"] .pen-overlay,
+body[data-skin="laliga"] .custom-intro{animation-name:llWhipIn;animation-timing-function:cubic-bezier(0.08,0.98,0.18,1)}
+body[data-skin="laliga"] .fc-goal-word,
+body[data-skin="laliga"] .lt-title,
+body[data-skin="laliga"] .custom-intro-title,
+body[data-skin="laliga"] .stats-head h2,
+body[data-skin="laliga"] .bc-card-head,
+body[data-skin="laliga"] .pen-head{font-style:italic;letter-spacing:.08em;text-transform:uppercase}
+body[data-skin="laliga"] .fc-goal-strip{position:relative;border-radius:2px}
+body[data-skin="laliga"] .fc-goal-strip::after{content:"";position:absolute;left:-18px;top:0;bottom:0;width:10px;background:#ff4b44;transform:skewX(-16deg)}
+body[data-skin="laliga"] .fc-card{border-radius:2px}
+body[data-skin="laliga"] .player-plate{border-radius:2px}
+body[data-skin="laliga"] .standings-rail,
+body[data-skin="laliga"] .stats-card,
+body[data-skin="laliga"] .pen-bar{border:1px solid rgba(255,255,255,.14)}
+body[data-skin="laliga"] .standings-rail .bc-card-head,
+body[data-skin="laliga"] .stats-head{background:linear-gradient(90deg,#ff4b44,#8f1e1a)}
+body[data-skin="laliga"] .stats-card{border-top:4px solid #ff4b44}
+body[data-skin="laliga"] .stat-bar i,
+body[data-skin="laliga"] .poss-home,
+body[data-skin="laliga"] .poss-away{clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%);border-radius:0}
+body[data-skin="laliga"] .replay-wipe::before{background:linear-gradient(115deg,#0c1421 0%,#0c1421 34%,#ff4b44 50%,#ffd100 62%,#0c1421 100%)}
+
+/* ---------------- UCL ---------------- */
+body[data-skin="ucl"]{
+  --skin-bg:#0a1b5c; --skin-fg:#ffffff; --skin-accent:#45d2ff; --skin-accent2:#d7ecff;
+  --skin-score-bg:#0b2ea8; --skin-score-fg:#ffffff; --skin-meta-bg:#041038;
+  --skin-radius:28px; --skin-radius-lg:34px; --skin-border-w:1px;
+  --skin-skew:0deg; --skin-counter-skew:0deg;
+  --skin-ease:cubic-bezier(0.22, 0.61, 0.36, 1);
+  --skin-dur:.62s;
+  --skin-shadow:0 20px 50px rgba(0,0,0,.5),0 0 26px rgba(69,210,255,.18);
+  --skin-heading-track:.12em; --skin-heading-style:normal;
+  --skin-card-bg:linear-gradient(155deg,rgba(10,27,92,.82),rgba(5,15,56,.9));
+  --skin-anim-in:uclCinemaIn;
+  --skin-font:'Avenir Next','Montserrat',system-ui,sans-serif;
+}
+body[data-skin="ucl"] .scorebug,
+body[data-skin="ucl"] .lt-inner,
+body[data-skin="ucl"] .custom-intro-inner,
+body[data-skin="ucl"] .stats-card,
+body[data-skin="ucl"] .standings-rail,
+body[data-skin="ucl"] .pen-bar,
+body[data-skin="ucl"] .fc-goal-strip,
+body[data-skin="ucl"] .fc-event-banner,
+body[data-skin="ucl"] .lineup-slate,
+body[data-skin="ucl"] .strip-shell{border-radius:var(--skin-radius-lg);font-family:var(--skin-font);box-shadow:0 0 26px rgba(69,210,255,.2),0 18px 44px rgba(0,0,0,.45)}
+body[data-skin="ucl"] .scorebug{overflow:hidden;border:1px solid rgba(69,210,255,.35);backdrop-filter:blur(10px)}
+body[data-skin="ucl"] .sb-team,
+body[data-skin="ucl"] .sb-meta{backdrop-filter:blur(14px)}
+body[data-skin="ucl"] .sb-score{background:linear-gradient(180deg,#1438b8,#0b2ea8);color:#fff}
+body[data-skin="ucl"] .fc-goal-dock,
+body[data-skin="ucl"] .fc-card-event,
+body[data-skin="ucl"] .fc-sub-dock,
+body[data-skin="ucl"] .stats-card,
+body[data-skin="ucl"] .standings-rail,
+body[data-skin="ucl"] .pen-overlay,
+body[data-skin="ucl"] .custom-intro{animation-name:uclCinemaIn;animation-timing-function:cubic-bezier(0.22,0.61,0.36,1)}
+body[data-skin="ucl"] .fc-card,
+body[data-skin="ucl"] .custom-intro-inner,
+body[data-skin="ucl"] .lt-inner,
+body[data-skin="ucl"] .stats-card,
+body[data-skin="ucl"] .standings-rail,
+body[data-skin="ucl"] .pen-bar{background:var(--skin-card-bg);border:1px solid rgba(69,210,255,.28);backdrop-filter:blur(14px)}
+body[data-skin="ucl"] .fc-goal-word,
+body[data-skin="ucl"] .custom-intro-title,
+body[data-skin="ucl"] .lt-title,
+body[data-skin="ucl"] .stats-head h2,
+body[data-skin="ucl"] .bc-card-head,
+body[data-skin="ucl"] .pen-head,
+body[data-skin="ucl"] .lineup-id h2{font-family:Georgia,'Times New Roman',serif;letter-spacing:.12em}
+body[data-skin="ucl"] .sb-score,
+body[data-skin="ucl"] .stat-num,
+body[data-skin="ucl"] .pen-score-box,
+body[data-skin="ucl"] .goal-score,
+body[data-skin="ucl"] .fc-goal-score{font-family:'Avenir Next','Montserrat',system-ui,sans-serif}
+body[data-skin="ucl"] .player-plate{border-radius:999px;border:1px solid rgba(69,210,255,.28);box-shadow:0 0 16px rgba(69,210,255,.16)}
+body[data-skin="ucl"] .lineup-crest,
+body[data-skin="ucl"] .pen-crest,
+body[data-skin="ucl"] .md-crest,
+body[data-skin="ucl"] .sb-badge{box-shadow:0 0 0 2px rgba(69,210,255,.28),0 0 18px rgba(69,210,255,.2)}
+body[data-skin="ucl"] .replay-wipe::before{background:radial-gradient(circle at 50% 50%,rgba(69,210,255,.9),rgba(10,27,92,.95) 35%,#050f38 70%)}
+body[data-skin="ucl"] .stat-bar,
+body[data-skin="ucl"] .poss-bar{border-radius:999px;overflow:hidden}
+
+/* ---------------- Custom ---------------- */
+body[data-skin="custom"]{
+  --skin-radius:14px; --skin-radius-lg:22px; --skin-border-w:1px;
+  --skin-skew:0deg; --skin-counter-skew:0deg;
+  --skin-ease:cubic-bezier(0.16, 0.9, 0.22, 1);
+  --skin-dur:.45s;
+  --skin-shadow:0 18px 42px rgba(0,0,0,.5);
+  --skin-heading-track:.04em; --skin-heading-style:normal;
+  --skin-card-bg:linear-gradient(155deg,rgba(10,16,30,.96),rgba(4,7,16,.98));
+  --skin-anim-in:skinSlideUp;
+  --skin-font:system-ui,-apple-system,sans-serif;
+}
+body[data-skin="custom"] .scorebug,
+body[data-skin="custom"] .lt-inner,
+body[data-skin="custom"] .custom-intro-inner,
+body[data-skin="custom"] .stats-card,
+body[data-skin="custom"] .standings-rail,
+body[data-skin="custom"] .pen-bar,
+body[data-skin="custom"] .fc-goal-strip,
+body[data-skin="custom"] .fc-event-banner,
+body[data-skin="custom"] .lineup-slate,
+body[data-skin="custom"] .strip-shell{border-radius:var(--skin-radius-lg);font-family:var(--skin-font)}
+body[data-skin="custom"] .fc-goal-dock,
+body[data-skin="custom"] .fc-card-event,
+body[data-skin="custom"] .fc-sub-dock,
+body[data-skin="custom"] .stats-card,
+body[data-skin="custom"] .standings-rail,
+body[data-skin="custom"] .pen-overlay,
+body[data-skin="custom"] .custom-intro{animation-name:var(--skin-anim-in);animation-timing-function:var(--skin-ease)}
+body[data-skin="custom"] .sb-score{background:var(--skin-fg);color:color-mix(in srgb,var(--skin-bg) 80%,#000)}
+body[data-skin="custom"] .replay-wipe::before{background:linear-gradient(115deg,var(--skin-bg) 0%,var(--skin-accent) 50%,#040812 100%)}
 </style>
 </head>
 <body data-skin="pl">
@@ -4252,6 +4721,8 @@ function defaultState(){
     manager:{home:'',away:''},
     kitPattern:{home:'solid',away:'solid'},
     lineupView:'home',
+    lineupDisplayMode:'wave',
+    lineupCardStyle:'cards',
     autoUpdateLineup:true,
     eventAssets:{goalStinger:{home:'',away:''},competitionLogo:'',sponsorBug:{url:'',position:'top-right',scale:100,visible:false}},
     assetsConfig:{goalStingerUrl:'',sponsorBugUrl:'',sponsorPosition:'bottom-right',sponsorScale:100,sponsorVisible:false},
@@ -4460,24 +4931,14 @@ const esc = (s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 const fmtClock = (sec)=>{ const s=Math.max(0,Math.floor(Number(sec)||0)); return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; };
 const DEFAULT_ABBREV = {home:'HOM',away:'AWY'};
 const DEFAULT_TEAM_NAME = {home:'HOME TEAM',away:'AWAY TEAM'};
-const abbrev = (side)=>{
-  const explicit=String(state.abbreviations?.[side]||'').trim();
-  const name=String(state.teamNames?.[side]||state[side]?.name||'').trim();
-  const untouched=!explicit || explicit.toUpperCase()===DEFAULT_ABBREV[side];
-  const named=name && name.toUpperCase()!==DEFAULT_TEAM_NAME[side];
-  if(untouched && named){
-    const derived=name.replace(/[^A-Za-z0-9]/g,'').slice(0,3).toUpperCase();
-    if(derived) return derived;
-  }
-  return (explicit||DEFAULT_ABBREV[side]||'???').slice(0,3).toUpperCase();
-};
-const kit = (side)=>state.kitColors?.[side]||{primary:'#0b1f3a',secondary:'#fff'};
+const abbrev = (side)=>getTeam(side).code;
+const kit = (side)=>{ const t=getTeam(side); return { primary:t.primary, secondary:t.secondary }; };
 function badge(side,cls=''){
-  const logo=state.logos?.[side];
-  const c=kit(side);
-  return `<div class="${cls}" style="background:linear-gradient(145deg,${esc(c.primary)},${esc(c.secondary)})">${logo?`<img src="${esc(logo)}" alt="${esc(abbrev(side))} logo">`:esc(abbrev(side))}</div>`;
+  const t=getTeam(side);
+  const logo=t.logoUrl;
+  return `<div class="${cls}" style="background:linear-gradient(145deg,${esc(t.primary)},${esc(t.secondary)})">${logo?`<img src="${esc(logo)}" alt="${esc(t.code)} logo">`:esc(t.code)}</div>`;
 }
-function teamColor(side){ return kit(side).primary; }
+function teamColor(side){ return getTeam(side).primary; }
 const THEME_SKINS = {
   pl:{label:'Premier League', bg:'#37003c', fg:'#ffffff', accent:'#00ff85', accent2:'#e90052', scoreBg:'#f2f4f7', scoreFg:'#1a0b1f', metaBg:'#2a0030', sbShape:'18px', font:"'Avenir Next','Montserrat',system-ui,sans-serif"},
   laliga:{label:'LaLiga', bg:'#101f31', fg:'#ffffff', accent:'#ff4b44', accent2:'#ffd100', scoreBg:'#ff4b44', scoreFg:'#ffffff', metaBg:'#0c1824', sbShape:'6px', font:"'Trebuchet MS','Montserrat',system-ui,sans-serif"},
@@ -4488,7 +4949,9 @@ function applySkin(){
   const theme=state.activeTheme||'pl';
   const t=THEME_SKINS[theme]||THEME_SKINS.pl;
   const custom=state.skin||{};
-  document.body.dataset.skin = theme;
+  const prevSkin = document.body.dataset.skin;
+  const nextSkin = theme;
+  document.body.dataset.skin = nextSkin;
   const root=document.documentElement;
   root.style.setProperty('--skin-bg',custom.bg||t.bg);
   root.style.setProperty('--skin-fg',custom.fg||t.fg);
@@ -4501,14 +4964,55 @@ function applySkin(){
   root.style.setProperty('--sb-shape',t.sbShape);
   root.style.setProperty('--home',teamColor('home'));
   root.style.setProperty('--away',teamColor('away'));
+  // Optional Custom skin controls (corner/motion)
+  if(nextSkin === 'custom'){
+    const corner = custom.corner || 'modern';
+    const motion = custom.motion || 'balanced';
+    const radius = corner==='sharp' ? '4px' : (corner==='pill' ? '28px' : '14px');
+    const radiusLg = corner==='sharp' ? '8px' : (corner==='pill' ? '34px' : '22px');
+    const dur = motion==='snappy' ? '0.28s' : (motion==='cinematic' ? '0.62s' : '0.45s');
+    const ease = motion==='snappy' ? 'cubic-bezier(0.2,0.9,0.2,1)' : (motion==='cinematic' ? 'cubic-bezier(0.22,0.61,0.36,1)' : 'cubic-bezier(0.16,0.9,0.22,1)');
+    root.style.setProperty('--skin-radius', radius);
+    root.style.setProperty('--skin-radius-lg', radiusLg);
+    root.style.setProperty('--skin-dur', dur);
+    root.style.setProperty('--skin-ease', ease);
+  } else {
+    root.style.removeProperty('--skin-radius');
+    root.style.removeProperty('--skin-radius-lg');
+    root.style.removeProperty('--skin-dur');
+    root.style.removeProperty('--skin-ease');
+  }
+  // Force clean re-animation/re-mount when skin changes.
+  if(prevSkin && prevSkin !== nextSkin && typeof layerHtml === 'object'){
+    for(const k of Object.keys(layerHtml)) delete layerHtml[k];
+    // If OBS layers exist, clear them so next renderObs repaints with new skin classes/wording.
+    if(IS_OBS){
+      ['scorebug','channelbug','event','replay','wipe','grid','pens','lineup','stats','lowerthird','sponsor','sponsorbug','ticker'].forEach(name=>{
+        const id = name==='scorebug'?'#layer-scorebug'
+          : name==='channelbug'?'#layer-channelbug'
+          : name==='event'?'#layer-event'
+          : name==='replay'?'#layer-replay'
+          : name==='wipe'?'#layer-wipe'
+          : name==='grid'?'#layer-grid'
+          : name==='pens'?'#layer-pens'
+          : name==='lineup'?'#layer-lineup'
+          : name==='stats'?'#layer-stats'
+          : name==='lowerthird'?'#layer-lowerthird'
+          : name==='sponsor'?'#layer-sponsor'
+          : name==='sponsorbug'?'#layer-sponsorbug'
+          : '#layer-ticker';
+        const el=$(id); if(el) el.innerHTML='';
+      });
+    }
+  }
 }
 
 const FORMATIONS = {
-  '4-3-3': [[50,88],[18,72],[41,76],[59,76],[82,72],[25,52],[50,44],[75,52],[14,22],[50,26],[86,22]],
-  '4-2-3-1': [[50,88],[16,72],[41,76],[59,76],[84,72],[38,55],[62,55],[20,35],[50,38],[80,35],[50,16]],
-  '4-4-2': [[50,88],[15,72],[41,76],[59,76],[85,72],[15,45],[41,45],[59,45],[85,45],[38,20],[62,20]],
-  '3-5-2': [[50,88],[25,74],[50,78],[75,74],[12,45],[32,52],[50,40],[68,52],[88,45],[38,18],[62,18]],
-  '5-3-2': [[50,88],[12,72],[32,76],[50,80],[68,76],[88,72],[25,50],[50,44],[75,50],[38,18],[62,18]]
+  '4-3-3': [[50,89],[16,72],[39,76],[61,76],[84,72],[24,52],[50,46],[76,52],[16,22],[50,15],[84,22]],
+  '4-2-3-1': [[50,89],[16,72],[39,76],[61,76],[84,72],[36,56],[64,56],[18,36],[50,39],[82,36],[50,15]],
+  '4-4-2':   [[50,89],[15,72],[39,76],[61,76],[85,72],[16,45],[40,45],[60,45],[84,45],[37,19],[63,19]],
+  '3-5-2':   [[50,89],[25,75],[50,79],[75,75],[12,46],[32,52],[50,41],[68,52],[88,46],[37,18],[63,18]],
+  '5-3-2':   [[50,89],[12,72],[32,76],[50,80],[68,76],[88,72],[25,50],[50,44],[75,50],[37,18],[63,18]]
 };
 
 /* ---------------- Roster + graphics helpers ---------------- */
@@ -4516,6 +5020,37 @@ const KIT_PATTERNS = new Set(['solid','stripes','hoops','halves']);
 let jerseySeq = 0;
 const layerHtml = {};
 const minuteNow = ()=>`${Math.floor((Number(state.clockSeconds)||0)/60)+1}'`;
+
+const SKIN_META = {
+  pl:     { label: 'Premier League',   goalWord: 'GOAL!',  leagueTag: 'PREMIER LEAGUE',   subLabel: 'SUBSTITUTION' },
+  laliga: { label: 'LaLiga',           goalWord: '¡GOL!',  leagueTag: 'LALIGA EA SPORTS', subLabel: 'CAMBIO' },
+  ucl:    { label: 'Champions League', goalWord: 'GOAL!',  leagueTag: 'CHAMPIONS LEAGUE', subLabel: 'SUBSTITUTION' },
+  custom: { label: 'Custom League',    goalWord: 'GOAL!',  leagueTag: 'LIVE BROADCAST',   subLabel: 'SUBSTITUTION' },
+};
+
+function skinMeta(){ return SKIN_META[state.activeTheme || 'pl'] || SKIN_META.pl; }
+
+// Single source of truth for team display data. Never falls back away->home.
+function getTeam(side){
+  const s = side === 'away' ? 'away' : 'home';
+  const team = (state && isObj(state[s])) ? state[s] : {};
+  const defName = s === 'home' ? 'HOME TEAM' : 'AWAY TEAM';
+  const defAbbr = s === 'home' ? 'HOM' : 'AWY';
+  const name = String(team.name || state.teamNames?.[s] || defName);
+  const explicit = String(team.abbr || state.abbreviations?.[s] || '').trim();
+  const untouched = !explicit || explicit.toUpperCase() === defAbbr;
+  const named = name.trim() && name.trim().toUpperCase() !== defName;
+  let code = explicit || defAbbr;
+  if (untouched && named) {
+    const derived = name.replace(/[^A-Za-z0-9]/g,'').slice(0,3).toUpperCase();
+    if (derived) code = derived;
+  }
+  code = String(code).slice(0,3).toUpperCase();
+  const primary = String(team.primaryColor || state.kitColors?.[s]?.primary || (s==='home' ? '#0b1f3a' : '#c8102e'));
+  const secondary = String(team.secondaryColor || state.kitColors?.[s]?.secondary || '#ffffff');
+  const logoUrl = String(team.logoUrl || state.logos?.[s] || '');
+  return { side:s, name, code, primary, secondary, logoUrl, kit:{ primary, secondary } };
+}
 
 function formationFor(side){
   return String(state[side]?.formation || state.lineupFormation?.[side] || '4-3-3');
@@ -4652,10 +5187,8 @@ function scaleObs(){
 function gfxScorebug() {
   const sc = state.scores || {};
   const stop = Number(state.stoppageTime) || 0;
-  const homeCode = abbrev('home');
-  const awayCode = abbrev('away');
-  const homeName = state.teamNames?.home || state.home?.name || homeCode;
-  const awayName = state.teamNames?.away || state.away?.name || awayCode;
+  const home = getTeam('home');
+  const away = getTeam('away');
   const homeCards = Number(state.stats?.yellowCards?.home || 0) + Number(state.stats?.redCards?.home || 0);
   const awayCards = Number(state.stats?.yellowCards?.away || 0) + Number(state.stats?.redCards?.away || 0);
   const ticks = (n) => n > 0 ? Array.from({ length: Math.min(n, 5) }, () => '<i class="sb-card-tick"></i>').join('') : '';
@@ -4665,21 +5198,21 @@ function gfxScorebug() {
     <div class="sb-team home">
       ${badge('home', 'sb-badge')}
       <div class="sb-info">
-        <div class="sb-code">${esc(homeCode)}</div>
-        <div class="sb-name">${esc(homeName)}</div>
+        <div class="sb-code">${esc(home.code)}</div>
+        <div class="sb-name">${esc(home.name || home.code)}</div>
         <div class="sb-cards">${ticks(homeCards)}</div>
       </div>
-      <div class="sb-kit"><i style="background:${esc(kit('home').primary)}"></i><i style="background:${esc(kit('home').secondary)}"></i></div>
+      <div class="sb-kit"><i style="background:${esc(home.primary)}"></i><i style="background:${esc(home.secondary)}"></i></div>
     </div>
     <div class="sb-score"><span>${esc(sc.home ?? 0)}</span><span class="dash">-</span><span>${esc(sc.away ?? 0)}</span></div>
     <div class="sb-team away">
       ${badge('away', 'sb-badge')}
       <div class="sb-info">
-        <div class="sb-code">${esc(awayCode)}</div>
-        <div class="sb-name">${esc(awayName)}</div>
+        <div class="sb-code">${esc(away.code)}</div>
+        <div class="sb-name">${esc(away.name || away.code)}</div>
         <div class="sb-cards">${ticks(awayCards)}</div>
       </div>
-      <div class="sb-kit"><i style="background:${esc(kit('away').primary)}"></i><i style="background:${esc(kit('away').secondary)}"></i></div>
+      <div class="sb-kit"><i style="background:${esc(away.primary)}"></i><i style="background:${esc(away.secondary)}"></i></div>
     </div>
     <div class="sb-meta">
       ${channelLogo}
@@ -4754,21 +5287,22 @@ function fcCardHtml(player, side, roleClass, tagText) {
 
 function gfxGoal(g) {
   const side = g.side === 'away' ? 'away' : 'home';
-  const c = kit(side);
+  const t = getTeam(side);
+  const meta = skinMeta();
   const sc = state.scores || {};
   const p = displayPlayer(g.player, 'SCORER');
   const min = g.minute || minuteNow();
   return `
     <div class="gfx fc-dock fc-goal-dock${overlayExitClass('goal')}"
-         style="--team:${esc(c.primary)};--team2:${esc(c.secondary)}">
+         style="--team:${esc(t.primary)};--team2:${esc(t.secondary)}">
       <div style="position:relative">
         ${fcCardHtml(g.player, side, 'is-goal', 'GOAL SCORER')}
         <div class="fc-min-pill">${esc(min)}</div>
       </div>
       <div class="fc-goal-strip">
         <div>
-          <div class="fc-goal-word">GOAL!</div>
-          <div class="fc-event-detail">${esc(state.teamNames?.[side] || abbrev(side))} · #${esc(p.num || '—')} ${esc(p.name)}${g.assist ? ` · Assist: ${esc(g.assist)}` : ''}</div>
+          <div class="fc-goal-word">${esc(meta.goalWord)}</div>
+          <div class="fc-event-detail">${esc(t.name || t.code)} · #${esc(p.num || '—')} ${esc(p.name)}${g.assist ? ` · Assist: ${esc(g.assist)}` : ''}</div>
         </div>
         <div class="fc-goal-score">
           <span>${esc(sc.home ?? 0)}</span>
@@ -4809,19 +5343,42 @@ function subChanges(s){
 }
 function gfxSub(s) {
   const side = s.side === 'away' ? 'away' : 'home';
-  const c = kit(side);
+  const t = getTeam(side);
+  const meta = skinMeta();
   const changes = subChanges(s);
-  const first = changes[0] || { out: { name: 'OUT' }, in: { name: 'IN' } };
   const min = s.minute || minuteNow();
+  const total = Math.max(1, changes.length);
+  // Show all up to 3 changes as compact pairs (no silent drops). If more than 1, cycle via CSS.
+  const rows = (changes.length ? changes : [{ out:{name:'OUT'}, in:{name:'IN'} }]).slice(0,3).map((ch, i) => {
+    const outP = displayPlayer(ch.out,'Outgoing');
+    const inP = displayPlayer(ch.in,'Incoming');
+    const badgeCount = total > 1 ? `<span class="fc-sub-count">${i+1}/${total}</span>` : '';
+    return `
+      <div class="fc-sub-row" style="--sub-i:${i};--sub-total:${total}">
+        <div class="fc-sub-person out">
+          <span class="fc-sub-role">OUT</span>
+          <span class="fc-sub-num">#${esc(outP.num||'—')}</span>
+          <span class="fc-sub-name">${esc(outP.name)}</span>
+        </div>
+        <div class="fc-sub-mid">${badgeCount}<span class="fc-swap-arrows">⇄</span><span class="fc-swap-min">${esc(min)}</span></div>
+        <div class="fc-sub-person in">
+          <span class="fc-sub-role">IN</span>
+          <span class="fc-sub-num">#${esc(inP.num||'—')}</span>
+          <span class="fc-sub-name">${esc(inP.name)}</span>
+        </div>
+      </div>`;
+  }).join('');
   return `
-    <div class="gfx fc-dock fc-sub-dock${overlayExitClass('substitution')}"
-         style="--team:${esc(c.primary)};--team2:${esc(c.secondary)}">
-      ${fcCardHtml(first.out, side, 'is-out', 'OFF · SUB OUT')}
-      <div class="fc-swap-bridge">
-        <div class="fc-swap-arrows">⇄</div>
-        <div class="fc-swap-min">${esc(min)}</div>
+    <div class="gfx fc-dock fc-sub-dock${overlayExitClass('substitution')} ${total>1?'is-multi':''}"
+         style="--team:${esc(t.primary)};--team2:${esc(t.secondary)};--sub-total:${total}">
+      <div class="fc-sub-slate">
+        <div class="fc-sub-head">
+          <span class="fc-sub-kicker">${esc(meta.subLabel)}</span>
+          <span class="fc-sub-team">${esc(t.name || t.code)}</span>
+          ${total>1?`<span class="fc-sub-count-pill">${total} CHANGES</span>`:''}
+        </div>
+        <div class="fc-sub-rows">${rows}</div>
       </div>
-      ${fcCardHtml(first.in, side, 'is-in', 'ON · SUB IN')}
     </div>`;
 }
 function gfxLowerThird(lt){
@@ -4976,9 +5533,11 @@ function gfxPenalties() {
   const active = !!(pen.visible || state.activeOverlayTriggers?.penalties);
   if (!active) return '';
   const st = computePenaltyStatus(pen);
+  const home = getTeam('home');
+  const away = getTeam('away');
   const badgeCls = st.winner ? 'is-won' : (st.isSudden ? 'is-sudden' : '');
   const badgeTxt = st.winner
-    ? `${abbrev(st.winner)} WINS`
+    ? `${esc((st.winner==='away'?away.code:home.code))} WINS`
     : (st.isSudden ? `SUDDEN DEATH · ROUND ${st.round}` : `ROUND ${st.round} · BEST OF 5`);
 
   return `<div class="gfx pen-overlay${overlayExitClass('penalties')}">
@@ -4992,8 +5551,8 @@ function gfxPenalties() {
           <div class="pen-team-row">
             ${badge('home', 'pen-crest')}
             <div>
-              <div class="pen-code">${esc(abbrev('home'))}</div>
-              <div class="pen-name">${esc(state.teamNames?.home || 'HOME')}</div>
+              <div class="pen-code">${esc(home.code)}</div>
+              <div class="pen-name">${esc(home.name || 'HOME')}</div>
             </div>
           </div>
           <div class="pen-dots">${renderPenDots(st.h, st.totalSlots, pen.turn === 'home', st.winner)}</div>
@@ -5009,8 +5568,8 @@ function gfxPenalties() {
           <div class="pen-team-row">
             ${badge('away', 'pen-crest')}
             <div>
-              <div class="pen-code">${esc(abbrev('away'))}</div>
-              <div class="pen-name">${esc(state.teamNames?.away || 'AWAY')}</div>
+              <div class="pen-code">${esc(away.code)}</div>
+              <div class="pen-name">${esc(away.name || 'AWAY')}</div>
             </div>
           </div>
           <div class="pen-dots">${renderPenDots(st.a, st.totalSlots, pen.turn === 'away', st.winner)}</div>
@@ -5090,8 +5649,11 @@ function gfxGridLayer(){
 
 function gfxMatchdayIntro(lt = {}) {
   const logo = state.eventAssets?.competitionLogo || lt.logoUrl || '';
+  const home = getTeam('home');
+  const away = getTeam('away');
+  const meta = skinMeta();
   return `<div class="gfx matchday-slate${overlayExitClass('matchday')}">
-    <div class="md-comp">${logo ? `<img src="${esc(logo)}" alt="">` : ''}${esc(lt.sub || 'CHAMPIONS LEAGUE')}</div> <div class="md-teams"> <div class="md-side">${badge('home', 'md-crest')}<div class="md-name">${esc(state.teamNames?.home || 'HOME')}</div></div> <div class="md-vs">VS</div> <div class="md-side">${badge('away', 'md-crest')}<div class="md-name">${esc(state.teamNames?.away || 'AWAY')}</div></div> </div> <div class="md-venue">${esc(lt.venue || 'STADIUM')}${lt.kickoff ? ` · KO ${esc(lt.kickoff)}` : ''}</div>
+    <div class="md-comp">${logo ? `<img src="${esc(logo)}" alt="">` : ''}${esc(lt.sub || meta.leagueTag || 'CHAMPIONS LEAGUE')}</div> <div class="md-teams"> <div class="md-side">${badge('home', 'md-crest')}<div class="md-name">${esc(home.name || home.code)}</div></div> <div class="md-vs">VS</div> <div class="md-side">${badge('away', 'md-crest')}<div class="md-name">${esc(away.name || away.code)}</div></div> </div> <div class="md-venue">${esc(lt.venue || 'STADIUM')}${lt.kickoff ? ` · KO ${esc(lt.kickoff)}` : ''}</div>
   </div>`;
 }
 
@@ -5183,18 +5745,47 @@ function waveInfo(p, i) {
 
 function lineupPlayers(side) {
   const players = roster(side);
+  const c = kit(side);
   const pattern = patternFor(side);
   const rowCounts = { 'wave-gk': 0, 'wave-def': 0, 'wave-mid': 0, 'wave-fwd': 0 };
+  const style = state.lineupCardStyle === 'jerseys' ? 'jerseys' : 'cards';
+
   return players.map((p, i) => {
     const num = p.num || i + 1;
     const name = p.name || 'Player';
-    const w = waveInfo(p, i);
-    const stagger = (rowCounts[w.cls]++) * 65;
-    const delay = w.base + stagger;
-    const cards = p.red ? '<i class="card-indicator red"></i>' : (p.yellow ? '<i class="card-indicator yellow"></i>' : '');
-    return `<div class="pitch-player ${w.cls}" style="left:${p.x}%;top:${p.y}%;--i:${i};--wave-delay:${delay}ms">
+    const pos = p.pos || '';
+    const photo = p.photo || p.img || p.image || '';
+    const w = typeof waveInfo === 'function' ? waveInfo(p, i) : { cls: 'wave-mid', base: 400 };
+    const delay = w.base + (rowCounts[w.cls]++) * 65;
+    const cardIcon = p.red
+      ? '<i class="card-indicator red" style="width:6px;height:9px;margin:0"></i>'
+      : (p.yellow ? '<i class="card-indicator yellow" style="width:6px;height:9px;margin:0"></i>' : '');
+
+    if (style === 'jerseys') {
+      const cards = p.red ? '<i class="card-indicator red"></i>' : (p.yellow ? '<i class="card-indicator yellow"></i>' : '');
+      return `<div class="pitch-player ${w.cls}" style="left:${p.x}%;top:${p.y}%;--i:${i};--wave-delay:${delay}ms">
       <div class="jersey-wrap">${jerseySvg(side, num, pattern, i)}</div>
       <div class="player-plate">#${esc(num)} ${esc(name)}${p.captain ? '<b class="captain">(C)</b>' : ''}${cards}</div>
+    </div>`;
+    }
+
+    const capIcon = p.captain ? '<b class="fc-mini-cap">C</b>' : '';
+    return `<div class="pitch-player ${w.cls}" style="left:${p.x}%;top:${p.y}%;--i:${i};--wave-delay:${delay}ms;--team:${esc(c.primary)};--team2:${esc(c.secondary)}">
+      <div class="fc-mini-card">
+        <div class="fc-mini-top">
+          <div class="fc-mini-pos">${esc(pos || 'XI')}</div>
+          ${badge(side, 'fc-mini-crest')}
+        </div>
+        <div class="fc-mini-body">
+          ${photo
+            ? `<img class="fc-mini-photo" src="${esc(photo)}" alt="">`
+            : `<div class="fc-mini-sil">${esc(num)}</div>`}
+        </div>
+        <div class="fc-mini-plate">
+          <div class="fc-mini-name">${esc(name)}</div>
+        </div>
+        ${(capIcon || cardIcon) ? `<div class="fc-mini-tags">${capIcon}${cardIcon}</div>` : ''}
+      </div>
     </div>`;
   }).join('');
 }
@@ -5203,26 +5794,27 @@ function benchRows(side){
     || '<div class="bench-row empty">No substitutes listed</div>';
 }
 function lineupTeam(side, compact = false) {
-  const c = kit(side);
-  const league = state.activeTheme === 'laliga' ? 'LALIGA' : state.activeTheme === 'ucl' ? 'CHAMPIONS LEAGUE' : 'PREMIER LEAGUE';
+  const t = getTeam(side);
+  const meta = skinMeta();
+  const league = meta.leagueTag || t.name;
   const coach = managerName(side);
-  return `<section class="team-panel${compact ? ' compact' : ''}" style="--team:${esc(c.primary)};--team2:${esc(c.secondary)}">
+  return `<section class="team-panel${compact ? ' compact' : ''}" style="--team:${esc(t.primary)};--team2:${esc(t.secondary)}">
     <header class="lineup-head">
       <div class="lineup-id">${badge(side, 'lineup-crest')}<div>
-        <h2>${esc(state.teamNames?.[side] || state[side]?.name || abbrev(side))}</h2>
-        <span>${esc(abbrev(side))} · ${league}</span>
+        <h2>${esc(t.name || t.code)}</h2>
+        <span>${esc(t.code)} · ${esc(league)}</span>
       </div></div>
       <div class="formation-pill">${esc(formationFor(side))} FORMATION</div>
     </header>
     <div class="lineup-body">
       <div class="pitch-wrap"><div class="pitch-3d">
         ${pitchMarks()}
-        <div class="pitch-side-label">${esc(abbrev(side))}</div>
+        <div class="pitch-side-label">${esc(t.code)}</div>
         <div class="pitch-players">${lineupPlayers(side)}</div>
       </div></div>
       <aside class="subs-column">
         <h4>Substitutes &amp; Staff</h4>
-        <div class="subs-sub">${esc(abbrev(side))} bench</div>
+        <div class="subs-sub">${esc(t.code)} bench</div>
         <div class="bench-list">${benchRows(side)}</div>
         <div class="manager-bar"><span>Head coach</span><strong>${esc(coach || 'TBD')}</strong></div>
       </aside>
@@ -5253,6 +5845,134 @@ function gfxLineup(){
   return `<div class="gfx lineup-overlay show mode-${view}${overlayExitClass('lineup')}" style="--team:${esc(c.primary)};--team2:${esc(c.secondary)}">
     <div class="lineup-slate">${lineupTeam(view)}</div>
   </div>`;
+}
+
+/* PL Showcase (multi-slide) - separate from Wave Pitch gfxLineup() */
+let showcaseTimer = null;
+function groupSquadByLine(side){
+  const xi = roster(side);
+  const gk = [], def = [], mid = [], fwd = [];
+  xi.forEach((p,i)=>{
+    const pos = String(p.pos||'').toUpperCase();
+    if (pos==='GK' || i===0) gk.push(p);
+    else if (/CB|RB|LB|RWB|LWB|WB|DF/.test(pos) || p.y >= 65) def.push(p);
+    else if (/DM|CM|AM|RM|LM|WM|MF/.test(pos) || p.y >= 35) mid.push(p);
+    else fwd.push(p);
+  });
+  return { gk, def, mid, fwd, xi };
+}
+function plHeroCard(p,i){
+  const num = p.num || i + 1;
+  const name = p.name || 'Player';
+  const pos = String(p.pos || 'XI').toUpperCase();
+  const cap = p.captain ? ' (C)' : '';
+  return `<div class="pl-hero-card" style="--i:${i}">
+    <div class="pl-hero-num">${esc(num)}</div>
+    <div class="pl-hero-center"><span class="big-num">${esc(num)}</span></div>
+    <div class="pl-hero-foot">
+      <div class="pl-hero-pos">${esc(pos)}${cap}</div>
+      <div class="pl-hero-name">${esc(name)}</div>
+    </div>
+  </div>`;
+}
+function gfxLineupShowcase(cfg){
+  if(!cfg || !cfg.active) return '';
+  const side = cfg.side === 'away' ? 'away' : 'home';
+  const step = Number(cfg.step) || 0;
+  const c = kit(side);
+  const g = groupSquadByLine(side);
+  const code = abbrev(side);
+  const teamName = state.teamNames?.[side] || getTeam(side).name || code;
+  const coach = managerName(side) || 'Head Coach TBD';
+
+  let body = '';
+  let railLabel = '';
+  if(step === 0){
+    body = `<div class="pl-stage"><div class="pl-intro-wrap">
+      <div class="pl-hero-card" style="height:640px;max-width:440px;--i:0">
+        <div class="pl-hero-pos">MANAGER</div>
+        <div class="pl-hero-center"><span style="font-size:120px;opacity:.18">👔</span></div>
+        <div class="pl-hero-foot">
+          <div class="pl-hero-pos">${esc(teamName)}</div>
+          <div class="pl-hero-name">${esc(coach)}</div>
+        </div>
+      </div>
+      <div class="pl-intro-right">
+        ${Array.from({length:5},()=>`<div class="pl-intro-repeat">${esc(code)}</div>`).join('')}
+        <div class="pl-intro-maincode">${esc(code)}</div>
+      </div>
+    </div></div>`;
+  } else if(step >= 1 && step <= 4){
+    const map=[null,{label:'Goalkeeper',list:g.gk},{label:'Defenders',list:g.def},{label:'Midfielders',list:g.mid},{label:'Forwards',list:g.fwd}];
+    railLabel = map[step].label;
+    const list = map[step].list.length ? map[step].list : (step===1 ? roster(side).slice(0,1) : []);
+    body = `<div class="pl-stage"><div class="pl-card-row">${list.map(plHeroCard).join('') || `<div class="pl-hero-card"><div class="pl-hero-foot"><div class="pl-hero-pos">${esc(railLabel)}</div><div class="pl-hero-name">No players listed</div></div></div>`}</div></div>`;
+  } else {
+    const cards = g.xi.map((p,i)=>`
+      <div class="pl-ov-card" style="left:${Number.isFinite(Number(p.x))?p.x:50}%;top:${Number.isFinite(Number(p.y))?p.y:50}%">
+        <div class="pl-ov-num">${esc(p.num||i+1)}</div>
+        <div class="pl-ov-pos">${esc(String(p.pos||'XI').toUpperCase())}</div>
+        <div class="pl-ov-name">${esc(p.name||'Player')}</div>
+      </div>`).join('');
+    body = `<div class="pl-overview">
+      <aside class="pl-overview-subs">
+        <h3>Substitutes</h3>
+        <div class="bench-list">${benchRows(side)}</div>
+        <div class="manager-bar"><span>Head Coach</span><strong>${esc(coach)}</strong></div>
+      </aside>
+      <div class="pl-overview-pitch">
+        <svg class="pl-pitch-lines" viewBox="0 0 1000 700" preserveAspectRatio="none">
+          <!-- Halfway line & center circle -->
+          <line x1="0" y1="350" x2="1000" y2="350" stroke="rgba(255,255,255,0.52)" stroke-width="3"/>
+          <circle cx="500" cy="350" r="86" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="3"/>
+          <circle cx="500" cy="350" r="5" fill="rgba(255,255,255,0.75)"/>
+          <!-- Top penalty box & 6-yard box -->
+          <rect x="240" y="0" width="520" height="128" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="3"/>
+          <rect x="370" y="0" width="260" height="48" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="3"/>
+          <!-- Bottom penalty box & 6-yard box -->
+          <rect x="240" y="572" width="520" height="128" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="3"/>
+          <rect x="370" y="652" width="260" height="48" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="3"/>
+        </svg>
+        ${cards}
+      </div>
+    </div>`;
+  }
+
+  const rail = (step>=1 && step<=4)
+    ? `<div class="pl-rail">${badge(side,'pl-rail-crest')}<div class="pl-rail-label">${esc(railLabel)}</div></div>`
+    : '';
+  return `<div class="gfx pl-showcase${overlayExitClass('lineup')}" style="--team:${esc(c.primary)};--team2:${esc(c.secondary)};--accent:${esc(c.primary)}">
+    <div class="pl-wipe" data-step="${step}"></div>
+    ${body}
+    ${rail}
+  </div>`;
+}
+function startLineupShowcase(side='home'){
+  clearInterval(showcaseTimer);
+  let step = 0;
+  const push = ()=>sync.update({activeOverlayTriggers:{lineupShowcase:{active:true,side,step}}});
+  push();
+  showcaseTimer = setInterval(()=>{
+    step++;
+    if(step>5){ clearInterval(showcaseTimer); showcaseTimer=null; return; }
+    push();
+  }, 2600);
+}
+function stopLineupShowcase(){
+  clearInterval(showcaseTimer);
+  showcaseTimer = null;
+  sync.update({activeOverlayTriggers:{lineupShowcase:null}});
+}
+function resetLineupShowcase(){ /* legacy no-op for old calls */ }
+function ensureLineupShowcase(){ /* legacy no-op for old calls */ }
+function gfxLineupLayer(){
+  const view=lineupViewResolved();
+  if(!view) return '';
+  // Comparison/both always uses side-by-side pitch view.
+  if(view === 'both') return gfxLineup();
+  const scCfg = state.activeOverlayTriggers?.lineupShowcase;
+  if((state.lineupStyle === 'showcase' || state.lineupDisplayMode === 'showcase') && scCfg?.active) return gfxLineupShowcase(scCfg);
+  return gfxLineup();
 }
 function statValue(side,key){
   const s=state.stats||{}; const v=s[key]?.[side];
@@ -5286,8 +6006,8 @@ function gfxStats() {
   const p = s.possession || { home: 50, away: 50 };
   const ph = Math.max(0, Math.min(100, Number(p.home) || 0));
   const pa = Math.max(0, Math.min(100, 100 - ph));
-  const homeName = state.teamNames?.home || state.home?.name || abbrev('home');
-  const awayName = state.teamNames?.away || state.away?.name || abbrev('away');
+  const home = getTeam('home');
+  const away = getTeam('away');
   const rows = [
     statBarRow('Shots', 'shots'),
     statBarRow('On Target', 'shotsOnTarget'),
@@ -5298,14 +6018,14 @@ function gfxStats() {
   return `<div class="gfx stats-overlay show"><div class="stats-card">
     <div class="stats-head"><h2>Match Stats</h2><span class="pill">${esc(state.period || 'LIVE')}</span></div>
     <div class="stats-teams">
-      <span class="stats-team-label"><i class="stats-team-dot" style="background:${esc(teamColor('home'))}"></i>${esc(abbrev('home'))} · ${esc(homeName)}</span>
-      <span class="stats-team-label">${esc(awayName)} · ${esc(abbrev('away'))}<i class="stats-team-dot" style="background:${esc(teamColor('away'))}"></i></span>
+      <span class="stats-team-label"><i class="stats-team-dot" style="background:${esc(home.primary)}"></i>${esc(home.code)} · ${esc(home.name)}</span>
+      <span class="stats-team-label">${esc(away.name)} · ${esc(away.code)}<i class="stats-team-dot" style="background:${esc(away.primary)}"></i></span>
     </div>
     <div class="stats-poss">
       <span>${esc(ph)}%</span>
       <div class="poss-bar">
-        <div class="poss-home" style="width:${ph}%;background:${esc(teamColor('home'))}"></div>
-        <div class="poss-away" style="width:${pa}%;background:${esc(teamColor('away'))}"></div>
+        <div class="poss-home" style="width:${ph}%;background:${esc(home.primary)}"></div>
+        <div class="poss-away" style="width:${pa}%;background:${esc(away.primary)}"></div>
       </div>
       <span>${esc(pa)}%</span>
     </div>
@@ -5401,7 +6121,11 @@ function renderObs(){
   setGfxLayer('wipe','#layer-wipe',gfxWipeLayer());
   setGfxLayer('grid','#layer-grid',gfxGridLayer());
   setGfxLayer('pens','#layer-pens',(state.penalties?.visible || state.activeOverlayTriggers?.penalties) ? gfxPenalties() : '');
-  setGfxLayer('lineup','#layer-lineup',gfxLineup());
+  const scCfg = state.activeOverlayTriggers?.lineupShowcase;
+  const lineupHtml = ((state.lineupStyle === 'showcase' || state.lineupDisplayMode === 'showcase') && scCfg?.active && lineupViewResolved() !== 'both')
+    ? gfxLineupShowcase(scCfg)
+    : gfxLineup();
+  setGfxLayer('lineup', '#layer-lineup', lineupHtml);
   setGfxLayer('stats','#layer-stats',gfxStats());
   setGfxLayer('lowerthird','#layer-lowerthird',gfxLowerThirdLayer());
   setGfxLayer('sponsor','#layer-sponsor',gfxSponsorBug());
@@ -5570,6 +6294,21 @@ function directorTemplate(){
             <div class="field"><label>Home formation</label><select id="formation-home">${formationOptions()}</select></div>
             <div class="field"><label>Away formation</label><select id="formation-away">${formationOptions()}</select></div>
           </div>
+          <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:10px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid var(--line)">
+            <div>
+              <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Lineup Presentation Mode</strong>
+              <div class="tiny muted">Switch between single-screen Wave Pitch or multi-slide PL Showcase.</div>
+            </div>
+            <div class="row" style="gap:6px">
+              <button class="btn sm" id="lineup-style-pitch" data-lineup-style="pitch">🏟 Wave Pitch</button>
+              <button class="btn sm" id="lineup-style-showcase" data-lineup-style="showcase">🎬 PL Showcase</button>
+            </div>
+          </div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field"><label>Pitch graphic style</label><select id="lineup-card-style"><option value="cards">EA FC cards</option><option value="jerseys">Jerseys</option></select></div>
+            <div class="field"><label>Lineup display mode</label><select id="lineup-display-mode"><option value="wave">Wave Pitch (single screen)</option><option value="showcase">PL Showcase (multi-slide)</option></select></div>
+          </div>
+          <div class="tiny muted" style="margin-top:6px">"Both XI / Comparison" always uses the side-by-side pitch view. Showcase mode applies to single-team Home/Away lineup displays.</div>
           <div class="sep"></div>
           <div class="lineup-editor">${lineupEditor('home')}${lineupEditor('away')}</div>
           <div class="sep"></div>
@@ -5753,6 +6492,25 @@ function directorTemplate(){
             <div class="field"><label>Accent</label><input type="color" id="skin-accent" value="#4cc9ff"></div>
             <div class="field"><label>Accent 2</label><input type="color" id="skin-accent2" value="#ffcf5a"></div>
           </div>
+          <div class="sep"></div>
+          <h3>Custom geometry & motion</h3>
+          <div class="grid2">
+            <div class="field"><label>Corner style</label>
+              <select id="skin-corner">
+                <option value="sharp">Sharp</option>
+                <option value="modern" selected>Modern</option>
+                <option value="pill">Pill</option>
+              </select>
+            </div>
+            <div class="field"><label>Motion feel</label>
+              <select id="skin-motion">
+                <option value="snappy">Snappy</option>
+                <option value="balanced" selected>Balanced</option>
+                <option value="cinematic">Cinematic</option>
+              </select>
+            </div>
+          </div>
+          <div class="tiny muted" style="margin-top:8px">Corner style and motion apply live to the Custom skin (and can be previewed by switching to Custom).</div>
         </section>
       </div>
     </div>
@@ -5886,6 +6644,10 @@ function renderDirector(){
   renderCmsAssetLibrary(); renderCmsTemplates(); renderCmsCardPreview();
   renderGcEditor(); renderGgElementEditor();
   $$('[data-lineup-view]').forEach(b=>b.classList.toggle('active',b.dataset.lineupView===(state.lineupView||'home')));
+  const lcs=$('#lineup-card-style'); if(lcs && document.activeElement!==lcs) lcs.value=state.lineupCardStyle==='jerseys'?'jerseys':'cards';
+  const ldm=$('#lineup-display-mode'); if(ldm && document.activeElement!==ldm) ldm.value=state.lineupDisplayMode==='showcase'?'showcase':'wave';
+  const ls = state.lineupDisplayMode==='showcase' ? 'showcase' : 'pitch';
+  $$('[data-lineup-style]').forEach(b=>b.classList.toggle('active', b.dataset.lineupStyle===ls));
   const autoUpdate=$('#auto-update-lineup'); if(autoUpdate) autoUpdate.checked=state.autoUpdateLineup!==false;
   $$('[data-stat]').forEach(el=>{ const v=state.stats?.[el.dataset.stat]?.[el.dataset.side]; if(document.activeElement!==el) el.value=v??0; });
   $$('[data-lineup]').forEach(container=>{
@@ -5918,6 +6680,8 @@ function renderDirector(){
     const current=state.skin?.[key]||el.value;
     if(/^#[0-9a-f]{6}$/i.test(current)) el.value=current;
   });
+  const cornerEl=$('#skin-corner'); if(cornerEl && document.activeElement!==cornerEl) cornerEl.value=state.skin?.corner||'modern';
+  const motionEl=$('#skin-motion'); if(motionEl && document.activeElement!==motionEl) motionEl.value=state.skin?.motion||'balanced';
 }
 
 /* ============================================================
@@ -5968,6 +6732,10 @@ function renderPhone(){
   const ct=$('#phone-clock-toggle'); if(ct) ct.textContent=state.clockRunning?'Pause clock':'Start clock';
   set('#phone-period',`Period: ${state.period||'1ST'}`);
   $$('[data-lineup-view]').forEach(b=>b.classList.toggle('active',b.dataset.lineupView===(state.lineupView||'home')));
+  const lcs=$('#lineup-card-style'); if(lcs && document.activeElement!==lcs) lcs.value=state.lineupCardStyle==='jerseys'?'jerseys':'cards';
+  const ldm=$('#lineup-display-mode'); if(ldm && document.activeElement!==ldm) ldm.value=state.lineupDisplayMode==='showcase'?'showcase':'wave';
+  const ls = state.lineupDisplayMode==='showcase' ? 'showcase' : 'pitch';
+  $$('[data-lineup-style]').forEach(b=>b.classList.toggle('active', b.dataset.lineupStyle===ls));
 }
 
 /* ============================================================
@@ -6095,9 +6863,10 @@ function triggerBroadcastOverlay(kind){
 }
 function clearOverlays(){
   clearTimeout(lineupHideTimer); lineupHideTimer=null;
+  stopLineupShowcase();
   sync.update({
     activeOverlay:null,
-    activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,matchday:null,referee:null,fixtures:null,form:null,standings:null,lineup:false,stats:false,scoreboard:state.activeOverlayTriggers?.scoreboard!==false},
+    activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,matchday:null,referee:null,fixtures:null,form:null,standings:null,lineup:false,lineupShowcase:false,stats:false,scoreboard:state.activeOverlayTriggers?.scoreboard!==false},
     activeOverlays:{scoreboard:state.activeOverlayTriggers?.scoreboard!==false,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:false,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null},
     ticker:{...(state.ticker||{}),visible:false},
     lineupView: state.lineupView || 'home'
@@ -6665,22 +7434,23 @@ function lineupViewNow(){
 }
 function hideLineup(force=false){
   const flag=state.activeOverlayTriggers?.lineup;
+  stopLineupShowcase();
   if(!flag && !force) {
     // still ensure normalized clear
-    sync.update({activeOverlayTriggers:{lineup:false},activeOverlays:{lineup:null}});
+    sync.update({activeOverlayTriggers:{lineup:false,lineupShowcase:false},activeOverlays:{lineup:null}});
     return;
   }
   if(overlayExiting('lineup') && !force) {
     clearTimeout(lineupHideTimer); lineupHideTimer=null;
-    sync.update({activeOverlayTriggers:{lineup:false},activeOverlays:{lineup:null}});
+    sync.update({activeOverlayTriggers:{lineup:false,lineupShowcase:false},activeOverlays:{lineup:null}});
     return;
   }
   clearTimeout(lineupHideTimer);
   const view=lineupViewNow();
-  sync.update({lineupView:view,activeOverlayTriggers:{lineup:{exiting:true,view}},activeOverlays:{lineup:view==='both'?'compare':view}});
+  sync.update({lineupView:view,activeOverlayTriggers:{lineup:{exiting:true,view},lineupShowcase:false},activeOverlays:{lineup:view==='both'?'compare':view}});
   lineupHideTimer=setTimeout(()=>{
     lineupHideTimer=null;
-    sync.update({activeOverlayTriggers:{lineup:false},activeOverlays:{lineup:null}});
+    sync.update({activeOverlayTriggers:{lineup:false,lineupShowcase:false},activeOverlays:{lineup:null}});
   },430);
 }
 function toggleLineup(){
@@ -6689,11 +7459,31 @@ function toggleLineup(){
   else if(flag && overlayExiting('lineup')) hideLineup(true);
   else setLineupView(lineupViewNow());
 }
-function setLineupView(view){
-  clearTimeout(lineupHideTimer); lineupHideTimer=null;
-  if(view==='hide'){ hideLineup(); return; }
-  const lineup = view==='both' ? 'compare' : view;
-  sync.update({lineupView:view,activeOverlays:{lineup},activeOverlayTriggers:{lineup:{active:true,view}}});
+// Replace setLineupView(view)
+function setLineupView(view) {
+  clearTimeout(lineupHideTimer);
+  lineupHideTimer = null;
+  if (view === 'hide') {
+    stopLineupShowcase();
+    hideLineup();
+    return;
+  }
+  const lineup = view === 'both' ? 'compare' : view;
+  if ((state.lineupStyle === 'showcase' || state.lineupDisplayMode === 'showcase') && (view === 'home' || view === 'away')) {
+    sync.update({
+      lineupView: view,
+      activeOverlays: { lineup },
+      activeOverlayTriggers: { lineup: { active: true, view } },
+    });
+    startLineupShowcase(view);
+  } else {
+    stopLineupShowcase();
+    sync.update({
+      lineupView: view,
+      activeOverlays: { lineup },
+      activeOverlayTriggers: { lineup: { active: true, view } },
+    });
+  }
 }
 function wireLineupViewButtons(){
   $$('[data-lineup-view]').forEach(b=>{
@@ -6807,9 +7597,19 @@ function wireDirector(){
 
   $$('[data-team]').forEach(el=>el.addEventListener('change',()=>{
     const side=el.dataset.team,key=el.dataset.key;
-    if(key==='teamNames'||key==='abbreviations') sync.update({[key]:{[side]:el.value}});
-    else if(key==='primary'||key==='secondary') sync.update({kitColors:{[side]:{[key]:el.value}}});
-    else if(key==='logo') sync.update({logos:{[side]:el.value}});
+    if(key==='teamNames'){
+      const name=String(el.value||'');
+      sync.update({teamNames:{[side]:name}, [side]:{name}});
+    } else if(key==='abbreviations'){
+      const abbr=String(el.value||'').toUpperCase().slice(0,3);
+      el.value=abbr;
+      sync.update({abbreviations:{[side]:abbr}, [side]:{abbr}});
+    } else if(key==='primary'||key==='secondary'){
+      const colorKey = key==='primary' ? 'primaryColor' : 'secondaryColor';
+      sync.update({kitColors:{[side]:{[key]:el.value}}, [side]:{[colorKey]:el.value}});
+    } else if(key==='logo'){
+      sync.update({logos:{[side]:el.value}, [side]:{logoUrl:el.value}});
+    }
   }));
   $('#score-home')?.addEventListener('change',e=>sync.update({scores:{home:Math.max(0,Number(e.target.value)||0)}}));
   $('#score-away')?.addEventListener('change',e=>sync.update({scores:{away:Math.max(0,Number(e.target.value)||0)}}));
@@ -6907,6 +7707,27 @@ function wireDirector(){
   $('#toggle-lineup')?.addEventListener('click',toggleLineup);
   $('#toggle-lineup-side')?.addEventListener('click',toggleLineup);
   $('#auto-update-lineup')?.addEventListener('change',e=>sync.update({autoUpdateLineup:e.target.checked}));
+  $('#lineup-card-style')?.addEventListener('change',e=>sync.update({lineupCardStyle:e.target.value==='jerseys'?'jerseys':'cards'}));
+  $('#lineup-display-mode')?.addEventListener('change',e=>{
+    const next=e.target.value==='showcase'?'showcase':'wave';
+    sync.update({lineupDisplayMode:next});
+    const liveView=lineupViewResolved();
+    if(liveView && liveView!=='both'){
+      if(next==='showcase') startLineupShowcase(liveView);
+      else stopLineupShowcase();
+    }
+  });
+  $$('[data-lineup-style]').forEach(btn=>{
+    btn.onclick=()=>{
+      const next = btn.dataset.lineupStyle === 'showcase' ? 'showcase' : 'wave';
+      sync.update({ lineupDisplayMode: next });
+      const liveView = lineupViewResolved();
+      if(liveView && liveView !== 'both'){
+        if(next === 'showcase') startLineupShowcase(liveView);
+        else stopLineupShowcase();
+      }
+    };
+  });
   ['home','away'].forEach(side=>{
     $('#kit-pattern-'+side)?.addEventListener('change',e=>sync.update({kitPattern:{[side]:e.target.value},[side]:{kitPattern:e.target.value}}));
     $('#manager-'+side)?.addEventListener('change',e=>sync.update({manager:{[side]:e.target.value},[side]:{manager:e.target.value}}));
@@ -6986,6 +7807,8 @@ function wireDirector(){
   [['skin-bg','bg'],['skin-fg','fg'],['skin-accent','accent'],['skin-accent2','accent2']].forEach(([id,key])=>{
     $('#'+id)?.addEventListener('change',e=>sync.update({activeTheme:'custom',skin:{[key]:e.target.value}}));
   });
+  $('#skin-corner')?.addEventListener('change',e=>sync.update({activeTheme:'custom',skin:{corner:e.target.value}}));
+  $('#skin-motion')?.addEventListener('change',e=>sync.update({activeTheme:'custom',skin:{motion:e.target.value}}));
 
   wireVisualCms();
   loadNetworkInfo();
@@ -7028,9 +7851,9 @@ function makePresetId(){
 }
 function assignAssetUrl(kind,url){
   const value=String(url||'');
-  if(kind==='homeLogo') sync.update({logos:{home:value},home:{logoUrl:value}});
-  else if(kind==='awayLogo') sync.update({logos:{away:value},away:{logoUrl:value}});
-  else if(kind==='goalHome') sync.update({eventAssets:{goalStinger:{home:value}},assetsConfig:{goalStingerUrl:value}});
+  if(kind==='homeLogo') { sync.update({logos:{home:value},home:{logoUrl:value}}); return; }
+  if(kind==='awayLogo') { sync.update({logos:{away:value},away:{logoUrl:value}}); return; }
+  if(kind==='goalHome') sync.update({eventAssets:{goalStinger:{home:value}},assetsConfig:{goalStingerUrl:value}});
   else if(kind==='goalAway') sync.update({eventAssets:{goalStinger:{away:value}}});
   else if(kind==='sponsorBug') sync.update({eventAssets:{sponsorBug:{url:value,visible:!!value}},assetsConfig:{sponsorBugUrl:value,sponsorVisible:!!value,sponsorPosition:state.assetsConfig?.sponsorPosition||state.eventAssets?.sponsorBug?.position||'top-right',sponsorScale:state.assetsConfig?.sponsorScale||state.eventAssets?.sponsorBug?.scale||100}});
   else if(kind==='competitionLogo'){

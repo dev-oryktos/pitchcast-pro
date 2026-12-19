@@ -401,7 +401,7 @@ function defaultMatchState() {
       away: { primary: '#c8102e', secondary: '#ffffff' },
     },
     activeTheme: 'pl',
-    skin: { bg: '', fg: '', accent: '', accent2: '' },
+    skin: { bg: '', fg: '', accent: '', accent2: '', corner: 'modern', motion: 'balanced' },
 
     // Server-authoritative clock fields. Clients compute seconds from these.
     clockRunning: false,
@@ -448,6 +448,8 @@ function defaultMatchState() {
     },
 
     lineupView: 'home',
+    lineupDisplayMode: 'wave',
+    lineupCardStyle: 'cards',
     autoUpdateLineup: true,
     eventAssets: {
       goalStinger: { home: '', away: '' },
@@ -641,6 +643,10 @@ function ensureStateShape(state) {
   state.clockSeconds = currentClockSeconds(state, state.serverNow);
 
   if (!['home', 'away', 'both'].includes(state.lineupView)) state.lineupView = 'home';
+  const ls = state.lineupStyle === 'showcase' ? 'showcase' : (state.lineupStyle === 'pitch' ? 'pitch' : null);
+  state.lineupDisplayMode = state.lineupDisplayMode === 'showcase' ? 'showcase' : (ls === 'showcase' ? 'showcase' : 'wave');
+  state.lineupStyle = state.lineupDisplayMode === 'showcase' ? 'showcase' : 'pitch';
+  state.lineupCardStyle = state.lineupCardStyle === 'jerseys' ? 'jerseys' : 'cards';
   state.autoUpdateLineup = state.autoUpdateLineup !== false;
   if (!isPlainObject(state.ticker)) state.ticker = { visible:false,scroll:true,row1:'',row2:'',row3:'' };
   state.ticker.visible = !!state.ticker.visible;
