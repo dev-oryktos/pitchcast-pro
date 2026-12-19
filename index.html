@@ -445,11 +445,11 @@ body.is-obs.live-output .obs-toolbar{display:none}
 .sb-channel-logo-wrap{display:flex;align-items:center;min-height:0}
 .sb-channel-logo{width:34px;height:34px;object-fit:contain;display:block;margin-bottom:4px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.35))}
 /* ============================================================
-   3-ROW BOTTOM BROADCAST STRIP + FULL-HEIGHT CHANNEL LOGO
+   3-ROW BOTTOM BROADCAST STRIP — FLUSH, FULL-WIDTH, FIXED HEIGHT
    ============================================================ */
 @keyframes stripRiseIn {
-  from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.99); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  from { opacity: 0; transform: translate3d(0, 24px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes tickerFlow {
   0% { transform: translateX(0); }
@@ -457,41 +457,47 @@ body.is-obs.live-output .obs-toolbar{display:none}
 }
 
 .ticker-overlay {
-  position: absolute;
+  position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
+  width: 100%;
   z-index: 27;
   pointer-events: none;
+  margin: 0;
+  padding: 0;
   animation: stripRiseIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .strip-shell {
   width: 100%;
+  height: 110px; /* exact sum: 30 + 44 + 36 = 110px */
   display: flex;
   align-items: stretch;
-  box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.55);
+  margin: 0;
+  padding: 0;
+  box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.55);
   border-top: 1px solid rgba(255, 255, 255, 0.16);
 }
 
-/* Very left side: channel logo matching exact height of all 3 rows */
+/* Very left side: matches the EXACT 110px height of the 3 rows */
 .strip-logo-box {
-  flex: 0 0 auto;
-  aspect-ratio: 1 / 1;
-  min-width: 112px;
-  display: grid;
-  place-items: center;
+  flex: 0 0 130px;
+  width: 130px;
+  height: 110px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 10px 14px;
-  background: linear-gradient(155deg, rgba(6, 10, 22, 0.98), rgba(14, 22, 42, 0.98));
+  background: linear-gradient(155deg, #060b16, #0d1629);
   border-right: 3px solid var(--skin-accent);
   overflow: hidden;
   position: relative;
   z-index: 3;
 }
 .strip-logo-box img {
-  width: 100%;
-  height: 100%;
-  max-height: 92px;
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
   display: block;
 }
@@ -506,15 +512,18 @@ body.is-obs.live-output .obs-toolbar{display:none}
 }
 
 .strip-rows {
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   min-width: 0;
+  height: 110px;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .strip-row {
   display: flex;
   align-items: center;
+  width: 100%;
   padding: 0 26px;
   white-space: nowrap;
   overflow: hidden;
@@ -533,8 +542,8 @@ body.is-obs.live-output .obs-toolbar{display:none}
 
 .strip-row.r2 {
   height: 44px;
-  background: var(--skin-bg, rgba(10, 18, 34, 0.96));
-  color: var(--skin-fg, #ffffff);
+  background: #0b162c;
+  color: #ffffff !important; /* force crisp white text */
   font-size: 22px;
   font-weight: 900;
   letter-spacing: 0.03em;
@@ -544,14 +553,13 @@ body.is-obs.live-output .obs-toolbar{display:none}
 
 .strip-row.r3 {
   height: 36px;
-  background: rgba(3, 7, 15, 0.97);
+  background: #030711;
   color: #e2e8f0;
   font-size: 16px;
   font-weight: 750;
   padding: 0;
   overflow: hidden;
   position: relative;
-  min-width: 0;
 }
 
 .strip-marquee-track {
@@ -559,7 +567,7 @@ body.is-obs.live-output .obs-toolbar{display:none}
   align-items: center;
   white-space: nowrap;
   will-change: transform;
-  padding-left: 24px;
+  padding-left: 26px;
   animation: tickerFlow 28s linear infinite;
 }
 .strip-marquee-item {
@@ -567,10 +575,11 @@ body.is-obs.live-output .obs-toolbar{display:none}
   padding-right: 48px;
 }
 .strip-static {
-  padding: 0 26px;
+  display: inline-block;
+  padding: 0 24px;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Premier League / LaLiga tactical lineup slate */
