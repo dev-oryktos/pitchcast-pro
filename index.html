@@ -5007,12 +5007,108 @@ function applySkin(){
   }
 }
 
+// Canonical modern football coordinates (Attacking UP: GK bottom, ST top, LEFT = x < 50, RIGHT = x > 50)
+const ROLE_COORDS = {
+  // Goalkeeper
+  GK:  [50, 89],
+
+  // Defense
+  LB:  [15, 72],
+  LWB: [13, 62],
+  LCB: [37, 76],
+  CB:  [50, 76],
+  RCB: [63, 76],
+  RB:  [85, 72],
+  RWB: [87, 62],
+
+  // Defensive & Central Midfield
+  LDM: [36, 58],
+  DM:  [50, 58],
+  CDM: [50, 58],
+  RDM: [64, 58],
+  LCM: [32, 46],
+  CM:  [50, 46],
+  RCM: [68, 46],
+
+  // Wide & Attacking Midfield
+  LM:  [15, 44],
+  RM:  [85, 44],
+  LAM: [32, 33],
+  AM:  [50, 33],
+  CAM: [50, 33],
+  RAM: [68, 33],
+
+  // Forwards & Wingers
+  LW:  [17, 22],
+  LF:  [34, 20],
+  CF:  [50, 21],
+  ST:  [50, 15],
+  RF:  [66, 20],
+  RW:  [83, 22],
+};
+
+// Spread duplicate generic roles horizontally (e.g., 2 CBs, 3 CBs, 2 CMs, 2 STs)
+const MULTI_X = {
+  2: [37, 63],
+  3: [26, 50, 74],
+  4: [16, 39, 61, 84],
+  5: [12, 31, 50, 69, 88],
+};
+
+function normalizePos(pos) {
+  const p = String(pos || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
+  if (p === 'DF' || p === 'DEF') return 'CB';
+  if (p === 'MF' || p === 'MID') return 'CM';
+  if (p === 'FW' || p === 'FWD' || p === 'ATT') return 'ST';
+  if (p === 'SS') return 'CF';
+  return ROLE_COORDS[p] ? p : 'CM';
+}
+
+function resolveLineupPositions(players) {
+  const list = Array.isArray(players) ? players : [];
+  // Count occurrences of each normalized role
+  const counts = {};
+  const seen = {};
+  list.forEach((p) => {
+    const r = normalizePos(p.pos);
+    counts[r] = (counts[r] || 0) + 1;
+  });
+
+  return list.map((p, i) => {
+    // Allow explicit manual override for custom formations if provided
+    if (typeof p.customX === 'number' && typeof p.customY === 'number') {
+      return { ...p, x: Math.max(8, Math.min(92, p.customX)), y: Math.max(10, Math.min(92, p.customY)) };
+    }
+    const r = normalizePos(p.pos);
+    const base = ROLE_COORDS[r] || [50, 46];
+    let x = base[0];
+    let y = base[1];
+
+    const total = counts[r] || 1;
+    const idx = seen[r] || 0;
+    seen[r] = idx + 1;
+
+    // Auto-spread duplicate central roles (e.g., CB+CB, DM+DM, CM+CM, ST+ST)
+    if (total > 1 && ['CB', 'DM', 'CDM', 'CM', 'AM', 'CAM', 'CF', 'ST'].includes(r)) {
+      const spread = MULTI_X[Math.min(5, total)];
+      if (spread && spread[idx] !== undefined) x = spread[idx];
+    }
+
+    // Keep slight depth curve for wide back-4 / back-5 symmetry
+    if (r === 'CB' && total === 3 && idx === 1) y = 79;
+
+    return { ...p, x, y, pos: r };
+  });
+}
+
 const FORMATIONS = {
-  '4-3-3': [[50,89],[16,72],[39,76],[61,76],[84,72],[24,52],[50,46],[76,52],[16,22],[50,15],[84,22]],
-  '4-2-3-1': [[50,89],[16,72],[39,76],[61,76],[84,72],[36,56],[64,56],[18,36],[50,39],[82,36],[50,15]],
-  '4-4-2':   [[50,89],[15,72],[39,76],[61,76],[85,72],[16,45],[40,45],[60,45],[84,45],[37,19],[63,19]],
-  '3-5-2':   [[50,89],[25,75],[50,79],[75,75],[12,46],[32,52],[50,41],[68,52],[88,46],[37,18],[63,18]],
-  '5-3-2':   [[50,89],[12,72],[32,76],[50,80],[68,76],[88,72],[25,50],[50,44],[75,50],[37,18],[63,18]]
+  '4-3-3':   [[50,89],[15,72],[37,76],[63,76],[85,72],[32,46],[50,46],[68,46],[17,22],[50,15],[83,22]],
+  '4-2-3-1': [[50,89],[15,72],[37,76],[63,76],[85,72],[36,58],[64,58],[17,33],[50,33],[83,33],[50,15]],
+  '4-4-2':   [[50,89],[15,72],[37,76],[63,76],[85,72],[15,44],[37,46],[63,46],[85,44],[37,18],[63,18]],
+  '3-5-2':   [[50,89],[26,76],[50,79],[74,76],[13,46],[36,52],[50,41],[64,52],[87,46],[37,18],[63,18]],
+  '3-4-2-1': [[50,89],[26,76],[50,79],[74,76],[15,46],[37,52],[63,52],[85,46],[36,31],[64,31],[50,15]],
+  '4-1-4-1': [[50,89],[15,72],[37,76],[63,76],[85,72],[50,58],[15,42],[37,44],[63,44],[85,42],[50,15]],
+  '5-3-2':   [[50,89],[13,62],[26,76],[50,79],[74,76],[87,62],[32,46],[50,43],[68,46],[37,18],[63,18]]
 };
 
 /* ---------------- Roster + graphics helpers ---------------- */
@@ -5063,15 +5159,19 @@ function managerName(side){
   return String(state[side]?.manager || state.manager?.[side] || '');
 }
 function normPlayer(p={},i=0,side='home'){
-  const point=(FORMATIONS[formationFor(side)]||FORMATIONS['4-3-3'])[i]||[50,50];
   const num=p.num ?? p.number ?? '';
+  const customX = Number(p.customX);
+  const customY = Number(p.customY);
   return {
+    id:p.id,
     num:num===''||num==null?'':String(num),
     name:String(p.name??''),
-    pos:String(p.pos??p.position??''),
-    // Formation points are authoritative so switching formation repositions the XI.
-    x:point[0],
-    y:point[1],
+    pos:normalizePos(p.pos??p.position??''),
+    // Role-based engine provides canonical positions; customX/customY allow manual overrides.
+    x:clamp(Number(p.x) || 50, 8, 92),
+    y:clamp(Number(p.y) || 50, 10, 92),
+    ...(Number.isFinite(customX) ? {customX:clamp(customX,8,92)} : {}),
+    ...(Number.isFinite(customY) ? {customY:clamp(customY,10,92)} : {}),
     captain:!!p.captain,
     yellow:Math.max(0,Number(p.yellow)||0),
     red:Math.max(0,Number(p.red)||0),
@@ -5079,7 +5179,8 @@ function normPlayer(p={},i=0,side='home'){
 }
 function roster(side){
   const raw=(state[side]?.xi?.length?state[side].xi:(state.lineups?.[side]||[]));
-  return raw.slice(0,11).map((p,i)=>normPlayer(p,i,side));
+  const base=raw.slice(0,11).map((p,i)=>normPlayer(p,i,side));
+  return resolveLineupPositions(base);
 }
 function benchRoster(side){
   const raw=(state[side]?.bench?.length?state[side].bench:(state.bench?.[side]||[]));
@@ -5753,7 +5854,7 @@ function lineupPlayers(side) {
   return players.map((p, i) => {
     const num = p.num || i + 1;
     const name = p.name || 'Player';
-    const pos = p.pos || '';
+    const pos = normalizePos(p.pos || '');
     const photo = p.photo || p.img || p.image || '';
     const w = typeof waveInfo === 'function' ? waveInfo(p, i) : { cls: 'wave-mid', base: 400 };
     const delay = w.base + (rowCounts[w.cls]++) * 65;
@@ -6547,7 +6648,15 @@ function teamFields(side){
     <div class="field" style="margin-top:10px"><label>Logo URL / data URL (optional)</label><input data-team="${side}" data-key="logo" placeholder="https://… or data:image/png;base64,…"></div>
   </div>`;
 }
-function formationOptions(){ return Object.keys(FORMATIONS).map(f=>`<option>${f}</option>`).join(''); }
+const FORMATION_OPTIONS = ['4-3-3','4-2-3-1','4-4-2','3-5-2','3-4-2-1','4-1-4-1','5-3-2','Custom'];
+const ROLE_OPTIONS = ['GK','LB','LWB','LCB','CB','RCB','RB','RWB','LDM','DM','CDM','RDM','LCM','CM','RCM','LM','RM','LAM','AM','CAM','RAM','LW','LF','CF','ST','RF','RW'];
+function formationOptions(){
+  return FORMATION_OPTIONS.map(f=>`<option value="${esc(f)}">${f === 'Custom' ? 'Custom (By Player Positions)' : f}</option>`).join('');
+}
+function positionOptions(selected=''){
+  const sel = normalizePos(selected);
+  return ROLE_OPTIONS.map(r=>`<option value="${r}"${r===sel?' selected':''}>${r}</option>`).join('');
+}
 function lineupEditor(side){
   return `<div class="side-editor">
     <h3>${side==='home'?'Home':'Away'} Squad</h3>
@@ -6653,10 +6762,10 @@ function renderDirector(){
   $$('[data-lineup]').forEach(container=>{
     const side=container.dataset.lineup;
     const players=roster(side);
-    container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:34px 1fr 70px 28px 30px;gap:6px">
+    container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:34px 1fr 88px 28px 30px;gap:6px">
       <input class="num" data-player="${side}" data-index="${i}" data-key="num" value="${esc(p.num||'')}" placeholder="#">
       <input data-player="${side}" data-index="${i}" data-key="name" value="${esc(p.name||'')}" placeholder="Player name">
-      <input data-player="${side}" data-index="${i}" data-key="pos" value="${esc(p.pos||'')}" placeholder="Pos">
+      <select data-player="${side}" data-index="${i}" data-key="pos" title="Position">${positionOptions(p.pos||'CM')}</select>
       <button class="btn sm ${p.captain?'active':''}" data-captain="${side}" data-index="${i}" title="Captain" style="padding:0;width:28px;height:30px">★</button>
       <button class="remove" data-remove-player="${side}" data-index="${i}">×</button>
     </div>`).join('') || '<div class="tiny muted" style="margin-bottom:8px">No XI players yet.</div>';
@@ -6664,10 +6773,10 @@ function renderDirector(){
   $$('[data-bench]').forEach(container=>{
     const side=container.dataset.bench;
     const players=benchRoster(side);
-    container.innerHTML=players.map((p,i)=>`<div class="player-row">
+    container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:34px 1fr 88px 30px;gap:6px">
       <input class="num" data-bench-player="${side}" data-index="${i}" data-key="num" value="${esc(p.num||'')}" placeholder="#">
       <input data-bench-player="${side}" data-index="${i}" data-key="name" value="${esc(p.name||'')}" placeholder="Bench player name">
-      <input data-bench-player="${side}" data-index="${i}" data-key="pos" value="${esc(p.pos||'')}" placeholder="Pos">
+      <select data-bench-player="${side}" data-index="${i}" data-key="pos" title="Position">${positionOptions(p.pos||'CM')}</select>
       <button class="remove" data-remove-bench="${side}" data-index="${i}">×</button>
     </div>`).join('') || '<div class="tiny muted" style="margin-bottom:8px">No bench players yet.</div>';
   });
@@ -7661,12 +7770,12 @@ function wireDirector(){
   $('#formation-away')?.addEventListener('change',e=>sync.update({away:{formation:e.target.value},formation:{away:e.target.value},lineupFormation:{away:e.target.value}}));
   $$('[data-add-player]').forEach(btn=>btn.onclick=()=>{
     const side=btn.dataset.addPlayer;
-    const xi=roster(side); xi.push({id:'xi_'+Date.now()+Math.random(),num:'',name:'',pos:'',x:50,y:50,captain:false,yellow:0,red:0});
+    const xi=roster(side); xi.push({id:'xi_'+Date.now()+Math.random(),num:'',name:'',pos:'CM',x:50,y:46,captain:false,yellow:0,red:0});
     commitRoster(side, xi, benchRoster(side));
   });
   $$('[data-add-bench]').forEach(btn=>btn.onclick=()=>{
     const side=btn.dataset.addBench;
-    const b=benchRoster(side); b.push({id:'bench_'+Date.now()+Math.random(),num:'',name:'',pos:'',x:50,y:50,captain:false,yellow:0,red:0});
+    const b=benchRoster(side); b.push({id:'bench_'+Date.now()+Math.random(),num:'',name:'',pos:'CM',x:50,y:50,captain:false,yellow:0,red:0});
     commitRoster(side, roster(side), b);
   });
   document.addEventListener('change',e=>{
