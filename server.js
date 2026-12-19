@@ -527,6 +527,8 @@ function makeId(prefix = 'p') {
 
 function toXi(player = {}, index = 0) {
   const num = player.num ?? player.number ?? index + 1;
+  const customX = Number(player.customX);
+  const customY = Number(player.customY);
   return {
     id: String(player.id || makeId('xi')),
     num,
@@ -534,6 +536,8 @@ function toXi(player = {}, index = 0) {
     pos: String(player.pos ?? player.position ?? ''),
     x: clampCoord(player.x, 50),
     y: clampCoord(player.y, 50),
+    ...(Number.isFinite(customX) ? { customX: clampCoord(customX, 50) } : {}),
+    ...(Number.isFinite(customY) ? { customY: clampCoord(customY, 50) } : {}),
     captain: !!player.captain,
     yellow: Math.max(0, Number(player.yellow) || 0),
     red: Math.max(0, Number(player.red) || 0),
