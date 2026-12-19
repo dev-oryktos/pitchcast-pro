@@ -72,8 +72,38 @@ a{color:var(--accent)}
 .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
 .btn.active,.phone-big.active{border-color:var(--accent);background:rgba(76,201,255,.18);box-shadow:0 0 0 2px rgba(76,201,255,.16);color:#dff3ff}
 
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;padding:18px 22px 34px;max-width:1600px;margin:0 auto}
-@media (max-width:1100px){.layout{grid-template-columns:1fr}.side-col{order:-1}}
+/* Allow sticky children inside the 2-column grid */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 18px;
+  padding: 18px 22px 34px;
+  max-width: 1600px;
+  margin: 0 auto;
+  align-items: start;
+}
+
+/* Make the right sidebar (Quick overlay controls) sticky on desktop */
+.side-col {
+  position: sticky;
+  top: 84px; /* clears the sticky .app-header */
+  align-self: start;
+  max-height: calc(100vh - 102px);
+  overflow-y: auto;
+  z-index: 15;
+}
+
+/* Reset sticky when stacked on tablet/mobile */
+@media (max-width: 1120px) {
+  .layout { grid-template-columns: 1fr; }
+  .side-col {
+    position: static;
+    top: auto;
+    max-height: none;
+    overflow-y: visible;
+    order: -1;
+  }
+}
 .launcher-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:16px 22px 0;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,rgba(76,201,255,.09),rgba(255,255,255,.02));box-shadow:0 12px 30px rgba(0,0,0,.2)}
 .launcher-left{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .launcher-title{font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#bdeaff}
@@ -241,14 +271,71 @@ body.is-obs::before,body.is-obs::after{display:none !important}
 .sub-arrow{font-weight:1000}.sub-in{color:#35e29c}.sub-out{color:#ff6b78}
 
 /* Lower third and VAR banner */
-.lower-third{bottom:120px;left:48px;opacity:0;transform:translate3d(0,50px,0);transition:.35s ease;z-index:25}
-.lower-third.show{opacity:1;transform:translate3d(0,0,0)}
-.lower-third.show.exiting{animation:lowerThirdOut .5s ease forwards}
-@keyframes lowerThirdOut{0%{opacity:1;transform:translate3d(0,0,0)}100%{opacity:0;transform:translate3d(0,50px,0)}}
-.lt-inner{display:flex;align-items:stretch;border-radius:8px 16px 16px 8px;overflow:hidden;box-shadow:0 15px 35px rgba(0,0,0,.4)}
-.lt-tag{background:var(--skin-accent);color:#06101e;padding:14px 20px;font-weight:1000;letter-spacing:.14em;text-transform:uppercase;display:grid;place-items:center}
-.lt-body{background:rgba(5,11,22,.92);padding:13px 25px}
-.lt-title{font-size:27px;font-weight:1000}.lt-sub{font-size:15px;opacity:.8}
+/* ============================================================
+   1. COMMENTATOR / CUSTOM LOWER-THIRD (CLEAN HIGH-CONTRAST)
+   ============================================================ */
+.lower-third {
+  bottom: 64px;
+  left: 48px;
+  opacity: 0;
+  transform: translate3d(0, 32px, 0);
+  transition: transform 0.38s cubic-bezier(0.16, 0.9, 0.22, 1), opacity 0.3s ease;
+  z-index: 26;
+}
+.lower-third.show { opacity: 1; transform: translate3d(0, 0, 0); }
+.lower-third.show.exiting { animation: lowerThirdOut 0.38s ease forwards; }
+@keyframes lowerThirdOut{0%{opacity:1;transform:translate3d(0,0,0)}100%{opacity:0;transform:translate3d(0,32px,0)}}
+
+.lt-inner {
+  display: flex;
+  align-items: stretch;
+  border-radius: 10px 16px 16px 10px;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(10, 16, 30, 0.97), rgba(5, 9, 18, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+}
+.lt-tag {
+  background: var(--skin-accent);
+  color: #050a14;
+  padding: 0 22px;
+  font-size: 13px;
+  font-weight: 1000;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+.lt-logo {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  align-self: center;
+  object-fit: contain;
+  margin-left: 16px;
+}
+.lt-body {
+  padding: 14px 28px 14px 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+.lt-title {
+  font-size: 27px;
+  font-weight: 950;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  color: #ffffff;
+}
+.lt-sub {
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(226, 232, 240, 0.85); /* readable crisp light text instead of dark green */
+  letter-spacing: 0.03em;
+}
 .var-banner{top:48px;left:50%;opacity:0;transform:translate3d(-50%,-30px,0);transition:.3s ease;z-index:26}
 .var-banner.show{opacity:1;transform:translate3d(-50%,0,0)}
 .var-banner.show.exiting{animation:varBannerOut .5s ease forwards}
@@ -675,25 +762,143 @@ body.is-obs.live-output .obs-toolbar{display:none}
 .sponsor-bug.pos-bottom-right{right:var(--safe-x);bottom:var(--safe-bottom);justify-content:flex-end}
 .sponsor-bug-media{display:block;width:100%;height:auto;max-height:240px;object-fit:contain}
 
-/* Custom lower-third variants: title card / full-time intro */
-.lt-logo{width:58px;height:58px;flex:none;align-self:center;object-fit:contain;margin:0 14px}
-.custom-intro{left:50%;bottom:104px;transform:translateX(-50%);z-index:30;animation:customIntroIn .55s cubic-bezier(.16,.9,.22,1) both}
-.custom-intro.exiting{animation:customIntroOut .45s ease forwards}
-@keyframes customIntroIn{0%{opacity:0;transform:translate(-50%,46px) scale(.96)}100%{opacity:1;transform:translate(-50%,0) scale(1)}}
-@keyframes customIntroOut{to{opacity:0;transform:translate(-50%,54px) scale(.97)}}
-.custom-intro-inner{display:flex;align-items:center;gap:24px;min-width:760px;max-width:1320px;padding:22px 32px;border-radius:10px 22px 22px 10px;background:linear-gradient(100deg,rgba(5,11,22,.96),rgba(5,11,22,.88));border-left:9px solid var(--skin-accent);border-top:1px solid rgba(255,255,255,.18);box-shadow:0 24px 60px rgba(0,0,0,.55)}
-.custom-intro.variant-full-time .custom-intro-inner{border-left-color:var(--skin-accent2)}
-.custom-intro-logo{width:104px;height:104px;flex:none;object-fit:contain}
-.custom-intro-copy{min-width:0}
-.custom-intro-tag{font-size:14px;font-weight:1000;letter-spacing:.3em;text-transform:uppercase;color:var(--skin-accent)}
-.variant-full-time .custom-intro-tag{color:var(--skin-accent2)}
-.custom-intro-title{margin-top:5px;font-size:46px;font-weight:1000;line-height:1.04;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.custom-intro-sub{margin-top:6px;font-size:20px;opacity:.86}
-.custom-intro-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.custom-intro-meta span{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);font-size:14px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
-.custom-intro-score{margin-left:auto;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 20px;border-radius:16px;background:var(--skin-fg);color:#050a13;flex:none}
-.custom-intro-score .ci-score-line{display:flex;align-items:center;gap:12px;font-size:52px;font-weight:1000;line-height:1;font-variant-numeric:tabular-nums}
-.custom-intro-score small{font-size:12px;font-weight:1000;letter-spacing:.18em;text-transform:uppercase;opacity:.65}
+/* ============================================================
+   2. MATCH TITLE CARD & 3. FULL-TIME SUMMARY (FIX GREEN BAR BUG)
+   ============================================================ */
+.custom-intro {
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%);
+  z-index: 30;
+  animation: customIntroIn 0.48s cubic-bezier(0.16, 0.9, 0.22, 1) both;
+}
+.custom-intro.exiting {
+  animation: customIntroOut 0.4s ease forwards;
+}
+@keyframes customIntroIn {
+  0% { opacity: 0; transform: translate(-50%, 38px) scale(0.97); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+@keyframes customIntroOut {
+  to { opacity: 0; transform: translate(-50%, 44px) scale(0.97); }
+}
+
+.custom-intro-inner {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  min-width: 780px;
+  max-width: 1320px;
+  padding: 24px 34px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(10, 16, 30, 0.97), rgba(4, 8, 18, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-left: 6px solid var(--skin-accent);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.62);
+}
+.custom-intro.variant-full-time .custom-intro-inner {
+  border-left-color: var(--skin-accent2);
+}
+
+.custom-intro-logo {
+  width: 84px;
+  height: 84px;
+  flex: none;
+  object-fit: contain;
+}
+.custom-intro-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start; /* prevents tag from stretching full width */
+  min-width: 0;
+}
+
+/* Fix: compact pill badge instead of full-width stretched green bar */
+.custom-intro-tag {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: var(--skin-accent);
+  color: #050a14;
+  font-size: 11px;
+  font-weight: 1000;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.custom-intro.variant-full-time .custom-intro-tag {
+  background: var(--skin-accent2);
+  color: #0b0f19;
+}
+
+.custom-intro-title {
+  margin: 0;
+  font-size: 42px;
+  font-weight: 1000;
+  line-height: 1.06;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.custom-intro-sub {
+  margin-top: 6px;
+  font-size: 18px;
+  font-weight: 650;
+  color: rgba(226, 232, 240, 0.85);
+}
+.custom-intro-meta {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.custom-intro-meta span {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e2e8f0;
+}
+
+.custom-intro-score {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 14px 26px;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #060b16;
+  flex: none;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+.custom-intro-score .ci-score-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 48px;
+  font-weight: 1000;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.custom-intro-score small {
+  font-size: 11px;
+  font-weight: 1000;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #475569;
+}
 
 /* Director: Assets & Custom Overlays tab */
 .check{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--ink)}
@@ -1427,180 +1632,181 @@ input[type=range]{accent-color:var(--accent);padding:0;height:38px}
   18%,72%{opacity:1;transform:scale(1)}
 }
 
-/* ============================================================
-   PENALTY SHOOTOUT — HORIZONTAL BROADCAST LOWER-THIRD BAR
-   ============================================================ */
-.pen-overlay {
-  position: absolute;
-  bottom: 64px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 33;
-  pointer-events: none;
-  animation: penSlideUp 0.4s cubic-bezier(0.16, 0.9, 0.22, 1) both;
-}
-.pen-overlay.exiting {
-  animation: penSlideDown 0.35s ease forwards;
-}
-@keyframes penSlideUp {
-  from { opacity: 0; transform: translate(-50%, 36px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
-}
-@keyframes penSlideDown {
-  to { opacity: 0; transform: translate(-50%, 40px); }
-}
+  /* ============================================================
+     PENALTY SHOOTOUT — HORIZONTAL BROADCAST LOWER-THIRD BAR
+     ============================================================ */
+  .pen-overlay {
+    position: absolute;
+    bottom: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 33;
+    pointer-events: none;
+    animation: penSlideUp 0.4s cubic-bezier(0.16, 0.9, 0.22, 1) both;
+  }
+  .pen-overlay.exiting {
+    animation: penSlideDown 0.35s ease forwards;
+  }
+  @keyframes penSlideUp {
+    from { opacity: 0; transform: translate(-50%, 36px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+  }
+  @keyframes penSlideDown {
+    to { opacity: 0; transform: translate(-50%, 40px); }
+  }
 
-.pen-bar {
-  display: flex;
-  flex-direction: column;
-  min-width: 760px;
-  border-radius: 16px;
-  overflow: hidden;
-  background: linear-gradient(160deg, rgba(8, 14, 28, 0.96), rgba(4, 7, 16, 0.98));
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-top: 4px solid var(--skin-accent);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
-}
+  .pen-bar {
+    display: flex;
+    flex-direction: column;
+    min-width: 760px;
+    border-radius: 16px;
+    overflow: hidden;
+    background: linear-gradient(160deg, rgba(8, 14, 28, 0.96), rgba(4, 7, 16, 0.98));
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-top: 4px solid var(--skin-accent);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  }
 
-.pen-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 22px;
-  background: rgba(255, 255, 255, 0.05);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 12px;
-  font-weight: 950;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--skin-accent);
-}
-.pen-status-badge {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #f8fafc;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.14em;
-}
-.pen-status-badge.is-sudden {
-  background: #f59e0b;
-  color: #06101e;
-}
-.pen-status-badge.is-won {
-  background: #10b981;
-  color: #06101e;
-}
+  .pen-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 22px;
+    background: rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 12px;
+    font-weight: 950;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--skin-accent);
+  }
+  .pen-status-badge {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #f8fafc;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.14em;
+  }
+  .pen-status-badge.is-sudden {
+    background: #f59e0b;
+    color: #06101e;
+  }
+  .pen-status-badge.is-won {
+    background: #10b981;
+    color: #06101e;
+  }
 
-.pen-body {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 24px;
-  padding: 16px 26px;
-}
+  .pen-body {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 24px;
+    padding: 16px 26px;
+  }
 
-.pen-side {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.pen-side.away {
-  align-items: flex-end;
-  text-align: right;
-}
-.pen-team-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.pen-side.away .pen-team-row {
-  flex-direction: row-reverse;
-}
-.pen-crest {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 1000;
-  overflow: hidden;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);
-}
-.pen-crest img { width: 100%; height: 100%; object-fit: contain; }
-.pen-code {
-  font-size: 24px;
-  font-weight: 1000;
-  letter-spacing: 0.04em;
-  line-height: 1;
-}
-.pen-name {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.65);
-  margin-top: 2px;
-}
+  .pen-side {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pen-side.away {
+    align-items: flex-end;
+    text-align: right;
+  }
+  .pen-team-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .pen-side.away .pen-team-row {
+    flex-direction: row-reverse;
+  }
+  .pen-crest {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 1000;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+  }
+  .pen-crest img { width: 100%; height: 100%; object-fit: contain; }
+  .pen-code {
+    font-size: 24px;
+    font-weight: 1000;
+    letter-spacing: 0.04em;
+    line-height: 1;
+  }
+  .pen-name {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.65);
+    margin-top: 2px;
+  }
 
-.pen-score-box {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 22px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: 42px;
-  font-weight: 1000;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-.pen-score-box .dash {
-  font-size: 24px;
-  opacity: 0.35;
-}
+  .pen-score-box {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 22px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-size: 42px;
+    font-weight: 1000;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .pen-score-box .dash {
+    font-size: 24px;
+    opacity: 0.35;
+  }
 
-.pen-dots {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.pen-dot {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 13px;
-  font-weight: 1000;
-  border: 2px solid rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.04);
-  color: transparent;
-  transition: all 0.25s ease;
-}
-.pen-dot.scored {
-  background: #10b981;
-  border-color: #6ee7b7;
-  color: #05140e;
-  box-shadow: 0 0 12px rgba(16, 185, 129, 0.6);
-}
-.pen-dot.missed {
-  background: #ef4444;
-  border-color: #fda4af;
-  color: #ffffff;
-  box-shadow: 0 0 12px rgba(239, 68, 68, 0.55);
-}
-.pen-dot.next {
-  border-color: var(--skin-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--skin-accent) 30%, transparent);
-  animation: penPulse 1.1s ease-in-out infinite;
-}
-@keyframes penPulse {
-  50% { opacity: 0.55; transform: scale(0.9); }
-}
+  .pen-dots {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .pen-dot {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 1000;
+    border: 2px solid rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.04);
+    color: transparent;
+    transition: all 0.25s ease;
+  }
+  .pen-dot.scored {
+    background: #10b981;
+    border-color: #6ee7b7;
+    color: #05140e;
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.6);
+  }
+  .pen-dot.missed {
+    background: #ef4444;
+    border-color: #fda4af;
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.55);
+  }
+  .pen-dot.next {
+    border-color: var(--skin-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--skin-accent) 30%, transparent);
+    animation: penPulse 1.1s ease-in-out infinite;
+  }
+  @keyframes penPulse {
+    50% { opacity: 0.55; transform: scale(0.9); }
+  }
 
 /* ============================================================
    GRID GRAPHIC BUILDER / OUTPUT (12 x 6 canvas)
@@ -1645,9 +1851,9 @@ input[type=range]{accent-color:var(--accent);padding:0;height:38px}
 .cms-preview em{display:block;font-size:10px;font-style:normal;color:var(--muted);margin-top:4px}
 .cms-preview img{max-width:64px;max-height:32px;object-fit:contain}
 /* Cards built in the Visual CMS can carry their own colours on the OBS output. */
-.gfx.lower-third.custom-card .lt-inner,.gfx.custom-intro.custom-card .custom-intro-inner{background:var(--card-bg,#0b1120);border-left:8px solid var(--card-accent,#38bdf8)}
+.gfx.lower-third.custom-card .lt-inner,.gfx.custom-intro.custom-card .custom-intro-inner{background:var(--card-bg,#0b1120);border-left-color:var(--card-accent,#38bdf8)}
 .gfx.lower-third.custom-card .lt-tag{background:var(--card-accent,#38bdf8);color:#06101e}
-.gfx.custom-intro.custom-card .custom-intro-tag{color:var(--card-accent,#38bdf8)}
+.gfx.custom-intro.custom-card .custom-intro-tag{background:var(--card-accent,#38bdf8);color:#06101e}
 .gc-el.active{border-color:#fff;box-shadow:0 0 0 2px rgba(76,201,255,.5)}
 .gc-editor{
   display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:38px;gap:4px;
@@ -4027,7 +4233,7 @@ function defaultState(){
     skin:{bg:'',fg:'',accent:'',accent2:''},
     clockSeconds:0, period:'PRE', stoppageTime:0, clockRunning:false,
     clockBaseSeconds:0, clockStartedAt:null, serverNow:Date.now(),
-    penalties:{home:0,away:0,round:1,homeKicks:[],awayKicks:[],phase:'bestOf5',winner:null},
+    penalties:{visible:false,home:[],away:[],turn:'home'},
     visualTemplates:[],
     lineupFormation:{home:'4-3-3',away:'4-2-3-1'},
     lineups:{home:legacy(hXI),away:legacy(aXI)},
@@ -4616,7 +4822,7 @@ function gfxLowerThird(lt){
   const custom=design.color||design.bg?' custom-card':'';
   const style=`--card-accent:${esc(design.color||'#38bdf8')};--card-bg:${esc(design.bg||'#0b1120')}`;
   if(variant==='lower-third'){
-    return `<div class="gfx lower-third${custom} show${overlayExitClass('lowerThird')}" style="${style}"><div class="lt-inner">${logoUrl?`<img class="lt-logo" src="${esc(logoUrl)}" alt="">`:''}<div class="lt-tag">${esc(lt.tag||'LIVE')}</div><div class="lt-body"><div class="lt-title">${esc(lt.title||'')}</div><div class="lt-sub">${esc(lt.sub||'')}</div></div></div></div>`;
+    return `<div class="gfx lower-third${custom} show${overlayExitClass('lowerThird')}" style="${style}"><div class="lt-inner"><div class="lt-tag">${esc(lt.tag||'LIVE')}</div>${logoUrl?`<img class="lt-logo" src="${esc(logoUrl)}" alt="">`:''}<div class="lt-body"><div class="lt-title">${esc(lt.title||'')}</div><div class="lt-sub">${esc(lt.sub||'')}</div></div></div></div>`;
   }
   const meta=[lt.venue?esc(lt.venue):'',lt.kickoff?`Kick-off ${esc(lt.kickoff)}`:''].filter(Boolean);
   const sc=state.scores||{};
@@ -4702,49 +4908,148 @@ function gfxWipeLayer(){
   if(t.highlightWipe) return gfxChannelWipe('highlight',t.highlightWipe);
   return '';
 }
-function gfxPenaltyBoard(p={}){
-  const pen=normalizePenalties({...(state.penalties||{}),...p});
-  const home=pen.home, away=pen.away, round=pen.round;
-  const sudden=pen.phase==='suddenDeath'||(pen.phase!=='complete'&&pen.homeKicks.length>=5&&pen.awayKicks.length>=5);
-  let status = `Round ${round} · Best of 5`;
-  let statusClass='';
-  if(pen.winner){
-    status=`${pen.winner==='home'?abbrev('home'):abbrev('away')} wins ${home}–${away}`;
-    statusClass=' is-won';
-  } else if(sudden){
-    status=`Sudden death · Round ${round}`;
-    statusClass=' is-sudden';
-  }
-  const dots=(side)=>{
-    const kicks=pen[`${side}Kicks`];
-    const target=Math.max(5,kicks.length+(pen.winner?0:1));
-    const items=[];
-    for(let i=0;i<target;i++){
-      const k=kicks[i];
-      if(k) items.push(`<i class="pen-dot ${k==='scored'?'scored':'missed'}">${k==='scored'?'✓':'×'}</i>`);
-      else if(!pen.winner && pen.nextSide===side && i===kicks.length) items.push('<i class="pen-dot next"></i>');
-      else items.push('<i class="pen-dot"></i>');
+function computePenaltyStatus(pen) {
+  const h = Array.isArray(pen?.home) ? pen.home : [];
+  const a = Array.isArray(pen?.away) ? pen.away : [];
+  const hScore = h.filter(x => x === 'scored').length;
+  const aScore = a.filter(x => x === 'scored').length;
+  const hTaken = h.length;
+  const aTaken = a.length;
+
+  let winner = null;
+  let isSudden = false;
+
+  if (hTaken <= 5 && aTaken <= 5) {
+    // Regulation Best-of-5 phase
+    const hRem = 5 - hTaken;
+    const aRem = 5 - aTaken;
+    if (hScore > aScore + aRem) {
+      winner = 'home';
+    } else if (aScore > hScore + hRem) {
+      winner = 'away';
+    } else if (hTaken === 5 && aTaken === 5 && hScore === aScore) {
+      // Tied after all 10 regulation kicks -> enter Sudden Death (Round 6)
+      isSudden = true;
     }
-    return `<div class="pen-dots">${items.join('')}</div>`;
-  };
-  const side=(s)=>`<div class="pen-side ${s}">
-    <div class="pen-team-row">${badge(s,'pen-crest')}<div><div class="pen-code">${esc(abbrev(s))}</div><div class="pen-name">${esc(state.teamNames?.[s]||abbrev(s))}</div></div></div>
-    ${dots(s)}
-  </div>`;
+  } else {
+    // Sudden Death phase (Round 6, 7, 8, 9, ...)
+    isSudden = true;
+    // ONLY declare a winner after BOTH teams have completed the current round
+    if (hTaken === aTaken && hScore !== aScore) {
+      winner = hScore > aScore ? 'home' : 'away';
+    }
+  }
+
+  // Round number stays on the current incomplete round until BOTH teams kick
+  const completedRounds = Math.min(hTaken, aTaken);
+  const round = winner ? Math.max(hTaken, aTaken) : completedRounds + 1;
+
+  // Dot slots expand one round at a time in Sudden Death (never prematurely)
+  const totalSlots = isSudden ? Math.max(5, round) : 5;
+
+  return { h, a, hScore, aScore, hTaken, aTaken, isSudden, winner, totalSlots, round };
+}
+
+function renderPenDots(arr, totalSlots, isNextTurn, winner) {
+  let html = '';
+  for (let i = 0; i < totalSlots; i++) {
+    const res = arr[i];
+    if (res === 'scored') html += '<i class="pen-dot scored">✓</i>';
+    else if (res === 'missed') html += '<i class="pen-dot missed">✕</i>';
+    else if (i === arr.length && isNextTurn && !winner) html += '<i class="pen-dot next"></i>';
+    else html += '<i class="pen-dot"></i>';
+  }
+  return html;
+}
+
+function gfxPenalties() {
+  const pen = state.penalties || { visible: false, home: [], away: [], turn: 'home' };
+  const active = !!(pen.visible || state.activeOverlayTriggers?.penalties);
+  if (!active) return '';
+  const st = computePenaltyStatus(pen);
+  const badgeCls = st.winner ? 'is-won' : (st.isSudden ? 'is-sudden' : '');
+  const badgeTxt = st.winner
+    ? `${abbrev(st.winner)} WINS`
+    : (st.isSudden ? `SUDDEN DEATH · ROUND ${st.round}` : `ROUND ${st.round} · BEST OF 5`);
+
   return `<div class="gfx pen-overlay${overlayExitClass('penalties')}">
     <div class="pen-bar">
-      <div class="pen-head"><span>Penalty Shootout</span><span class="pen-status-badge${statusClass}">${esc(status)}</span></div>
+      <div class="pen-head">
+        <span>Penalty Shootout</span>
+        <span class="pen-status-badge ${badgeCls}">${esc(badgeTxt)}</span>
+      </div>
       <div class="pen-body">
-        ${side('home')}
-        <div class="pen-score-box"><span>${home}</span><span class="dash">–</span><span>${away}</span></div>
-        ${side('away')}
+        <div class="pen-side home">
+          <div class="pen-team-row">
+            ${badge('home', 'pen-crest')}
+            <div>
+              <div class="pen-code">${esc(abbrev('home'))}</div>
+              <div class="pen-name">${esc(state.teamNames?.home || 'HOME')}</div>
+            </div>
+          </div>
+          <div class="pen-dots">${renderPenDots(st.h, st.totalSlots, pen.turn === 'home', st.winner)}</div>
+        </div>
+
+        <div class="pen-score-box">
+          <span>${esc(st.hScore)}</span>
+          <span class="dash">-</span>
+          <span>${esc(st.aScore)}</span>
+        </div>
+
+        <div class="pen-side away">
+          <div class="pen-team-row">
+            ${badge('away', 'pen-crest')}
+            <div>
+              <div class="pen-code">${esc(abbrev('away'))}</div>
+              <div class="pen-name">${esc(state.teamNames?.away || 'AWAY')}</div>
+            </div>
+          </div>
+          <div class="pen-dots">${renderPenDots(st.a, st.totalSlots, pen.turn === 'away', st.winner)}</div>
+        </div>
       </div>
     </div>
   </div>`;
 }
+
+function recordPenalty(side, result) {
+  const pen = state.penalties || { visible: true, home: [], away: [], turn: 'home' };
+  const current = computePenaltyStatus(pen);
+
+  // Stop accepting kicks once a winner has been officially declared
+  if (current.winner) return;
+  // Enforce alternating kicks (Best-of-5 / Sudden Death both alternate by round).
+  if (pen.turn && side !== pen.turn) return;
+
+  const list = Array.isArray(pen[side]) ? [...pen[side]] : [];
+  list.push(result); // 'scored' or 'missed'
+  const nextTurn = side === 'home' ? 'away' : 'home';
+
+  sync.update({
+    penalties: { ...pen, visible: true, [side]: list, turn: nextTurn },
+    activeOverlayTriggers: { penalties: { active: true } },
+  });
+}
+
+function undoLastPenalty() {
+  const pen = state.penalties || { visible: true, home: [], away: [], turn: 'home' };
+  const prevSide = pen.turn === 'home' ? 'away' : 'home';
+  const list = Array.isArray(pen[prevSide]) ? [...pen[prevSide]] : [];
+  if (!list.length) return;
+  list.pop();
+  sync.update({ penalties: { ...pen, [prevSide]: list, turn: prevSide } });
+}
+
+function resetPenalties() {
+  sync.update({
+    penalties: { visible: false, home: [], away: [], turn: 'home' },
+    activeOverlayTriggers: { penalties: null },
+  });
+}
+
+// Backwards-compatible render entry points (kept so existing callers do not break).
+function gfxPenaltyBoard(p={}){ return gfxPenalties(); }
 function gfxPenaltyLayer(){
-  const p=state.activeOverlayTriggers?.penalties;
-  return p ? gfxPenaltyBoard(p) : '';
+  return (state.penalties?.visible || state.activeOverlayTriggers?.penalties) ? gfxPenalties() : '';
 }
 function gfxGridGraphic(g={}){
   const els=Array.isArray(g.elements)?g.elements:[];
@@ -5086,7 +5391,7 @@ function renderObs(){
   setGfxLayer('replay','#layer-replay',gfxReplayLayer());
   setGfxLayer('wipe','#layer-wipe',gfxWipeLayer());
   setGfxLayer('grid','#layer-grid',gfxGridLayer());
-  setGfxLayer('pens','#layer-pens',gfxPenaltyLayer());
+  setGfxLayer('pens','#layer-pens',(state.penalties?.visible || state.activeOverlayTriggers?.penalties) ? gfxPenalties() : '');
   setGfxLayer('lineup','#layer-lineup',gfxLineup());
   setGfxLayer('stats','#layer-stats',gfxStats());
   setGfxLayer('lowerthird','#layer-lowerthird',gfxLowerThirdLayer());
@@ -5157,7 +5462,7 @@ function directorTemplate(){
             <button class="btn sm" data-match-phase="ET2">2nd extra time</button>
             <button class="btn sm" data-match-phase="PENS">Penalty shootout</button>
             <button class="btn sm" data-match-phase="FT">Back to full time</button>
-            <button class="btn sm primary" id="penalty-show">Show penalty board on OBS</button>
+            <button class="btn sm primary" id="penalty-show">Toggle penalty board</button>
           </div>
           <div class="grid3" style="margin-top:10px">
             <div class="field"><label>Penalties — home</label><input id="pen-home" type="number" min="0" value="0"></div>
@@ -5169,6 +5474,7 @@ function directorTemplate(){
             <button class="btn sm bad" data-pen-step="home-miss">+ Home miss</button>
             <button class="btn sm good" data-pen-step="away">+ Away scored</button>
             <button class="btn sm bad" data-pen-step="away-miss">+ Away miss</button>
+            <button class="btn sm" data-pen-step="undo">Undo last kick</button>
             <button class="btn sm" data-pen-step="reset">Reset shootout</button>
             <span class="tiny muted" id="pen-status">Home to kick first · Best of 5</span>
           </div>
@@ -5552,17 +5858,20 @@ function renderDirector(){
   }
   renderPresetList();
   const pens=penaltiesState();
+  const penView=computePenaltyStatus(pens);
   [['pen-home','home'],['pen-away','away'],['pen-round','round']].forEach(([id,key])=>{
-    const el=$('#'+id); if(el && document.activeElement!==el) el.value=pens[key];
+    const el=$('#'+id);
+    const value=key==='home'?penView.hScore:key==='away'?penView.aScore:penView.round;
+    if(el && document.activeElement!==el) el.value=value;
   });
   const penStatus=$('#pen-status');
   if(penStatus){
-    const key=`${pens.phase}:${pens.winner||''}:${pens.nextSide||''}`;
+    const key=`${penView.isSudden?'sd':'bo5'}:${penView.winner||''}:${pens.turn||'home'}`;
     if(penStatus.dataset.state!==key){
       penStatus.dataset.state=key;
-      if(pens.winner) penStatus.textContent=`${abbrev(pens.winner)} wins ${pens.home}–${pens.away}.`;
-      else if(pens.phase==='suddenDeath') penStatus.textContent=`Sudden death · ${abbrev(pens.nextSide||'home')} to kick.`;
-      else penStatus.textContent=`Best of 5 · ${abbrev(pens.nextSide||'home')} to kick.`;
+      if(penView.winner) penStatus.textContent=`${abbrev(penView.winner)} wins ${penView.hScore}–${penView.aScore}.`;
+      else if(penView.isSudden) penStatus.textContent=`Sudden death · round ${penView.round} · ${abbrev(pens.turn||'home')} to kick.`;
+      else penStatus.textContent=`Best of 5 · round ${penView.round} · ${abbrev(pens.turn||'home')} to kick.`;
     }
   }
   renderCmsAssetLibrary(); renderCmsTemplates(); renderCmsCardPreview();
@@ -5634,7 +5943,7 @@ function phoneTemplate(){
       <div class="phone-section"><h3>Cards</h3><div class="phone-grid"><button class="phone-big" data-phone-event="yellow-home">🟨 ${esc(abbrev('home'))}</button><button class="phone-big" data-phone-event="yellow-away">🟨 ${esc(abbrev('away'))}</button><button class="phone-big bad" data-phone-event="red-home">🟥 ${esc(abbrev('home'))}</button><button class="phone-big bad" data-phone-event="red-away">🟥 ${esc(abbrev('away'))}</button></div></div>
       <div class="phone-section"><h3>Subs & review</h3><div class="phone-grid"><button class="phone-big" data-phone-event="sub-home">🔁 ${esc(abbrev('home'))} sub</button><button class="phone-big" data-phone-event="sub-away">🔁 ${esc(abbrev('away'))} sub</button><button class="phone-big" data-phone-event="var">📺 VAR check</button><button class="phone-big" data-phone-event="clear">✕ Clear graphics</button></div></div>
       <div class="phone-section"><h3>Broadcast graphics</h3><div class="phone-grid"><button class="phone-big" data-phone-event="double-yellow">🟨🟥 2nd yellow</button><button class="phone-big" data-phone-event="offside">🚩 Offside</button><button class="phone-big" data-phone-event="replay">⏪ Replay</button><button class="phone-big" data-phone-event="live-wipe">🔴 Live wipe</button><button class="phone-big" data-phone-event="highlight-wipe">✨ Highlight wipe</button><button class="phone-big" data-phone-event="penalties">🎯 Penalties</button><button class="phone-big" data-phone-event="matchday">🏟️ Intro</button><button class="phone-big" data-phone-event="referee">📋 Officials</button><button class="phone-big" data-phone-event="fixtures">📅 Fixtures</button><button class="phone-big" data-phone-event="form">📈 Form</button><button class="phone-big" data-phone-event="standings">🏆 Table</button><button class="phone-big" data-phone-event="channelbug">🔴 Channel bug</button></div></div>
-      <div class="phone-section"><h3>Extra time &amp; penalties</h3><div class="phone-grid"><button class="phone-big" data-match-phase="ET1">1st extra time</button><button class="phone-big" data-match-phase="ET2">2nd extra time</button><button class="phone-big" data-match-phase="PENS">Shootout</button><button class="phone-big" data-phone-event="penalties">🎯 Penalty board</button></div><div class="phone-grid" style="margin-top:8px"><button class="phone-big good" data-pen-step="home">+ Home goal</button><button class="phone-big bad" data-pen-step="home-miss">Home miss</button><button class="phone-big good" data-pen-step="away">+ Away goal</button><button class="phone-big bad" data-pen-step="away-miss">Away miss</button><button class="phone-big" data-pen-step="reset">Reset pens</button></div></div>
+      <div class="phone-section"><h3>Extra time &amp; penalties</h3><div class="phone-grid"><button class="phone-big" data-match-phase="ET1">1st extra time</button><button class="phone-big" data-match-phase="ET2">2nd extra time</button><button class="phone-big" data-match-phase="PENS">Shootout</button><button class="phone-big" data-phone-event="penalties">🎯 Penalty board</button></div><div class="phone-grid" style="margin-top:8px"><button class="phone-big good" data-pen-step="home">+ Home goal</button><button class="phone-big bad" data-pen-step="home-miss">Home miss</button><button class="phone-big good" data-pen-step="away">+ Away goal</button><button class="phone-big bad" data-pen-step="away-miss">Away miss</button><button class="phone-big" data-pen-step="undo">Undo kick</button><button class="phone-big" data-pen-step="reset">Reset pens</button></div></div>
       <div class="phone-section"><h3>Lineup output</h3><div class="phone-grid"><button class="phone-big" data-lineup-view="home">Home XI</button><button class="phone-big" data-lineup-view="away">Away XI</button><button class="phone-big" data-lineup-view="both">Comparison</button><button class="phone-big bad" data-lineup-view="hide">Hide</button></div></div>
       <div class="phone-section"><h3>Overlay switches</h3><div class="phone-grid"><button class="phone-big" id="phone-lineup">Tactical pitch</button><button class="phone-big" id="phone-stats">Stats card</button></div></div>
     </div>
@@ -5806,66 +6115,86 @@ function handleEventName(name){
 function setMatchPhase(phase){
   const next=['ET1','ET2','PENS','FT'].includes(phase)?phase:'FT';
   const patch={period:next,clockSeconds:0,clockRunning:false};
-  if(next==='PENS') patch.penalties=freshPenalties();
+  if(next==='PENS'){ patch.penalties=freshPenalties(); patch.activeOverlayTriggers={penalties:null}; }
   sync.update(patch);
 }
 function freshPenalties(){
-  return {home:0,away:0,round:1,homeKicks:[],awayKicks:[],phase:'bestOf5',winner:null,nextSide:'home'};
+  return {visible:false,home:[],away:[],turn:'home'};
 }
+// Legacy helper kept for callers that still ask for phase/winner from kick arrays.
 function penaltyOutcome(homeKicks,awayKicks){
-  const h=homeKicks.filter(k=>k==='scored').length;
-  const a=awayKicks.filter(k=>k==='scored').length;
-  const homeRemaining=Math.max(0,5-homeKicks.length);
-  const awayRemaining=Math.max(0,5-awayKicks.length);
-  if(h>a+awayRemaining) return {phase:'complete',winner:'home'};
-  if(a>h+homeRemaining) return {phase:'complete',winner:'away'};
-  if(homeKicks.length>=5 && awayKicks.length>=5 && homeKicks.length===awayKicks.length && h===a) return {phase:'suddenDeath',winner:null};
-  if(homeKicks.length>=5 || awayKicks.length>=5) return {phase:'suddenDeath',winner:null};
-  return {phase:'bestOf5',winner:null};
+  const st=computePenaltyStatus({home:homeKicks,away:awayKicks});
+  return {phase:st.winner?'complete':(st.isSudden?'suddenDeath':'bestOf5'),winner:st.winner};
 }
 function normalizePenalties(p={}){
-  const kicks=(v)=>Array.isArray(v)?v.slice(0,12).map(k=>(k===true||k==='scored'||k==='goal'||k==='on')?'scored':'missed'):[];
-  let homeKicks=kicks(p.homeKicks), awayKicks=kicks(p.awayKicks);
-  const hadKicks=Array.isArray(p.homeKicks)||Array.isArray(p.awayKicks);
-  const num=(v)=>Math.max(0,Math.min(12,Math.floor(Number(v)||0)));
-  if(!hadKicks){
-    homeKicks=Array(num(p.home)).fill('scored');
-    awayKicks=Array(num(p.away)).fill('scored');
-  }
-  const home=homeKicks.filter(k=>k==='scored').length;
-  const away=awayKicks.filter(k=>k==='scored').length;
-  const round=(homeKicks.length||awayKicks.length)?Math.max(1,Math.max(homeKicks.length,awayKicks.length)):Math.max(1,num(p.round)||1);
-  const outcome=penaltyOutcome(homeKicks,awayKicks);
-  const nextSide=outcome.winner?null:(homeKicks.length===awayKicks.length?'home':'away');
-  return {home,away,round,homeKicks,awayKicks,phase:outcome.phase,winner:outcome.winner,nextSide};
+  const list=(v)=>Array.isArray(v)?v.slice(0,50).map(k=>(k===true||k==='scored'||k==='goal'||k==='on')?'scored':'missed'):null;
+  let home=list(p.home), away=list(p.away);
+  const homeKicks=list(p.homeKicks), awayKicks=list(p.awayKicks);
+  // Accept the older numeric/kick-array payloads as well as the array-based board shape.
+  if(!home && !away && (homeKicks||awayKicks)){ home=homeKicks||[]; away=awayKicks||[]; }
+  const num=(v)=>Math.max(0,Math.min(50,Math.floor(Number(v)||0)));
+  if(!home && !away){ home=Array(num(p.home)).fill('scored'); away=Array(num(p.away)).fill('scored'); }
+  home=home||[]; away=away||[];
+  const turn=p.turn==='away'?'away':'home';
+  const next={...(isObj(p)?p:{}),visible:p.visible===true,home,away,turn,homeKicks:home,awayKicks:away};
+  const st=computePenaltyStatus(next);
+  return {
+    ...next,
+    homeScore:st.hScore, awayScore:st.aScore, round:st.round,
+    phase:st.winner?'complete':(st.isSudden?'suddenDeath':'bestOf5'),
+    winner:st.winner, nextSide:st.winner?null:turn,
+  };
 }
 function penaltiesState(){ return normalizePenalties(state.penalties||{}); }
 function setPenStatus(msg){ const el=$('#pen-status'); if(el) el.textContent=msg; }
+// Compatibility patch writer: legacy homeKicks/awayKicks inputs map onto the array board.
 function updatePenalties(patch){
-  const next=normalizePenalties({...penaltiesState(),...patch});
-  const payload={penalties:next};
+  const cur=penaltiesState();
+  const next={...cur};
+  if(Array.isArray(patch.home)) next.home=[...patch.home];
+  else if(Array.isArray(patch.homeKicks)) next.home=[...patch.homeKicks];
+  if(Array.isArray(patch.away)) next.away=[...patch.away];
+  else if(Array.isArray(patch.awayKicks)) next.away=[...patch.awayKicks];
+  if(patch.turn) next.turn=patch.turn==='away'?'away':'home';
+  if(patch.visible!==undefined) next.visible=!!patch.visible;
+  if(patch.round!==undefined) next.round=Math.max(1,Math.floor(Number(patch.round)||1));
+  const normalized=normalizePenalties(next);
+  const payload={penalties:normalized};
   if(state.activeOverlayTriggers?.penalties){
-    payload.activeOverlayTriggers={penalties:{...state.activeOverlayTriggers.penalties,...next,exiting:false}};
+    payload.activeOverlayTriggers={penalties:{...state.activeOverlayTriggers.penalties,active:true}};
   }
   sync.update(payload);
 }
+// Director/Phone step buttons keep their existing data-pen-step values.
 function penaltyStep(which){
-  if(which==='reset'){ updatePenalties(freshPenalties()); setPenStatus('Shootout reset — home to kick first.'); return; }
-  const scored=(which==='home'||which==='away');
-  const side=String(which||'').split('-')[0];
-  if(!['home','away'].includes(side)) return;
-  const cur=penaltiesState();
+  const v=String(which||'');
+  if(v==='reset'){ resetPenalties(); setPenStatus('Shootout reset — home to kick first.'); return; }
+  if(v==='undo'){ undoLastPenalty(); setPenStatus('Last kick removed.'); return; }
+  const side=v.startsWith('home')?'home':(v.startsWith('away')?'away':'');
+  if(!side) return;
+  const curState=penaltiesState();
+  const cur=computePenaltyStatus(curState);
   if(cur.winner){ setPenStatus('Shootout complete — reset to start again.'); return; }
-  if(cur.nextSide && cur.nextSide!==side){ setPenStatus(`${abbrev(cur.nextSide)} to take the next kick.`); return; }
-  const homeKicks=[...cur.homeKicks], awayKicks=[...cur.awayKicks];
-  (side==='home'?homeKicks:awayKicks).push(scored?'scored':'missed');
-  updatePenalties({homeKicks,awayKicks});
-  const next=normalizePenalties({homeKicks,awayKicks});
-  if(next.winner) setPenStatus(`${abbrev(next.winner)} wins the shootout ${next.home}–${next.away}.`);
-  else if(next.phase==='suddenDeath') setPenStatus('Sudden death — next pair decides it.');
+  if(curState.turn && side !== curState.turn){ setPenStatus(`${abbrev(curState.turn)} to kick next.`); return; }
+  recordPenalty(side,v.includes('miss')?'missed':'scored');
+  const pen=penaltiesState();
+  const next=computePenaltyStatus(pen);
+  if(next.winner) setPenStatus(`${abbrev(next.winner)} wins the shootout ${next.hScore}–${next.aScore}.`);
+  else if(next.isSudden) setPenStatus(`Sudden death · round ${next.round} — ${abbrev(pen.turn)} to kick.`);
+  else setPenStatus(`Best of 5 · round ${next.round} — ${abbrev(pen.turn)} to kick.`);
 }
 function showPenaltyBoard(){
-  sync.trigger({type:'penalties',overlay:'penalties',...penaltiesState(),hold:true});
+  sync.update({
+    penalties:{...(state.penalties||{home:[],away:[],turn:'home'}),visible:true},
+    activeOverlayTriggers:{penalties:{active:true}},
+  });
+}
+function togglePenaltyBoard(){
+  const pen=state.penalties||{visible:false,home:[],away:[],turn:'home'};
+  const visible=!pen.visible;
+  const patch={penalties:{...pen,visible}};
+  if(!visible) patch.activeOverlayTriggers={penalties:null};
+  sync.update(patch);
 }
 function visualTemplates(){ return Array.isArray(state.visualTemplates)?state.visualTemplates:[]; }
 function makeVisualId(){ return 'vt_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
@@ -6486,7 +6815,7 @@ function wireDirector(){
   /* Extra time / penalties */
   $$('[data-match-phase]').forEach(b=>b.onclick=()=>setMatchPhase(b.dataset.matchPhase));
   $$('[data-pen-step]').forEach(b=>b.onclick=()=>penaltyStep(b.dataset.penStep));
-  $('#penalty-show')?.addEventListener('click',showPenaltyBoard);
+  $('#penalty-show')?.addEventListener('click',togglePenaltyBoard);
   [['pen-home','home'],['pen-away','away'],['pen-round','round']].forEach(([id,key])=>{
     $('#'+id)?.addEventListener('change',e=>{
       const value=Math.max(0,Math.floor(Number(e.target.value)||0));
