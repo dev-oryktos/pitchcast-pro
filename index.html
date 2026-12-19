@@ -4754,6 +4754,7 @@ function defaultState(){
   };
 }
 function isObj(v){ return v!==null && typeof v==='object' && !Array.isArray(v); }
+function clamp(v, min, max){ const n = Number(v); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : min; }
 function deepMerge(target,source){
   if(!isObj(source)) return source;
   const out=isObj(target)?{...target}:{};
