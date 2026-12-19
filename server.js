@@ -317,41 +317,71 @@ function normalizeVisualTemplates(state) {
     });
 }
 
-function penaltyOutcome(homeKicks, awayKicks) {
-  const h = homeKicks.filter(k => k === 'scored').length;
-  const a = awayKicks.filter(k => k === 'scored').length;
-  const homeRemaining = Math.max(0, 5 - homeKicks.length);
-  const awayRemaining = Math.max(0, 5 - awayKicks.length);
-  if (h > a + awayRemaining) return { phase: 'complete', winner: 'home' };
-  if (a > h + homeRemaining) return { phase: 'complete', winner: 'away' };
-  if (homeKicks.length >= 5 && awayKicks.length >= 5 && homeKicks.length === awayKicks.length && h === a) return { phase: 'suddenDeath', winner: null };
-  if (homeKicks.length >= 5 || awayKicks.length >= 5) return { phase: 'suddenDeath', winner: null };
-  return { phase: 'bestOf5', winner: null };
+function computePenaltyStatus(pen) {
+  const h = Array.isArray(pen?.home) ? pen.home : [];
+  const a = Array.isArray(pen?.away) ? pen.away : [];
+  const hScore = h.filter(x => x === 'scored').length;
+  const aScore = a.filter(x => x === 'scored').length;
+  const hTaken = h.length;
+  const aTaken = a.length;
+
+  let winner = null;
+  let isSudden = false;
+
+  if (hTaken <= 5 && aTaken <= 5) {
+    const hRem = 5 - hTaken;
+    const aRem = 5 - aTaken;
+    if (hScore > aScore + aRem) winner = 'home';
+    else if (aScore > hScore + hRem) winner = 'away';
+    else if (hTaken === 5 && aTaken === 5 && hScore === aScore) isSudden = true;
+  } else {
+    isSudden = true;
+    if (hTaken === aTaken && hScore !== aScore) winner = hScore > aScore ? 'home' : 'away';
+  }
+  const completedRounds = Math.min(hTaken, aTaken);
+  const round = winner ? Math.max(hTaken, aTaken) : completedRounds + 1;
+  return { hScore, aScore, isSudden, winner, round };
 }
 
 function normalizePenaltyState(p) {
-  const kicks = (v) => Array.isArray(v)
-    ? v.slice(0, 12).map(k => (k === true || k === 'scored' || k === 'goal' || k === 'on') ? 'scored' : 'missed')
-    : [];
-  let homeKicks = kicks(p?.homeKicks);
-  let awayKicks = kicks(p?.awayKicks);
-  const hadKicks = Array.isArray(p?.homeKicks) || Array.isArray(p?.awayKicks);
-  const num = (v) => Math.max(0, Math.min(12, Math.floor(Number(v) || 0)));
-  if (!hadKicks) {
-    homeKicks = Array(num(p?.home)).fill('scored');
-    awayKicks = Array(num(p?.away)).fill('scored');
+  if (!isPlainObject(p)) return { visible: false, home: [], away: [], turn: 'home' };
+
+  const list = (v) => Array.isArray(v)
+    ? v.slice(0, 50).map((k) => (k === true || k === 'scored' || k === 'goal' || k === 'on') ? 'scored' : 'missed')
+    : null;
+
+  let home = list(p.home);
+  let away = list(p.away);
+  const homeKicks = list(p.homeKicks);
+  const awayKicks = list(p.awayKicks);
+
+  if (!home && !away && (homeKicks || awayKicks)) {
+    home = homeKicks || [];
+    away = awayKicks || [];
   }
-  const home = homeKicks.filter(k => k === 'scored').length;
-  const away = awayKicks.filter(k => k === 'scored').length;
-  const round = (homeKicks.length || awayKicks.length)
-    ? Math.max(1, Math.max(homeKicks.length, awayKicks.length))
-    : Math.max(1, num(p?.round) || 1);
-  const outcome = penaltyOutcome(homeKicks, awayKicks);
+
+  const num = (v) => Math.max(0, Math.min(50, Math.floor(Number(v) || 0)));
+  if (!home && !away) {
+    home = Array(num(p.home)).fill('scored');
+    away = Array(num(p.away)).fill('scored');
+  }
+
+  home = home || [];
+  away = away || [];
+  const turn = p.turn === 'away' ? 'away' : 'home';
+  const visible = p.visible === true;
+
+  const st = computePenaltyStatus({ home, away });
+
   return {
-    home, away, round, homeKicks, awayKicks,
-    phase: outcome.phase,
-    winner: outcome.winner,
-    nextSide: outcome.winner ? null : (homeKicks.length === awayKicks.length ? 'home' : 'away'),
+    visible, home, away, turn,
+    // Mirrored/Legacy fields for older clients
+    homeKicks: home,
+    awayKicks: away,
+    round: st.round,
+    phase: st.winner ? 'complete' : (st.isSudden ? 'suddenDeath' : 'bestOf5'),
+    winner: st.winner,
+    nextSide: st.winner ? null : turn,
   };
 }
 
@@ -382,7 +412,7 @@ function defaultMatchState() {
 
     period: 'PRE',
     stoppageTime: 0,
-    penalties: { home: 0, away: 0, round: 1, homeKicks: [], awayKicks: [], phase: 'bestOf5', winner: null, nextSide: 'home' },
+    penalties: { visible: false, home: [], away: [], turn: 'home' },
 
     // Legacy fields kept so the existing Director/Phone/OBS UI keeps working.
     lineupFormation: { home: '4-3-3', away: '4-2-3-1' },
