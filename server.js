@@ -23,6 +23,8 @@ const KIT_PATTERNS = new Set(['solid', 'stripes', 'hoops', 'halves']);
 const EVENT_OVERLAY_KEYS = new Set(['goal', 'card', 'substitution', 'var', 'lowerThird', 'offside', 'replay', 'liveWipe', 'highlightWipe', 'gridGraphic', 'penalties', 'matchday', 'referee', 'fixtures', 'form', 'standings']);
 const GRAPHIC_ELEMENT_TYPES = new Set(['text', 'title', 'logo', 'image', 'shape', 'score']);
 const GRAPHIC_ANIMATIONS = new Set(['fade', 'pop', 'slide', 'wipe', 'float']);
+const STUDIO_ELEMENT_TYPES = new Set(['heading', 'text', 'score', 'image', 'shape', 'ticker']);
+const STUDIO_ANIMATIONS = new Set(['fade', 'slide-up', 'slide-left', 'pop', 'none']);
 const SPONSOR_POSITIONS = new Set(['top-right', 'bottom-left', 'bottom-right']);
 const CUSTOM_OVERLAY_VARIANTS = new Set(['lower-third', 'title-card', 'full-time']);
 
@@ -241,6 +243,13 @@ function clampCssColor(value, fallback) {
   return /^#[0-9a-f]{3,8}$/i.test(text) || /^rgba?\([0-9.,% ]+\)$/i.test(text) ? text : fallback;
 }
 
+// Studio widgets may deliberately use a transparent canvas/panel.
+function clampSceneColor(value, fallback) {
+  const text = clampTextValue(value, 60);
+  if (text === 'transparent') return text;
+  return /^#[0-9a-f]{3,8}$/i.test(text) || /^rgba?\([0-9.,% ]+\)$/i.test(text) ? text : fallback;
+}
+
 function clampGraphicText(value, max) {
   return clampTextValue(value, max).replace(/[<>]/g, '');
 }
@@ -317,6 +326,70 @@ function normalizeVisualTemplates(state) {
     });
 }
 
+// ---- Freeform Visual CMS scenes (JSON canvas) + live custom bindings ----
+function normalizeCustomVars(value) {
+  const out = {};
+  if (!isPlainObject(value)) return out;
+  for (const [key, val] of Object.entries(value)) {
+    const cleanKey = clampTextValue(key, 40);
+    if (cleanKey) out[cleanKey] = clampTextValue(val, 200);
+  }
+  return out;
+}
+
+function normalizeStudioElement(el, index) {
+  if (!isPlainObject(el)) return null;
+  const x = Math.max(0, Math.min(100, Number(el.x) || 0));
+  const y = Math.max(0, Math.min(100, Number(el.y) || 0));
+  const wRaw = Number(el.w), hRaw = Number(el.h);
+  const numOr = (v, fallback) => Number.isFinite(Number(v)) ? Number(v) : fallback;
+  return {
+    id: clampTextValue(el.id, 80) || `el_${index + 1}`,
+    type: STUDIO_ELEMENT_TYPES.has(el.type) ? el.type : 'text',
+    label: clampGraphicText(el.label, 80),
+    content: clampGraphicText(el.content, 400),
+    x,
+    y,
+    w: Math.max(4, Math.min(100 - x, numOr(wRaw, 20))),
+    h: Math.max(3, Math.min(100 - y, numOr(hRaw, 12))),
+    fontSize: Math.max(8, Math.min(240, numOr(el.fontSize, 32))),
+    color: clampSceneColor(el.color, '#ffffff'),
+    bg: clampSceneColor(el.bg, 'transparent'),
+    radius: Math.max(0, Math.min(100, numOr(el.radius, 0))),
+    opacity: Math.max(0, Math.min(100, numOr(el.opacity, 100))),
+    anim: STUDIO_ANIMATIONS.has(el.anim) ? el.anim : 'fade',
+    url: clampTextValue(el.url, 1000),
+  };
+}
+
+function normalizeStudioScene(scene, index = 0) {
+  if (!isPlainObject(scene)) return null;
+  return {
+    id: clampTextValue(scene.id, 80) || `sc_${index + 1}_${crypto.randomUUID()}`,
+    name: clampGraphicText(scene.name, 60) || 'Studio scene',
+    background: clampSceneColor(scene.background, '#070b14'),
+    animation: STUDIO_ANIMATIONS.has(scene.animation) ? scene.animation : 'fade',
+    animationMs: Math.max(200, Math.min(4000, Number(scene.animationMs) || 700)),
+    elements: (Array.isArray(scene.elements) ? scene.elements : [])
+      .slice(0, 32)
+      .map(normalizeStudioElement)
+      .filter(Boolean),
+  };
+}
+
+function normalizeStudioScenes(state) {
+  state.customVars = normalizeCustomVars(state.customVars);
+  if (!Array.isArray(state.studioScenes)) state.studioScenes = [];
+  state.studioScenes = state.studioScenes
+    .filter((s) => isPlainObject(s))
+    .slice(0, 24)
+    .map(normalizeStudioScene)
+    .filter(Boolean);
+  if (isPlainObject(state.activeStudioScene)) state.activeStudioScene = normalizeStudioScene(state.activeStudioScene);
+  else if (typeof state.activeStudioScene === 'string') state.activeStudioScene = clampTextValue(state.activeStudioScene, 80) || null;
+  else state.activeStudioScene = null;
+}
+
 function computePenaltyStatus(pen) {
   const h = Array.isArray(pen?.home) ? pen.home : [];
   const a = Array.isArray(pen?.away) ? pen.away : [];
@@ -387,6 +460,14 @@ function normalizePenaltyState(p) {
 
 function normalizeMatchBasics(state) {
   state.penalties = normalizePenaltyState(state.penalties);
+  state.addedTime = Math.max(0, Number(state.addedTime) || 0);
+  if (!isPlainObject(state.aggregate)) state.aggregate = { enabled: false, home: 0, away: 0 };
+  state.aggregate.enabled = !!state.aggregate.enabled;
+  state.aggregate.home = Number(state.aggregate.home) || 0;
+  state.aggregate.away = Number(state.aggregate.away) || 0;
+  if (!isPlainObject(state.redCards)) state.redCards = { home: 0, away: 0 };
+  state.redCards.home = Math.max(0, Number(state.redCards.home) || 0);
+  state.redCards.away = Math.max(0, Number(state.redCards.away) || 0);
 }
 
 function defaultMatchState() {
@@ -406,12 +487,17 @@ function defaultMatchState() {
     // Server-authoritative clock fields. Clients compute seconds from these.
     clockRunning: false,
     clockBaseSeconds: 0,
+    clockBaseSec: 0,
     clockStartedAt: null,
     clockSeconds: 0,
+    clockSec: 0,
     serverNow: now,
 
     period: 'PRE',
     stoppageTime: 0,
+    addedTime: 0, // e.g., 3, 5, 7 (0 = hidden)
+    aggregate: { enabled: false, home: 0, away: 0 }, // two-legged knockout ties
+    redCards: { home: 0, away: 0 }, // shown as tiny red dots/bars on the scorebug
     penalties: { visible: false, home: [], away: [], turn: 'home' },
 
     // Legacy fields kept so the existing Director/Phone/OBS UI keeps working.
@@ -426,6 +512,7 @@ function defaultMatchState() {
     home: sideDefaults('4-3-3'),
     away: sideDefaults('4-2-3-1'),
     events: [],
+    eventLog: [],
     standings: { rows: [
       { team: 'Metro Rovers', p: '5', gd: '+7', pts: '13' },
       { team: 'Harbor United', p: '5', gd: '+4', pts: '10' },
@@ -451,6 +538,8 @@ function defaultMatchState() {
     lineupDisplayMode: 'wave',
     lineupCardStyle: 'cards',
     autoUpdateLineup: true,
+    autoStatsOnGoal: true,
+    sfx: { enabled: false, volume: 0.65, goalUrl: '', cardUrl: '', whistleUrl: '', wipeUrl: '' },
     eventAssets: {
       goalStinger: { home: '', away: '' },
       competitionLogo: '',
@@ -466,6 +555,10 @@ function defaultMatchState() {
     },
     customOverlays: defaultCustomOverlays(),
     visualTemplates: [],
+    // Freeform Visual CMS scenes + bindings (football, cricket, podcasts, gaming).
+    customVars: { runs: '142', wickets: '3', overs: '16.4', title: 'LIVE BROADCAST', subtitle: 'PitchCast Pro Studio' },
+    studioScenes: [],
+    activeStudioScene: null,
 
     activeOverlayTriggers: {
       goal: null,
@@ -534,6 +627,7 @@ function toXi(player = {}, index = 0) {
     num,
     name: String(player.name ?? ''),
     pos: String(player.pos ?? player.position ?? ''),
+    photo: String(player.photo ?? player.img ?? player.image ?? ''),
     x: clampCoord(player.x, 50),
     y: clampCoord(player.y, 50),
     ...(Number.isFinite(customX) ? { customX: clampCoord(customX, 50) } : {}),
@@ -652,6 +746,23 @@ function ensureStateShape(state) {
   state.lineupStyle = state.lineupDisplayMode === 'showcase' ? 'showcase' : 'pitch';
   state.lineupCardStyle = state.lineupCardStyle === 'jerseys' ? 'jerseys' : 'cards';
   state.autoUpdateLineup = state.autoUpdateLineup !== false;
+  if (!Array.isArray(state.eventLog)) state.eventLog = [];
+  state.eventLog = state.eventLog.slice(0, 40).map(e => {
+    if (!isPlainObject(e)) return null;
+    const type = ['goal', 'yellow', 'red', 'doubleYellow', 'sub', 'offside'].includes(e.type) ? e.type : 'offside';
+    const player = isPlainObject(e.player)
+      ? { num: String(e.player.num ?? '').slice(0, 8), name: String(e.player.name ?? '').slice(0, 80), pos: String(e.player.pos ?? '').slice(0, 12) }
+      : (e.player ? { num: '', name: String(e.player).slice(0, 80) } : null);
+    return {
+      id: String(e.id || makeId('ev')),
+      type,
+      side: SIDES.includes(e.side) ? e.side : 'home',
+      minute: String(e.minute ?? '').slice(0, 16),
+      player,
+      detail: String(e.detail ?? '').slice(0, 240),
+      snapshot: isPlainObject(e.snapshot) ? e.snapshot : {},
+    };
+  }).filter(Boolean);
   if (!isPlainObject(state.ticker)) state.ticker = { visible:false,scroll:true,row1:'',row2:'',row3:'' };
   state.ticker.visible = !!state.ticker.visible;
   state.ticker.scroll = state.ticker.scroll !== false;
@@ -667,12 +778,23 @@ function ensureStateShape(state) {
       pts: clampTextValue(row?.pts, 6),
     }))
     : [];
+  if (typeof state.autoStatsOnGoal !== 'boolean') state.autoStatsOnGoal = true;
+  if (!isPlainObject(state.sfx)) state.sfx = {};
+  state.sfx = {
+    enabled: state.sfx.enabled === true,
+    volume: Math.max(0, Math.min(1, Number.isFinite(Number(state.sfx.volume)) ? Number(state.sfx.volume) : 0.65)),
+    goalUrl: typeof state.sfx.goalUrl === 'string' ? state.sfx.goalUrl : '',
+    cardUrl: typeof state.sfx.cardUrl === 'string' ? state.sfx.cardUrl : '',
+    whistleUrl: typeof state.sfx.whistleUrl === 'string' ? state.sfx.whistleUrl : '',
+    wipeUrl: typeof state.sfx.wipeUrl === 'string' ? state.sfx.wipeUrl : '',
+  };
   if (!isPlainObject(state.assetsConfig)) state.assetsConfig = {};
   if (typeof state.assetsConfig.channelLogoUrl !== 'string') state.assetsConfig.channelLogoUrl = '';
   normalizeEventAssets(state);
   normalizeAssetsConfig(state);
   normalizeCustomOverlays(state);
   normalizeVisualTemplates(state);
+  normalizeStudioScenes(state);
   normalizeMatchBasics(state);
   normalizeActiveOverlays(state);
 
@@ -811,36 +933,56 @@ function applyClockPatch(patch) {
   const now = Date.now();
   const before = currentClockSeconds(matchState, now);
   const wantsRunning = hasOwn(patch, 'clockRunning');
-  const wantsSeconds = hasOwn(patch, 'clockSeconds');
+  const wantsSeconds = hasOwn(patch, 'clockSeconds') || hasOwn(patch, 'clockSec');
+  const wantsBase = hasOwn(patch, 'clockBaseSec') || hasOwn(patch, 'clockBaseSeconds');
+  const wantsStarted = hasOwn(patch, 'clockStartedAt');
 
   if (wantsRunning) {
     const nextRunning = !!patch.clockRunning;
     if (nextRunning !== !!matchState.clockRunning) {
-      matchState.clockBaseSeconds = before;
-      matchState.clockStartedAt = nextRunning ? now : null;
+      // Prefer explicit base/startedAt from client when provided (timestamp-accurate mode), else derive.
+      const explicitBase = wantsBase ? Math.max(0, Math.floor(Number(patch.clockBaseSec ?? patch.clockBaseSeconds) || 0)) : before;
+      const explicitStarted = wantsStarted ? Number(patch.clockStartedAt) : (nextRunning ? now : null);
+      matchState.clockBaseSec = explicitBase;
+      matchState.clockBaseSeconds = explicitBase;
+      matchState.clockStartedAt = nextRunning
+        ? (Number.isFinite(explicitStarted) && explicitStarted > 0 ? explicitStarted : now)
+        : null;
       matchState.clockRunning = nextRunning;
+    } else if (wantsBase || wantsStarted) {
+      // Allow explicit timestamp alignment even when running state unchanged.
+      if (wantsBase) {
+        const b = Math.max(0, Math.floor(Number(patch.clockBaseSec ?? patch.clockBaseSeconds) || 0));
+        matchState.clockBaseSec = b;
+        matchState.clockBaseSeconds = b;
+      }
+      if (wantsStarted) {
+        const s = patch.clockStartedAt === null ? null : Number(patch.clockStartedAt);
+        matchState.clockStartedAt = (s !== null && Number.isFinite(s) && s > 0) ? s : (matchState.clockRunning ? now : null);
+      }
     }
   }
 
   if (wantsSeconds) {
-    const requested = Math.max(0, Math.floor(Number(patch.clockSeconds) || 0));
+    const requested = Math.max(0, Math.floor(Number(patch.clockSeconds ?? patch.clockSec) || 0));
     const authoritative = currentClockSeconds(matchState, now);
-    // Ignore the existing client's local +1 tick while the clock is running.
-    // Accept larger jumps as an explicit manual clock set.
     const isLocalDriftTick = matchState.clockRunning && Math.abs(requested - authoritative) <= 2;
     if (!isLocalDriftTick) {
+      matchState.clockBaseSec = requested;
       matchState.clockBaseSeconds = requested;
       matchState.clockStartedAt = matchState.clockRunning ? now : null;
     }
   }
 
   matchState.serverNow = now;
-  matchState.clockSeconds = currentClockSeconds(matchState, now);
+  matchState.clockSec = currentClockSeconds(matchState, now);
+  matchState.clockSeconds = matchState.clockSec;
 
-  // Authoritative values replace whatever the client sent.
   patch.clockRunning = matchState.clockRunning;
+  patch.clockBaseSec = matchState.clockBaseSec;
   patch.clockBaseSeconds = matchState.clockBaseSeconds;
   patch.clockStartedAt = matchState.clockStartedAt;
+  patch.clockSec = matchState.clockSec;
   patch.clockSeconds = matchState.clockSeconds;
   patch.serverNow = matchState.serverNow;
 }
@@ -1221,6 +1363,7 @@ function applyMessage(message) {
   normalizeAssetsConfig(matchState);
   normalizeCustomOverlays(matchState);
   normalizeVisualTemplates(matchState);
+  normalizeStudioScenes(matchState);
   normalizeMatchBasics(matchState);
   normalizeActiveOverlays(matchState);
 
