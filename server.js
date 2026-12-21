@@ -741,9 +741,7 @@ function ensureStateShape(state) {
   state.clockSeconds = currentClockSeconds(state, state.serverNow);
 
   if (!['home', 'away', 'both'].includes(state.lineupView)) state.lineupView = 'home';
-  const ls = state.lineupStyle === 'showcase' ? 'showcase' : (state.lineupStyle === 'pitch' ? 'pitch' : null);
-  state.lineupDisplayMode = state.lineupDisplayMode === 'showcase' ? 'showcase' : (ls === 'showcase' ? 'showcase' : 'wave');
-  state.lineupStyle = state.lineupDisplayMode === 'showcase' ? 'showcase' : 'pitch';
+  state.lineupDisplayMode = state.lineupDisplayMode === 'showcase' ? 'showcase' : 'wave';
   state.lineupCardStyle = state.lineupCardStyle === 'jerseys' ? 'jerseys' : 'cards';
   state.autoUpdateLineup = state.autoUpdateLineup !== false;
   if (!Array.isArray(state.eventLog)) state.eventLog = [];

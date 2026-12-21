@@ -5225,7 +5225,6 @@ function persistentStateSlice(){
   const cfg = {};
   for(const key of PERSISTENT_KEYS){ if(hasOwn(state,key)) cfg[key] = JSON.parse(JSON.stringify(state[key])); }
   cfg.presets = Array.isArray(state.customOverlays) ? JSON.parse(JSON.stringify(state.customOverlays)) : [];
-  cfg.lineupStyle = { displayMode: state.lineupDisplayMode, cardStyle: state.lineupCardStyle };
   delete cfg.customOverlays;
   return { __pitchcast:true, version:1, savedAt:new Date().toISOString(), config:cfg };
 }
@@ -5245,10 +5244,6 @@ function hydrateFromLocalStorage(){
   const cfg = saved.config, patch = {};
   for(const key of PERSISTENT_KEYS){ if(hasOwn(cfg,key)) patch[key] = cfg[key]; }
   if(Array.isArray(cfg.presets)) patch.customOverlays = cfg.presets;
-  if(isObj(cfg.lineupStyle)){
-    if(['wave','showcase'].includes(cfg.lineupStyle.displayMode)) patch.lineupDisplayMode = cfg.lineupStyle.displayMode;
-    if(['cards','jerseys'].includes(cfg.lineupStyle.cardStyle)) patch.lineupCardStyle = cfg.lineupStyle.cardStyle;
-  }
   state = deepMerge(state, patch);
   return true;
 }
@@ -5273,20 +5268,15 @@ function importMatchJson(file){
     const cfg = isObj(parsed) ? (isObj(parsed.config) ? parsed.config : parsed) : null;
     if(!cfg){ toast('Import failed — no PitchCast match data found.'); return; }
     const picked = {}; let count = 0;
-    for(const key of PERSISTENT_KEYS.concat(['presets','lineupStyle'])){
+    for(const key of PERSISTENT_KEYS){
       if(!hasOwn(cfg,key)) continue;
       const val = cfg[key];
       if(['eventLog','customOverlays','presets'].includes(key) && !Array.isArray(val)) continue;
-      if(['stats','penalties','ticker','standings','sfx','home','away','teamNames','abbreviations','logos','kitColors','lineupStyle'].includes(key) && !isObj(val)) continue;
+      if(['stats','penalties','ticker','standings','sfx','home','away','teamNames','abbreviations','logos','kitColors','lineupDisplayMode'].includes(key) && !isObj(val)) continue;
       picked[key] = val; count++;
     }
     if(!count){ toast('Import failed — no recognised match sections found.'); return; }
     if(Array.isArray(picked.presets)){ picked.customOverlays = picked.presets; delete picked.presets; }
-    if(isObj(picked.lineupStyle)){
-      if(['wave','showcase'].includes(picked.lineupStyle.displayMode)) picked.lineupDisplayMode = picked.lineupStyle.displayMode;
-      if(['cards','jerseys'].includes(picked.lineupStyle.cardStyle)) picked.lineupCardStyle = picked.lineupStyle.cardStyle;
-      delete picked.lineupStyle;
-    }
     sync.update(picked);
     toast(`Imported match template · ${count} section${count===1?'':'s'} restored.`);
   };
@@ -5845,8 +5835,8 @@ function gfxScorebug() {
   const aggH = (Number(state.scores?.home) || 0) + (Number(agg.home) || 0);
   const aggA = (Number(state.scores?.away) || 0) + (Number(agg.away) || 0);
   const isPre = String(state.period || '').toUpperCase() === 'PRE';
-  const redH = isPre ? 0 : Math.max(0, Number(state.stats?.redCards?.home) || 0);
-  const redA = isPre ? 0 : Math.max(0, Number(state.stats?.redCards?.away) || 0);
+  const redH = isPre ? 0 : Number(state.stats?.redCards?.home || 0);
+  const redA = isPre ? 0 : Number(state.stats?.redCards?.away || 0);
   const home = getTeam('home');
   const away = getTeam('away');
   const homeRed = Array.from({ length: Math.min(redH, 5) }, () => '<i class="sb-red-dot"></i>').join('');
@@ -6673,7 +6663,7 @@ function gfxLineupLayer(){
   // Comparison/both always uses side-by-side pitch view.
   if(view === 'both') return gfxLineup();
   const scCfg = state.activeOverlayTriggers?.lineupShowcase;
-  if((state.lineupStyle === 'showcase' || state.lineupDisplayMode === 'showcase') && scCfg?.active) return gfxLineupShowcase(scCfg);
+  if(state.lineupDisplayMode === 'showcase' && scCfg?.active) return gfxLineupShowcase(scCfg);
   return gfxLineup();
 }
 function statValue(side,key){
@@ -6706,8 +6696,12 @@ function gfxStats() {
   if (!state.activeOverlayTriggers?.stats) return '';
   const s = state.stats || {};
   const p = s.possession || { home: 50, away: 50 };
-  const ph = Math.max(0, Math.min(100, Number(p.home) || 0));
-  const pa = Math.max(0, Math.min(100, 100 - ph));
+  const rawHome = Number(p.home) || 0;
+  const rawAway = Number(p.away) || 0;
+  // A fresh match has no possession samples yet — show an even split, never 0/100.
+  const zeroZero = rawHome === 0 && rawAway === 0;
+  const ph = zeroZero ? 50 : Math.max(0, Math.min(100, rawHome));
+  const pa = zeroZero ? 50 : Math.max(0, Math.min(100, 100 - ph));
   const home = getTeam('home');
   const away = getTeam('away');
   const rows = [
@@ -6843,7 +6837,7 @@ function renderObs(){
   setGfxLayer('grid','#layer-grid',gfxGridLayer());
   setGfxLayer('pens','#layer-pens',(state.penalties?.visible || state.activeOverlayTriggers?.penalties) ? gfxPenalties() : '');
   const scCfg = state.activeOverlayTriggers?.lineupShowcase;
-  const lineupHtml = ((state.lineupStyle === 'showcase' || state.lineupDisplayMode === 'showcase') && scCfg?.active && lineupViewResolved() !== 'both')
+  const lineupHtml = (state.lineupDisplayMode === 'showcase' && scCfg?.active && lineupViewResolved() !== 'both')
     ? gfxLineupShowcase(scCfg)
     : gfxLineup();
   setGfxLayer('lineup', '#layer-lineup', lineupHtml);
@@ -7900,11 +7894,6 @@ function triggerBroadcastOverlay(kind){
     sync.trigger({type:'form',overlay:'form',home:forms('bc-form-home','WWDWL'),away:forms('bc-form-away','WDWWW'),duration:7000});
     return;
   }
-  if(kind==='standings'){
-    // Manual editor is authoritative; keep the textarea as a quick one-row fallback.
-    const rows=standingsRows();
-    sync.trigger({type:'standings',overlay:'standings',rows,duration:7000});
-  }
 }
 let clearWipeTimer = null;
 function wipeAndClearOverlays() {
@@ -8109,7 +8098,10 @@ function updatePenalties(patch){
 // Director/Phone step buttons keep their existing data-pen-step values.
 function penaltyStep(which){
   const v=String(which||'');
-  if(v==='reset'){ resetPenalties(); setPenStatus('Shootout reset — home to kick first.'); return; }
+  if(v==='reset'){
+    if(!confirm('Reset the penalty shootout? All kicks will be cleared.')) return;
+    resetPenalties(); setPenStatus('Shootout reset — home to kick first.'); return;
+  }
   if(v==='undo'){ undoLastPenalty(); setPenStatus('Last kick removed.'); return; }
   const side=v.startsWith('home')?'home':(v.startsWith('away')?'away':'');
   if(!side) return;
@@ -8992,7 +8984,7 @@ function setLineupView(view) {
     return;
   }
   const lineup = view === 'both' ? 'compare' : view;
-  if ((state.lineupStyle === 'showcase' || state.lineupDisplayMode === 'showcase') && (view === 'home' || view === 'away')) {
+  if (state.lineupDisplayMode === 'showcase' && (view === 'home' || view === 'away')) {
     sync.update({
       lineupView: view,
       activeOverlays: { lineup },
@@ -9195,8 +9187,8 @@ function wireDirector(){
   $('#score-home')?.addEventListener('change',e=>sync.update({scores:{home:Math.max(0,Number(e.target.value)||0)}}));
   $('#score-away')?.addEventListener('change',e=>sync.update({scores:{away:Math.max(0,Number(e.target.value)||0)}}));
   $('#clock')?.addEventListener('change',e=>{
-    const v=Math.max(0,Number(e.target.value)||0);
-    sync.update({clockSeconds:v,clockSec:v,clockBaseSec:v,clockBaseSeconds:v,clockStartedAt:state.clockRunning?Date.now():null});
+    const val=Math.max(0,Number(e.target.value)||0);
+    sync.update({clockSeconds:val,clockSec:val,clockBaseSec:val,clockBaseSeconds:val,clockStartedAt:state.clockRunning?Date.now():null});
   });
   $('#stoppage')?.addEventListener('change',e=>sync.update({stoppageTime:Math.max(0,Number(e.target.value)||0)}));
   $('#period')?.addEventListener('change',e=>sync.update({period:e.target.value}));
@@ -9209,7 +9201,11 @@ function wireDirector(){
       sync.update({ clockRunning:true, clockStartedAt:Date.now(), clockBaseSec:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0, clockBaseSeconds:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0 });
     }
   });
-  $('#clock-reset')?.addEventListener('click',()=>sync.update({clockSeconds:0,clockSec:0,clockBaseSec:0,clockBaseSeconds:0,clockStartedAt:null,clockRunning:false}));
+  $('#clock-reset')?.addEventListener('click',()=>{
+    if(!confirm('Reset the match clock to 00:00? This affects the live broadcast.')) return;
+    const val=0;
+    sync.update({clockSeconds:val,clockSec:val,clockBaseSec:val,clockBaseSeconds:val,clockStartedAt:state.clockRunning?Date.now():null,clockRunning:false});
+  });
   $('#scorebug-toggle')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
   $('#toggle-scorebug')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
 
@@ -9521,7 +9517,7 @@ function wirePhone(){
   $('#phone-ticker-hide')?.addEventListener('click',()=>sync.update({ticker:{...(state.ticker||{}),visible:false},activeOverlays:{ticker:false}}));
   $('#phone-lineup-mode')?.addEventListener('click',()=>{
     const next = state.lineupDisplayMode==='showcase' ? 'wave' : 'showcase';
-    sync.update({lineupDisplayMode:next, lineupStyle: next==='showcase' ? 'showcase' : 'pitch'});
+    sync.update({lineupDisplayMode:next});
     const btn=$('#phone-lineup-mode'); if(btn) btn.textContent = `Mode: ${next==='showcase'?'PL Showcase':'Wave Pitch'}`;
   });
   refreshAssetUrls();
