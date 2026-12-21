@@ -132,6 +132,29 @@ a{color:var(--accent)}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+
+/* Director section grouping (visual only) */
+.dir-section{background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.dir-section > h3{margin:0 0 8px}
+.dir-section .section-hint{margin:-2px 0 10px;font-size:11px;color:var(--muted);line-height:1.45}
+.dir-details{border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02);padding:10px 14px;margin:10px 0 14px}
+.dir-details > summary{cursor:pointer;font-weight:800;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#d8e6f7;list-style:none;display:flex;align-items:center;gap:8px}
+.dir-details > summary::-webkit-details-marker{display:none}
+.dir-details > summary::before{content:'▸';color:var(--muted);font-size:12px}
+.dir-details[open] > summary::before{content:'▾'}
+.dir-details[open] > summary{margin-bottom:10px}
+.dir-details .section-hint{margin:0 0 10px;font-size:11px;color:var(--muted);line-height:1.45}
+
+/* Stats tab readability */
+.tab-pane[data-pane="stats"] .grid2 > .field{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid var(--line)}
+.tab-pane[data-pane="stats"] .field > label{margin-bottom:2px}
+.tab-pane[data-pane="stats"] .field .grid2{gap:8px}
+.tab-pane[data-pane="stats"] .field .grid2 input{text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+
+/* Quick overlay controls */
+.side-quick-controls .clear-all-btn{grid-column:1 / -1;min-height:42px;font-weight:900;letter-spacing:.04em}
+.side-card + .side-card{margin-top:14px}
+.side-col .side-card h2{margin-bottom:10px}
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .field > label{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 input,select,textarea{
@@ -170,16 +193,17 @@ input[type=color]{padding:3px;height:38px}
 .mini-extra{font-size:10px;color:#ffcf5a}
 
 /* Event cards in director */
-.event-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.event-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .event-card{
-  text-align:left;border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:13px;padding:12px;
-  display:flex;flex-direction:column;gap:9px;min-height:92px;
+  text-align:left;border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:13px;padding:10px 12px;
+  display:flex;flex-direction:column;gap:5px;min-height:68px;
 }
 .event-card:hover{background:rgba(255,255,255,.09)}
 .event-card .emoji{font-size:22px}
 .event-card strong{font-size:13px}.event-card small{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
 .event-card.goal{border-color:rgba(34,211,138,.35)}.event-card.card-ev{border-color:rgba(255,194,71,.35)}
 .event-card.sub{border-color:rgba(76,201,255,.35)}.event-card.var{border-color:rgba(124,92,255,.4)}
+@media (max-width: 900px){.event-list{grid-template-columns:repeat(2,minmax(0,1fr));}}
 
 /* Lineups builder */
 .lineup-editor{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -349,11 +373,54 @@ body.is-obs::before,body.is-obs::after{display:none !important}
   color: rgba(226, 232, 240, 0.85); /* readable crisp light text instead of dark green */
   letter-spacing: 0.03em;
 }
-.var-banner{top:48px;left:50%;opacity:0;transform:translate3d(-50%,-30px,0);transition:.3s ease;z-index:26}
-.var-banner.show{opacity:1;transform:translate3d(-50%,0,0)}
-.var-banner.show.exiting{animation:varBannerOut .5s ease forwards}
-@keyframes varBannerOut{0%{opacity:1;transform:translate3d(-50%,0,0)}100%{opacity:0;transform:translate3d(-50%,-30px,0)}}
-.var-inner{padding:14px 30px;border-radius:12px;background:linear-gradient(90deg,#2b0c55,#0d1230);border:2px solid #a970ff;font-weight:1000;font-size:25px;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 0 40px rgba(169,112,255,.35);white-space:nowrap}
+/* VAR Check / Decision — one clean horizontal lower-third pill.
+   top:auto + height:auto stop the old top/bottom conflict stretching it. */
+.var-banner {
+  position: absolute;
+  top: auto !important;
+  bottom: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  height: auto !important;
+  min-height: 0;
+  width: fit-content;
+  max-width: 900px;
+  z-index: 37;
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 28px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(8, 14, 28, 0.97), rgba(4, 7, 16, 0.98));
+  border: 2px solid var(--skin-accent);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+  animation: varSlideIn 0.38s cubic-bezier(0.16, 0.9, 0.22, 1) both;
+}
+.var-banner.is-no-goal { border-color: #ef4444; }
+.var-banner.is-goal { border-color: #10b981; }
+.var-banner.exiting { animation: varBannerOut 0.4s ease forwards; }
+@keyframes varSlideIn {
+  from { opacity: 0; transform: translate(-50%, 30px) scale(0.95); }
+  to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+@keyframes varBannerOut {
+  from { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  to   { opacity: 0; transform: translate(-50%, 30px) scale(0.95); }
+}
+.var-badge {
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: var(--skin-accent);
+  color: #06101e;
+  font-size: 20px;
+  font-weight: 1000;
+  letter-spacing: 0.16em;
+}
+.var-banner.is-no-goal .var-badge { background: #ef4444; color: #fff; }
+.var-banner.is-goal .var-badge { background: #10b981; color: #05140e; }
+.var-title { font-size: 26px; font-weight: 1000; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; }
+.var-sub { font-size: 13px; font-weight: 700; color: rgba(226, 232, 240, 0.85); letter-spacing: 0.06em; }
 
 /* Tactical pitch lineup */
 .lineup-overlay{inset:var(--safe-top) var(--safe-x) var(--safe-bottom);display:flex;gap:18px;opacity:0;pointer-events:none;transition:.35s ease;z-index:15}
@@ -438,7 +505,6 @@ body.is-obs.live-output .obs-toolbar{display:none}
 /* apply theme accent to common overlay elements */
 .event-kicker,.lt-sub,.stat-row .label,.bench-panel h4,.manager span,.sub-label,.ticker-label{color:var(--skin-accent)}
 .custom-intro-tag,.intro-tag{background:var(--skin-accent);color:#091018}
-.var-inner{border-color:color-mix(in srgb,var(--skin-accent) 30%,#fff);background:linear-gradient(135deg,var(--skin-bg),color-mix(in srgb,var(--skin-bg) 70%,#000))}
 .card-slate .card-inner{background:linear-gradient(135deg,color-mix(in srgb,var(--skin-bg) 92%,#000),color-mix(in srgb,var(--skin-bg) 78%,#000));border-left-color:var(--skin-accent)}
 .goal-stripe{background:linear-gradient(180deg,var(--skin-accent),var(--skin-accent2))}
 .stats-card{border:1px solid color-mix(in srgb,var(--skin-accent) 18%,transparent)}
@@ -810,28 +876,22 @@ body.is-obs.live-output .obs-toolbar{display:none}
 .fc-sub-kicker{font-size:12px;font-weight:1000;letter-spacing:.22em;text-transform:uppercase;color:var(--skin-accent)}
 .fc-sub-team{font-size:20px;font-weight:1000;text-transform:uppercase;color:#fff}
 .fc-sub-count-pill{margin-left:auto;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.1);font-size:11px;font-weight:900;letter-spacing:.12em;color:#fff}
-.fc-sub-rows{position:relative}
+.fc-sub-rows{position:relative;display:flex;flex-direction:column}
 .fc-sub-row{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;padding:12px 20px;border-top:1px solid rgba(255,255,255,.08)}
 .fc-sub-row:first-child{border-top:0}
 .fc-sub-person{display:flex;align-items:center;gap:10px;min-width:0;font-size:20px;font-weight:850;color:#fff}
-.fc-sub-person.out .fc-sub-role{color:#ff9ba5}
-.fc-sub-person.in .fc-sub-role{color:#8effc8}
-.fc-sub-role{font-size:11px;font-weight:1000;letter-spacing:.14em;min-width:28px}
+.fc-sub-person.out .fc-sub-role{background:#ef4444;color:#fff;padding:2px 6px;border-radius:4px;font-size:10px}
+.fc-sub-person.in .fc-sub-role{background:#22c55e;color:#fff;padding:2px 6px;border-radius:4px;font-size:10px}
+.fc-sub-role{font-weight:1000;letter-spacing:.14em}
 .fc-sub-num{font-variant-numeric:tabular-nums;opacity:.9;min-width:34px}
 .fc-sub-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fc-sub-mid{display:flex;align-items:center;gap:10px;justify-content:center;color:#fff;font-weight:900}
 .fc-sub-count{display:inline-grid;place-items:center;min-width:34px;height:24px;padding:0 8px;border-radius:999px;background:var(--skin-accent);color:#07101d;font-size:11px;font-weight:1000;letter-spacing:.06em}
-.fc-sub-dock.is-multi .fc-sub-rows{min-height:72px}
-.fc-sub-dock.is-multi .fc-sub-row{position:absolute;inset:0;opacity:0;animation:subCycle 8.4s linear infinite;animation-delay:calc(var(--sub-i) * 2.8s)}
-.fc-sub-dock.is-multi .fc-sub-row:first-child{position:relative}
-@keyframes subCycle{
-  0%{opacity:0;transform:translateY(10px)}
-  4%{opacity:1;transform:translateY(0)}
-  30%{opacity:1;transform:translateY(0)}
-  34%{opacity:0;transform:translateY(-8px)}
-  100%{opacity:0;transform:translateY(-8px)}
-}
-.fc-sub-dock.is-multi{min-height:150px}
+.fc-sub-dock.is-multi .fc-sub-slate{max-width:1020px}
+.fc-sub-dock.is-multi .fc-sub-row{padding:10px 18px}
+.fc-sub-dock.is-multi .fc-sub-person{font-size:18px}
+.fc-sub-dock.is-multi .fc-sub-num{min-width:30px}
+.fc-sub-dock.is-multi .fc-sub-mid{gap:8px}
 
 /* Floating sponsor bug (persistent OBS layer) */
 .sponsor-bug{pointer-events:none;z-index:28;display:flex;filter:drop-shadow(0 12px 26px rgba(0,0,0,.5));animation:sponsorBugIn .45s cubic-bezier(.2,.9,.2,1) both}
@@ -1461,8 +1521,12 @@ input[type=range]{accent-color:var(--accent);padding:0;height:38px}
 }
 @keyframes plCardPop { from { opacity:0; transform:translateY(42px) scale(0.92); } to { opacity:1; transform:translateY(0) scale(1); } }
 .pl-hero-num { font-size:112px; font-weight:1000; line-height:0.85; color:rgba(255,255,255,0.24); font-variant-numeric:tabular-nums; }
-.pl-hero-center { position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; }
+.pl-hero-center { position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; overflow:hidden; }
 .pl-hero-center .big-num { font-size:210px; font-weight:1000; color:rgba(255,255,255,0.92); text-shadow:0 14px 40px rgba(0,0,0,0.65); font-variant-numeric:tabular-nums; }
+.pl-hero-photo{width:100%;height:100%;object-fit:cover;object-position:top center;filter:drop-shadow(0 10px 18px rgba(0,0,0,.6));mask-image:linear-gradient(to bottom,#000 72%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,#000 72%,transparent 100%)}
+.pl-ov-card{overflow:hidden}
+.pl-ov-photo{width:100%;height:88px;object-fit:cover;object-position:top center;display:block;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55));mask-image:linear-gradient(to bottom,#000 72%,transparent 100%);-webkit-mask-image:linear-gradient(to bottom,#000 72%,transparent 100%)}
+.pl-ov-name{font-size:8px;font-weight:900;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 4px 4px;color:#f2f7ff;text-shadow:0 2px 6px rgba(0,0,0,.75)}
 .pl-hero-foot { position:relative; z-index:2; padding-top:16px; border-top:2px solid var(--skin-accent); }
 .pl-hero-pos { font-size:16px; font-weight:900; letter-spacing:0.2em; text-transform:uppercase; color:var(--skin-accent); }
 .pl-hero-name { font-size:40px; font-weight:1000; line-height:1.05; text-transform:uppercase; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -2089,27 +2153,82 @@ input[type=range]{accent-color:var(--accent);padding:0;height:38px}
 .gfx.lower-third.custom-card .lt-inner,.gfx.custom-intro.custom-card .custom-intro-inner{background:var(--card-bg,#0b1120);border-left-color:var(--card-accent,#38bdf8)}
 .gfx.lower-third.custom-card .lt-tag{background:var(--card-accent,#38bdf8);color:#06101e}
 .gfx.custom-intro.custom-card .custom-intro-tag{background:var(--card-accent,#38bdf8);color:#06101e}
-.gc-el.active{border-color:#fff;box-shadow:0 0 0 2px rgba(76,201,255,.5)}
-.gc-editor{
-  display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:38px;gap:4px;
-  padding:8px;border:1px solid var(--line);border-radius:14px;
-  background:repeating-linear-gradient(90deg,rgba(76,201,255,.05) 0 1px,transparent 1px 8.333%),rgba(0,0,0,.25);
-  min-height:250px
+/* ---- FREEFORM SCENE BUILDER (Director canvas + safe OBS renderer) ---- */
+.sc-builder{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
+.sc-left{min-width:0}
+.sc-viewport{
+  position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--line);
+  border-radius:12px;background:#05070d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.03)
 }
-.gc-cell{border:1px dashed rgba(76,201,255,.14);border-radius:6px;min-height:38px;transition:background .12s ease}
-.gc-cell.drop-target{background:rgba(76,201,255,.22);border-color:var(--accent)}
-.gc-el{
-  grid-column:var(--gc-col,span 3);grid-row:var(--gc-row,span 2);
-  border:1px solid rgba(76,201,255,.4);border-radius:9px;padding:6px;overflow:hidden;
-  background:rgba(8,16,30,.86);cursor:grab;display:flex;align-items:center;justify-content:center;
-  font-size:12px;font-weight:800;text-align:center;user-select:none
+.sc-canvas{
+  position:absolute;top:0;left:0;width:1920px;height:1080px;transform-origin:0 0;
+  background:var(--sc-bg,#070b14);overflow:hidden
 }
-.gc-el.dragging{opacity:.35}
-.gc-el img{max-width:100%;max-height:100%;object-fit:contain}
-.gc-el.type-shape{background:var(--gc-color,#38bdf8);border-color:transparent}
+.sc-layer{position:absolute;inset:0}
+.sc-el{
+  position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;
+  padding:8px;overflow:hidden;border:1px solid rgba(255,255,255,.08);
+  border-radius:var(--sc-radius,0);background:var(--sc-bg,transparent);
+  color:var(--sc-color,#fff);opacity:var(--sc-opacity,1);font-weight:800;text-align:center
+}
+.sc-el .sc-el-body{pointer-events:none;max-width:100%;max-height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.sc-el .sc-el-body span{font-size:var(--sc-fs,32px);line-height:1.12;white-space:pre-wrap;overflow-wrap:anywhere}
+.sc-el.type-heading .sc-el-body span{font-weight:1000;text-transform:uppercase;letter-spacing:.02em}
+.sc-el.type-score .sc-el-body span{font-variant-numeric:tabular-nums;font-weight:1000}
+.sc-el.type-ticker{border-radius:var(--sc-radius,0)}
+.sc-el.type-ticker .sc-el-body span{text-transform:uppercase;letter-spacing:.08em}
+.sc-el.type-image img{max-width:100%;max-height:100%;object-fit:contain}
+.sc-el.type-shape{border-color:transparent}
+.sc-canvas.is-editor .sc-el{cursor:grab;touch-action:none;user-select:none}
+.sc-canvas.is-editor .sc-el.selected{border:3px solid #4cc9ff;box-shadow:0 0 0 3px rgba(76,201,255,.35);z-index:99!important}
+.sc-canvas.is-editor .sc-el:active{cursor:grabbing}
+.sc-canvas.is-editor .sc-layer,.sc-canvas.is-editor .sc-el{animation:none!important}
+.sc-empty{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:80%;text-align:center;
+  color:rgba(226,232,240,.5);font-size:52px;font-weight:700;letter-spacing:.04em
+}
+.sc-resize{
+  position:absolute;right:0;bottom:0;width:44px;height:44px;background:#4cc9ff;
+  border:4px solid #06101e;border-radius:8px 0 0 0;cursor:nwse-resize;z-index:6
+}
+.sc-el-tools{position:absolute;top:0;right:0;display:flex;gap:3px;z-index:7}
+.sc-el-tools button{
+  width:38px;height:38px;padding:0;border:2px solid #06101e;border-radius:8px;
+  background:rgba(8,14,28,.92);color:#fff;font-size:22px;line-height:1;cursor:pointer
+}
+.sc-el-tools button:hover{background:#4cc9ff;color:#06101e}
+.sc-inspector{
+  border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.2);
+  padding:10px;max-height:540px;overflow-y:auto
+}
+.sc-inspector .field{margin-bottom:8px}
+.sc-inspector .grid2{gap:6px}
+.sc-insp-head{font-weight:900;font-size:13px;margin-bottom:8px;color:var(--accent)}
+.sc-hint{font-size:11px;line-height:1.5;color:var(--muted);margin:8px 0}
+/* OBS output: shares the exact canvas geometry with the Director preview. */
+.studio-scene{position:absolute;inset:0;z-index:88;pointer-events:none;overflow:hidden;background:var(--sc-bg,#070b14)}
+.scene-anim-fade{animation:scFade var(--sc-dur,700ms) ease both}
+.scene-anim-slide-up{animation:scSlideUp var(--sc-dur,700ms) cubic-bezier(.16,.9,.22,1) both}
+.scene-anim-slide-left{animation:scSlideLeft var(--sc-dur,700ms) cubic-bezier(.16,.9,.22,1) both}
+.scene-anim-pop{animation:scPop var(--sc-dur,700ms) cubic-bezier(.16,.9,.22,1) both}
+.anim-fade{animation:scFade var(--sc-dur,700ms) ease both;animation-delay:var(--sc-delay,0ms)}
+.anim-slide-up{animation:scSlideUp var(--sc-dur,700ms) cubic-bezier(.16,.9,.22,1) both;animation-delay:var(--sc-delay,0ms)}
+.anim-slide-left{animation:scSlideLeft var(--sc-dur,700ms) cubic-bezier(.16,.9,.22,1) both;animation-delay:var(--sc-delay,0ms)}
+.anim-pop{animation:scPop var(--sc-dur,700ms) cubic-bezier(.16,.9,.22,1) both;animation-delay:var(--sc-delay,0ms)}
+@keyframes scFade{from{opacity:0}to{opacity:1}}
+@keyframes scSlideUp{from{opacity:0;transform:translateY(70px)}to{opacity:1;transform:translateY(0)}}
+@keyframes scSlideLeft{from{opacity:0;transform:translateX(-90px)}to{opacity:1;transform:translateX(0)}}
+@keyframes scPop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+/* Dynamic custom key/value fields */
+.cv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.cv-row{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px;gap:6px;align-items:center;
+  border:1px solid var(--line);border-radius:10px;padding:6px;background:rgba(0,0,0,.18)
+}
+.cv-row input{min-width:0}
 .gc-legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .gc-legend span{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 8px}
-@media (max-width:900px){.gc-editor{grid-auto-rows:30px}.gc-el{font-size:10px}}
+@media (max-width:1100px){.sc-builder{grid-template-columns:1fr}.sc-inspector{max-height:none}}
 
 /* ========== SKIN DESIGN SYSTEMS (PL / LALIGA / UCL / CUSTOM) ========== */
 /* Dynamic skin-aware keyframes */
@@ -2353,6 +2472,325 @@ body[data-skin="custom"] .pen-overlay,
 body[data-skin="custom"] .custom-intro{animation-name:var(--skin-anim-in);animation-timing-function:var(--skin-ease)}
 body[data-skin="custom"] .sb-score{background:var(--skin-fg);color:color-mix(in srgb,var(--skin-bg) 80%,#000)}
 body[data-skin="custom"] .replay-wipe::before{background:linear-gradient(115deg,var(--skin-bg) 0%,var(--skin-accent) 50%,#040812 100%)}
+
+/* ============================================================
+   P1 — EVENT LOG / TOAST / MULTI-SUB COMPACT ROWS
+   ============================================================ */
+.pc-toast{padding:10px 16px;border-radius:10px;background:rgba(9,16,30,.96);border:1px solid var(--skin-accent,var(--line,#38bdf8));color:#e8f2ff;font-size:13px;font-weight:700;box-shadow:0 12px 32px rgba(0,0,0,.5);animation:pcToastIn .22s ease both}
+.pc-toast.out{opacity:0;transform:translateY(8px);transition:opacity .26s ease,transform .26s ease}
+@keyframes pcToastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.event-log-panel{border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.22);padding:10px 12px}
+.event-log-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.event-log-list{max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding-right:4px}
+.event-log-row{display:grid;grid-template-columns:44px 96px 40px 1fr;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;font-size:11px;line-height:1.25;background:rgba(255,255,255,.035);border-left:3px solid var(--el-color,#64748b)}
+.event-log-row .el-time{font-weight:900;font-variant-numeric:tabular-nums;opacity:.85}
+.event-log-row .el-type{font-weight:1000;letter-spacing:.06em;color:var(--el-color)}
+.event-log-row .el-code{font-weight:900;opacity:.8}
+.event-log-row .el-player{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.event-log-row.type-goal{--el-color:#22c55e;background:rgba(34,197,94,.09)}
+.event-log-row.type-yellow{--el-color:#facc15;background:rgba(250,204,21,.09)}
+.event-log-row.type-red,.event-log-row.type-doubleYellow{--el-color:#ef4444;background:rgba(239,68,68,.09)}
+.event-log-row.type-sub{--el-color:#22d3ee;background:rgba(34,211,238,.09)}
+.event-log-row.type-offside{--el-color:#94a3b8;background:rgba(148,163,184,.09)}
+.event-log-empty{padding:12px;font-size:12px;color:#94a3b8}
+.event-log-list::-webkit-scrollbar{width:6px}
+.event-log-list::-webkit-scrollbar-thumb{background:rgba(148,163,184,.4);border-radius:999px}
+.fc-sub-off{font-size:10px;font-weight:900;letter-spacing:.1em;opacity:.7;margin-left:4px}
+.fc-sub-dock.is-multi .fc-sub-pair{padding:7px 18px}
+/* Photo styling */
+.fc-mini-photo{width:158px;height:158px;object-fit:cover;object-position:top center;filter:drop-shadow(0 8px 18px rgba(0,0,0,.65))}
+/* Mini 16:9 Preview Monitor */
+#mini-preview-card{margin-top:14px;border-radius:12px;overflow:hidden;background:rgba(0,0,0,.25);border:1px solid var(--line)}
+#mini-preview-card .lb-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;padding:10px 12px 0}
+#mini-preview-card .mini-preview-backdrop {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: none;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 10px;
+  background-color: #050912;
+  background-image:
+    linear-gradient(45deg, rgba(16, 185, 129, 0.12) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(16, 185, 129, 0.12) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(16, 185, 129, 0.12) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(16, 185, 129, 0.12) 75%);
+  background-size: 24px 24px;
+  background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+#mini-preview-card .mini-preview-backdrop.show {
+  display: block;
+}
+#mini-obs-preview {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1920px;
+  height: 1080px;
+  border: 0;
+  transform-origin: top left;
+  pointer-events: none;
+}
+#mini-preview-card .tiny-note{padding:0 12px 10px}
+/* Hotkey legend inside side-col */
+.side-col .hotkey-legend{position:static;display:block;margin-top:8px;background:rgba(0,0,0,.18);padding:8px 10px;border-radius:8px;border:1px solid var(--line);font-size:11px;color:#cfe0fb;line-height:1.5}
+
+/* ============================================================
+   DIRECTOR-ONLY VISUAL LINEUP GRID BUILDER (NEVER IN OBS)
+   ============================================================ */
+.lb-wrap {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--line);
+}
+.lb-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.lb-pitch {
+  position: relative;
+  width: 100%;
+  max-width: 680px;
+  aspect-ratio: 10 / 7;
+  margin: 0 auto;
+  border-radius: 12px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(16, 118, 62, 0.94), rgba(11, 88, 46, 0.96)),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 40px, transparent 40px 80px);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  user-select: none;
+  touch-action: none;
+}
+.lb-pitch-lines {
+  position: absolute;
+  inset: 14px;
+  pointer-events: none;
+}
+.lb-grid-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  background-image:
+    linear-gradient(to right, rgba(239, 68, 68, 0.55) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(239, 68, 68, 0.55) 1px, transparent 1px);
+  background-size: 10% 10%;
+}
+.lb-pitch.show-grid .lb-grid-overlay {
+  opacity: 1;
+}
+.lb-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  user-select: none;
+  width: 56px;
+  padding: 4px 4px 3px;
+  border-radius: 8px;
+  background: linear-gradient(155deg, #10192d, #060b16);
+  border: 1.5px solid var(--skin-accent);
+  color: #fff;
+  text-align: center;
+  cursor: grab;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+  z-index: 3;
+}
+.lb-node:active {
+  cursor: grabbing;
+  z-index: 10;
+  transform: translate(-50%, -50%) scale(1.08);
+}
+.lb-node b {
+  display: block;
+  font-size: 13px;
+  font-weight: 1000;
+  line-height: 1;
+}
+.lb-node small {
+  display: block;
+  font-size: 8px;
+  font-weight: 800;
+  color: var(--skin-accent);
+  letter-spacing: 0.08em;
+}
+.lb-node span {
+  display: block;
+  font-size: 8px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  margin-top: 1px;
+}
+/* Inner text must never steal the pointer from the draggable card. */
+.lb-node b, .lb-node small, .lb-node span { pointer-events: none; }
+/* Scorebug Red Card Dots */
+.sb-red-dots {
+  display: inline-flex;
+  gap: 3px;
+  position: absolute;
+  top: 4px;
+  left: 6px;
+}
+.sb-team.away .sb-red-dots { left: auto; right: 6px; }
+.sb-red-dot {
+  width: 7px;
+  height: 11px;
+  border-radius: 2px;
+  background: #ff2e44;
+  box-shadow: 0 0 8px rgba(255, 46, 68, 0.85);
+}
+
+/* Added / Stoppage Time Pill docked under the clock */
+.sb-added-pill {
+  position: absolute;
+  top: 100%;
+  right: 8px;
+  margin-top: 4px;
+  padding: 2px 10px;
+  border-radius: 0 0 8px 8px;
+  background: var(--skin-accent);
+  color: #06101e;
+  font-size: 13px;
+  font-weight: 1000;
+  letter-spacing: 0.08em;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+
+/* Two-Legged Aggregate Pill docked under the score block */
+.sb-agg-pill {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 4px;
+  padding: 2px 10px;
+  border-radius: 0 0 8px 8px;
+  background: rgba(8, 14, 28, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-top: 0;
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+}
+
+/* Scorebug Red Card Dots */
+.sb-red-dots {
+  display: inline-flex;
+  gap: 3px;
+  position: absolute;
+  top: 4px;
+  left: 6px;
+}
+.sb-team.away .sb-red-dots { left: auto; right: 6px; }
+.sb-red-dot {
+  width: 7px;
+  height: 11px;
+  border-radius: 2px;
+  background: #ff2e44;
+  box-shadow: 0 0 8px rgba(255, 46, 68, 0.85);
+}
+
+/* Added / Stoppage Time Pill docked under the clock */
+.sb-added-pill {
+  position: absolute;
+  top: 100%;
+  right: 8px;
+  margin-top: 4px;
+  padding: 2px 10px;
+  border-radius: 0 0 8px 8px;
+  background: var(--skin-accent);
+  color: #06101e;
+  font-size: 13px;
+  font-weight: 1000;
+  letter-spacing: 0.08em;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+
+/* Two-Legged Aggregate Pill docked under the score block */
+.sb-agg-pill {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 4px;
+  padding: 2px 10px;
+  border-radius: 0 0 8px 8px;
+  background: rgba(8, 14, 28, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-top: 0;
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+}
+
+/* Scorebug Red Card Dots */
+.sb-red-dots {
+  display: inline-flex;
+  gap: 3px;
+  position: absolute;
+  top: 4px;
+  left: 6px;
+}
+.sb-team.away .sb-red-dots { left: auto; right: 6px; }
+.sb-red-dot {
+  width: 7px;
+  height: 11px;
+  border-radius: 2px;
+  background: #ff2e44;
+  box-shadow: 0 0 8px rgba(255, 46, 68, 0.85);
+}
+
+/* Added / Stoppage Time Pill docked under the clock */
+.sb-added-pill {
+  position: absolute;
+  top: 100%;
+  right: 8px;
+  margin-top: 4px;
+  padding: 2px 10px;
+  border-radius: 0 0 8px 8px;
+  background: var(--skin-accent);
+  color: #06101e;
+  font-size: 13px;
+  font-weight: 1000;
+  letter-spacing: 0.08em;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+
+/* Two-Legged Aggregate Pill docked under the score block */
+.sb-agg-pill {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 4px;
+  padding: 2px 10px;
+  border-radius: 0 0 8px 8px;
+  background: rgba(8, 14, 28, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-top: 0;
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+}
+
 </style>
 </head>
 <body data-skin="pl">
@@ -4685,6 +5123,7 @@ const IS_OBS = SEARCH.get('obs') === '1';
 const IS_PHONE = SEARCH.get('mode') === 'phone';
 const IS_FILE = location.protocol === 'file:';
 const MODE = IS_OBS ? 'obs' : IS_PHONE ? 'phone' : 'director';
+const STORAGE_KEY = 'pitchcast_pro_state_v1';
 
 const DEVICE_ID = (() => {
   try { const v = localStorage.getItem('pitchcast-device-id'); if(v) return v; const id = crypto.randomUUID(); localStorage.setItem('pitchcast-device-id',id); return id; }
@@ -4696,10 +5135,10 @@ const DEVICE_LABEL = (() => {
 })();
 
 function defaultState(){
-  const hXI=[['1','Ederson','GK'],['2','Walker','RB'],['3','Dias','CB'],['4','Stones','CB'],['5','Ake','LB'],['6','Rodri','DM'],['7','Foden','CM'],['8','De Bruyne','AM'],['9','Haaland','ST'],['10','Grealish','LW'],['11','Sterling','RW']].map(([num,name,pos])=>({num,name,pos}));
-  const aXI=[['1','Courtois','GK'],['2','Carvajal','RB'],['3','Rudiger','CB'],['4','Alaba','CB'],['5','Mendy','LB'],['6','Tchouameni','DM'],['7','Valverde','CM'],['8','Bellingham','AM'],['9','Vinicius','LW'],['10','Rodrygo','RW'],['11','Mbappe','ST']].map(([num,name,pos])=>({num,name,pos}));
-  const hBench=[['12','Ortega','GK'],['19','Gvardiol','CB'],['16','Kovacic','CM'],['17','Foden','RW']].map(([num,name,pos])=>({num,name,pos}));
-  const aBench=[['13','Lunin','GK'],['17','Lucas Vazquez','RB'],['12','Camavinga','CM'],['7','Brahim Diaz','AM']].map(([num,name,pos])=>({num,name,pos}));
+  const hXI=[['1','Ederson','GK'],['2','Walker','RB'],['3','Dias','CB'],['4','Stones','CB'],['5','Ake','LB'],['6','Rodri','DM'],['7','Foden','CM'],['8','De Bruyne','AM'],['9','Haaland','ST'],['10','Grealish','LW'],['11','Sterling','RW']].map(([num,name,pos])=>({num,name,pos,photo:''}));
+  const aXI=[['1','Courtois','GK'],['2','Carvajal','RB'],['3','Rudiger','CB'],['4','Alaba','CB'],['5','Mendy','LB'],['6','Tchouameni','DM'],['7','Valverde','CM'],['8','Bellingham','AM'],['9','Vinicius','LW'],['10','Rodrygo','RW'],['11','Mbappe','ST']].map(([num,name,pos])=>({num,name,pos,photo:''}));
+  const hBench=[['12','Ortega','GK'],['19','Gvardiol','CB'],['16','Kovacic','CM'],['17','Doku','RW']].map(([num,name,pos])=>({num,name,pos,photo:''}));
+  const aBench=[['13','Lunin','GK'],['17','Lucas Vazquez','RB'],['12','Camavinga','CM'],['7','Brahim Diaz','AM']].map(([num,name,pos])=>({num,name,pos,photo:''}));
   const legacy=(list)=>list.map(p=>({number:p.num,name:p.name,position:p.pos}));
   return {
     scores:{home:0,away:0},
@@ -4710,9 +5149,16 @@ function defaultState(){
     activeTheme:'pl',
     skin:{bg:'',fg:'',accent:'',accent2:''},
     clockSeconds:0, period:'PRE', stoppageTime:0, clockRunning:false,
-    clockBaseSeconds:0, clockStartedAt:null, serverNow:Date.now(),
+    clockBaseSeconds:0, clockBaseSec:0, clockStartedAt:null, serverNow:Date.now(),
+    addedTime:0, // e.g., 3, 5, 7 (0 = hidden)
+    aggregate:{enabled:false,home:0,away:0}, // two-legged knockout ties
+    redCards:{home:0,away:0}, // shown as tiny red dots/bars on the scorebug
     penalties:{visible:false,home:[],away:[],turn:'home'},
     visualTemplates:[],
+    // Freeform Visual CMS scenes + bindings (football, cricket, podcasts, gaming).
+    customVars:{ title:'MATCHDAY LIVE', subtitle:'PitchCast Pro Studio', stadium:'Your Stadium', kickoff:'20:00' },
+    studioScenes:[],
+    activeStudioScene:null,
     lineupFormation:{home:'4-3-3',away:'4-2-3-1'},
     lineups:{home:legacy(hXI),away:legacy(aXI)},
     bench:{home:legacy(hBench),away:legacy(aBench)},
@@ -4724,6 +5170,8 @@ function defaultState(){
     lineupDisplayMode:'wave',
     lineupCardStyle:'cards',
     autoUpdateLineup:true,
+    autoStatsOnGoal:true,
+    sfx:{ enabled:false, volume:0.65, goalUrl:'', cardUrl:'', whistleUrl:'', wipeUrl:'' },
     eventAssets:{goalStinger:{home:'',away:''},competitionLogo:'',sponsorBug:{url:'',position:'top-right',scale:100,visible:false}},
     assetsConfig:{goalStingerUrl:'',sponsorBugUrl:'',sponsorPosition:'bottom-right',sponsorScale:100,sponsorVisible:false},
     customOverlays:[
@@ -4732,6 +5180,7 @@ function defaultState(){
       {id:'preset-full-time',name:'Full-Time Summary',variant:'full-time',tag:'FULL-TIME',title:'Full-Time Summary',sub:'Thanks for watching — catch the highlights next.',logoUrl:'',venue:'',kickoff:'',duration:9000,hold:false},
     ],
     events:[],
+    eventLog:[],
     standings:{rows:[
       {team:'Metro Rovers',p:'5',gd:'+7',pts:'13'},
       {team:'Harbor United',p:'5',gd:'+4',pts:'10'},
@@ -4767,6 +5216,97 @@ function deepMerge(target,source){
 }
 
 let state = defaultState();
+let remoteInitLoaded = false;
+
+/* ---- Persistent match config: debounced localStorage save + restore ---- */
+const PERSISTENT_KEYS = ['home','away','teamNames','abbreviations','logos','kitColors','standings','ticker','activeTheme','eventLog','stats','penalties','customOverlays','lineupCardStyle','lineupDisplayMode','lineupView','autoStatsOnGoal','sfx','addedTime','aggregate','redCards','clockBaseSec','clockBaseSeconds','clockStartedAt','clockSec','clockSeconds','clockRunning','customVars','studioScenes'];
+let localSaveTimer = null;
+function persistentStateSlice(){
+  const cfg = {};
+  for(const key of PERSISTENT_KEYS){ if(hasOwn(state,key)) cfg[key] = JSON.parse(JSON.stringify(state[key])); }
+  cfg.presets = Array.isArray(state.customOverlays) ? JSON.parse(JSON.stringify(state.customOverlays)) : [];
+  cfg.lineupStyle = { displayMode: state.lineupDisplayMode, cardStyle: state.lineupCardStyle };
+  delete cfg.customOverlays;
+  return { __pitchcast:true, version:1, savedAt:new Date().toISOString(), config:cfg };
+}
+function scheduleLocalSave(){
+  clearTimeout(localSaveTimer);
+  localSaveTimer = setTimeout(()=>{
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(persistentStateSlice())); }catch{}
+  }, 450);
+}
+function hydrateFromLocalStorage(){
+  let raw;
+  try{ raw = localStorage.getItem(STORAGE_KEY); }catch{ return false; }
+  if(!raw) return false;
+  let saved;
+  try{ saved = JSON.parse(raw); }catch{ return false; }
+  if(!isObj(saved) || saved.__pitchcast!==true || !isObj(saved.config)) return false;
+  const cfg = saved.config, patch = {};
+  for(const key of PERSISTENT_KEYS){ if(hasOwn(cfg,key)) patch[key] = cfg[key]; }
+  if(Array.isArray(cfg.presets)) patch.customOverlays = cfg.presets;
+  if(isObj(cfg.lineupStyle)){
+    if(['wave','showcase'].includes(cfg.lineupStyle.displayMode)) patch.lineupDisplayMode = cfg.lineupStyle.displayMode;
+    if(['cards','jerseys'].includes(cfg.lineupStyle.cardStyle)) patch.lineupCardStyle = cfg.lineupStyle.cardStyle;
+  }
+  state = deepMerge(state, patch);
+  return true;
+}
+function exportMatchJson(){
+  const data = persistentStateSlice();
+  const slug = (v)=>String(v||'MATCH').toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,18) || 'MATCH';
+  const name = `pitchcast-${slug(abbrev('home'))}-vs-${slug(abbrev('away'))}.json`;
+  const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download=name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 1000);
+  toast(`Exported ${name}`);
+}
+function importMatchJson(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    let parsed;
+    try{ parsed = JSON.parse(String(reader.result||'')); }
+    catch{ toast('Import failed — that file is not valid JSON.'); return; }
+    const cfg = isObj(parsed) ? (isObj(parsed.config) ? parsed.config : parsed) : null;
+    if(!cfg){ toast('Import failed — no PitchCast match data found.'); return; }
+    const picked = {}; let count = 0;
+    for(const key of PERSISTENT_KEYS.concat(['presets','lineupStyle'])){
+      if(!hasOwn(cfg,key)) continue;
+      const val = cfg[key];
+      if(['eventLog','customOverlays','presets'].includes(key) && !Array.isArray(val)) continue;
+      if(['stats','penalties','ticker','standings','sfx','home','away','teamNames','abbreviations','logos','kitColors','lineupStyle'].includes(key) && !isObj(val)) continue;
+      picked[key] = val; count++;
+    }
+    if(!count){ toast('Import failed — no recognised match sections found.'); return; }
+    if(Array.isArray(picked.presets)){ picked.customOverlays = picked.presets; delete picked.presets; }
+    if(isObj(picked.lineupStyle)){
+      if(['wave','showcase'].includes(picked.lineupStyle.displayMode)) picked.lineupDisplayMode = picked.lineupStyle.displayMode;
+      if(['cards','jerseys'].includes(picked.lineupStyle.cardStyle)) picked.lineupCardStyle = picked.lineupStyle.cardStyle;
+      delete picked.lineupStyle;
+    }
+    sync.update(picked);
+    toast(`Imported match template · ${count} section${count===1?'':'s'} restored.`);
+  };
+  reader.onerror = ()=>toast('Import failed — could not read that file.');
+  reader.readAsText(file);
+}
+function toast(message){
+  let host = $('#pc-toast-host');
+  if(!host){
+    host = document.createElement('div'); host.id='pc-toast-host';
+    host.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none';
+    document.body.appendChild(host);
+  }
+  const el = document.createElement('div');
+  el.className = 'pc-toast';
+  el.textContent = String(message||'');
+  host.appendChild(el);
+  setTimeout(()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),260); }, 2600);
+}
+
 let presence = {count:IS_FILE?1:0,devices:[]};
 let connection = {status:IS_FILE?'local':'reconnecting',channel:null,ws:null,retryTimer:null,peers:new Set(),attempt:0};
 
@@ -4813,6 +5353,17 @@ function normalizeRemoteState(payload){
   if(isObj(payload.ticker)) patch.ticker = {...(state.ticker||{}), ...payload.ticker, scroll: payload.ticker.scroll !== false};
   if(isObj(payload.standings)) patch.standings = { rows: Array.isArray(payload.standings.rows) ? payload.standings.rows.slice(0, 20).map(r => ({team:String(r?.team||'').slice(0,60),p:String(r?.p??'').slice(0,6),gd:String(r?.gd??'').slice(0,6),pts:String(r?.pts??'').slice(0,6)})) : [] };
   if(isObj(payload.penalties)) patch.penalties = normalizePenalties(payload.penalties);
+  if(hasOwn(payload,'addedTime')) patch.addedTime = Math.max(0, Number(payload.addedTime)||0);
+  if(isObj(payload.aggregate)) patch.aggregate = { enabled: !!payload.aggregate.enabled, home: Number(payload.aggregate.home)||0, away: Number(payload.aggregate.away)||0 };
+  if(isObj(payload.redCards)) patch.redCards = { home: Math.max(0, Number(payload.redCards.home)||0), away: Math.max(0, Number(payload.redCards.away)||0) };
+  if(hasOwn(payload,'clockBaseSec') || hasOwn(payload,'clockBaseSeconds')) patch.clockBaseSec = Math.max(0, Number(payload.clockBaseSec ?? payload.clockBaseSeconds)||0), patch.clockBaseSeconds = patch.clockBaseSec;
+  if(hasOwn(payload,'clockStartedAt')) patch.clockStartedAt = payload.clockStartedAt === null ? null : (Number.isFinite(Number(payload.clockStartedAt)) ? Number(payload.clockStartedAt) : null);
+  if(hasOwn(payload,'clockSec') || hasOwn(payload,'clockSeconds')) { const sec=Math.max(0, Number(payload.clockSec ?? payload.clockSeconds)||0); patch.clockSec=sec; patch.clockSeconds=sec; }
+  if(hasOwn(payload,'clockRunning')) patch.clockRunning = !!payload.clockRunning;
+  // Freeform Studio scene state: sanitize coordinates/content before it reaches OBS.
+  if(isObj(payload.customVars)) patch.customVars = normalizeCustomVars(payload.customVars);
+  if(Array.isArray(payload.studioScenes)) patch.studioScenes = payload.studioScenes.slice(0,24).map(normalizeStudioScene).filter(Boolean);
+  if(hasOwn(payload,'activeStudioScene')) patch.activeStudioScene = isObj(payload.activeStudioScene) ? normalizeStudioScene(payload.activeStudioScene) : (payload.activeStudioScene ? String(payload.activeStudioScene).slice(0,80) : null);
   return patch;
 }
 function hasOwn(obj,key){ return Object.prototype.hasOwnProperty.call(obj,key); }
@@ -4832,7 +5383,7 @@ class SyncEngine {
     this.bc = new BroadcastChannel('pitchcast_sync');
     this.bc.onmessage = (ev)=>{
       const m=ev.data; if(!isObj(m)||m.senderId===DEVICE_ID) return;
-      if(m.type==='INIT_STATE'||m.type==='UPDATE_STATE'||m.type==='TRIGGER_EVENT') applyRemote(m.payload,m.type==='INIT_STATE');
+      if(m.type==='INIT_STATE'||m.type==='UPDATE_STATE'||m.type==='TRIGGER_EVENT'){ if(m.type==='INIT_STATE') remoteInitLoaded=true; applyRemote(m.payload,m.type==='INIT_STATE'); }
       if(m.type==='PRESENCE_REQUEST') this.bc.postMessage({type:'PRESENCE',senderId:DEVICE_ID,payload:{count:1,devices:[{id:DEVICE_ID,mode:MODE,label:DEVICE_LABEL}]}});
     };
     this.bc.postMessage({type:'PRESENCE_REQUEST',senderId:DEVICE_ID});
@@ -4859,7 +5410,7 @@ class SyncEngine {
     };
     ws.onmessage = (ev)=>{
       let m; try{ m=JSON.parse(ev.data); }catch{ return; }
-      if(m.type==='INIT_STATE'){ applyRemote({...m.payload,__init:true}); }
+      if(m.type==='INIT_STATE'){ remoteInitLoaded = true; applyRemote({...m.payload,__init:true}); }
       else if(m.type==='UPDATE_STATE'||m.type==='TRIGGER_EVENT'){ applyRemote(m.payload); }
       else if(m.type==='PRESENCE'){ presence=m.payload||presence; renderBadge(); }
       else if(m.type==='ERROR'){ console.warn('[pitchcast]',m.payload?.message); }
@@ -4874,7 +5425,7 @@ class SyncEngine {
         this.bc = this.bc || new BroadcastChannel('pitchcast_sync');
         this.bc.onmessage = (ev)=>{
           const m=ev.data; if(!isObj(m)||m.senderId===DEVICE_ID) return;
-          if(m.type==='INIT_STATE'||m.type==='UPDATE_STATE'||m.type==='TRIGGER_EVENT') applyRemote(m.payload,m.type==='INIT_STATE');
+          if(m.type==='INIT_STATE'||m.type==='UPDATE_STATE'||m.type==='TRIGGER_EVENT'){ if(m.type==='INIT_STATE') remoteInitLoaded=true; applyRemote(m.payload,m.type==='INIT_STATE'); }
           else if(m.type==='PRESENCE'){ presence=m.payload||presence; renderBadge(); }
           else if(m.type==='PRESENCE_REQUEST') this.bc.postMessage({type:'PRESENCE',senderId:DEVICE_ID,payload:presence});
         };
@@ -4908,7 +5459,7 @@ class SyncEngine {
       try { this.bc?.postMessage({...msg,senderId:DEVICE_ID}); } catch {}
     }
   }
-  update(patch){ this.send('UPDATE_STATE',patch); }
+  update(patch){ this.send('UPDATE_STATE',patch); scheduleLocalSave(); }
   trigger(payload){ this.send('TRIGGER_EVENT',payload); }
 }
 const sync = new SyncEngine();
@@ -5289,30 +5840,40 @@ function scaleObs(){
 function gfxScorebug() {
   const sc = state.scores || {};
   const stop = Number(state.stoppageTime) || 0;
+  const added = Number(state.addedTime) || 0;
+  const agg = state.aggregate || { enabled: false, home: 0, away: 0 };
+  const aggH = (Number(state.scores?.home) || 0) + (Number(agg.home) || 0);
+  const aggA = (Number(state.scores?.away) || 0) + (Number(agg.away) || 0);
+  const isPre = String(state.period || '').toUpperCase() === 'PRE';
+  const redH = isPre ? 0 : Math.max(0, Number(state.stats?.redCards?.home) || 0);
+  const redA = isPre ? 0 : Math.max(0, Number(state.stats?.redCards?.away) || 0);
   const home = getTeam('home');
   const away = getTeam('away');
-  const homeCards = Number(state.stats?.yellowCards?.home || 0) + Number(state.stats?.redCards?.home || 0);
-  const awayCards = Number(state.stats?.yellowCards?.away || 0) + Number(state.stats?.redCards?.away || 0);
-  const ticks = (n) => n > 0 ? Array.from({ length: Math.min(n, 5) }, () => '<i class="sb-card-tick"></i>').join('') : '';
+  const homeRed = Array.from({ length: Math.min(redH, 5) }, () => '<i class="sb-red-dot"></i>').join('');
+  const awayRed = Array.from({ length: Math.min(redA, 5) }, () => '<i class="sb-red-dot"></i>').join('');
   const chan = state.assetsConfig?.channelLogoUrl || state.eventAssets?.competitionLogo || '';
   const channelLogo = `<span class="sb-channel-logo-wrap">${chan ? `<img class="sb-channel-logo" src="${esc(chan)}" alt="">` : ''}</span>`;
+  const addedPill = added > 0 ? `<div class="sb-added-pill">+${esc(added)}'</div>` : '';
+  const aggPill = agg.enabled ? `<div class="sb-agg-pill">AGG ${aggH} - ${aggA}</div>` : '';
   return `<div class="gfx scorebug ${state.activeOverlayTriggers?.scoreboard === false ? 'hidden' : ''}">
     <div class="sb-team home">
+      ${redH > 0 ? `<div class="sb-red-dots">${homeRed}</div>` : ''}
       ${badge('home', 'sb-badge')}
       <div class="sb-info">
         <div class="sb-code">${esc(home.code)}</div>
         <div class="sb-name">${esc(home.name || home.code)}</div>
-        <div class="sb-cards">${ticks(homeCards)}</div>
+        ${addedPill}
       </div>
       <div class="sb-kit"><i style="background:${esc(home.primary)}"></i><i style="background:${esc(home.secondary)}"></i></div>
     </div>
     <div class="sb-score"><span>${esc(sc.home ?? 0)}</span><span class="dash">-</span><span>${esc(sc.away ?? 0)}</span></div>
     <div class="sb-team away">
+      ${redA > 0 ? `<div class="sb-red-dots">${awayRed}</div>` : ''}
       ${badge('away', 'sb-badge')}
       <div class="sb-info">
         <div class="sb-code">${esc(away.code)}</div>
         <div class="sb-name">${esc(away.name || away.code)}</div>
-        <div class="sb-cards">${ticks(awayCards)}</div>
+        ${aggPill}
       </div>
       <div class="sb-kit"><i style="background:${esc(away.primary)}"></i><i style="background:${esc(away.secondary)}"></i></div>
     </div>
@@ -5404,7 +5965,7 @@ function gfxGoal(g) {
       <div class="fc-goal-strip">
         <div>
           <div class="fc-goal-word">${esc(meta.goalWord)}</div>
-          <div class="fc-event-detail">${esc(t.name || t.code)} · #${esc(p.num || '—')} ${esc(p.name)}${g.assist ? ` · Assist: ${esc(g.assist)}` : ''}</div>
+          <div class="fc-event-detail">${esc(t.name || t.code)} · #${esc(p.num || '—')} ${esc(p.name)}${g.assist ? ` · ASSIST: ${esc(g.assist)}` : ''}</div>
         </div>
         <div class="fc-goal-score">
           <span>${esc(sc.home ?? 0)}</span>
@@ -5450,19 +6011,18 @@ function gfxSub(s) {
   const changes = subChanges(s);
   const min = s.minute || minuteNow();
   const total = Math.max(1, changes.length);
-  // Show all up to 3 changes as compact pairs (no silent drops). If more than 1, cycle via CSS.
+  // Render ALL swaps (up to 3) simultaneously as compact stacked rows.
   const rows = (changes.length ? changes : [{ out:{name:'OUT'}, in:{name:'IN'} }]).slice(0,3).map((ch, i) => {
     const outP = displayPlayer(ch.out,'Outgoing');
     const inP = displayPlayer(ch.in,'Incoming');
-    const badgeCount = total > 1 ? `<span class="fc-sub-count">${i+1}/${total}</span>` : '';
     return `
-      <div class="fc-sub-row" style="--sub-i:${i};--sub-total:${total}">
+      <div class="fc-sub-row fc-sub-pair">
         <div class="fc-sub-person out">
           <span class="fc-sub-role">OUT</span>
           <span class="fc-sub-num">#${esc(outP.num||'—')}</span>
           <span class="fc-sub-name">${esc(outP.name)}</span>
         </div>
-        <div class="fc-sub-mid">${badgeCount}<span class="fc-swap-arrows">⇄</span><span class="fc-swap-min">${esc(min)}</span></div>
+        <div class="fc-sub-mid"><span class="fc-sub-off">OFF</span><span class="fc-swap-arrows">⇄</span><span class="fc-swap-min">${esc(min)}</span></div>
         <div class="fc-sub-person in">
           <span class="fc-sub-role">IN</span>
           <span class="fc-sub-num">#${esc(inP.num||'—')}</span>
@@ -5477,7 +6037,7 @@ function gfxSub(s) {
         <div class="fc-sub-head">
           <span class="fc-sub-kicker">${esc(meta.subLabel)}</span>
           <span class="fc-sub-team">${esc(t.name || t.code)}</span>
-          ${total>1?`<span class="fc-sub-count-pill">${total} CHANGES</span>`:''}
+          ${total>1?`<span class="fc-sub-count-pill">${total} SWAPS</span>`:''}
         </div>
         <div class="fc-sub-rows">${rows}</div>
       </div>
@@ -5745,6 +6305,10 @@ function gfxGridGraphic(g={}){
   return `<div class="gfx grid-graphic" style="--gg-bg:${esc(bg)}"><div class="grid-graphic-canvas">${nodes}</div></div>`;
 }
 function gfxGridLayer(){
+  // A live Studio scene owns #layer-grid; the legacy football grid graphic
+  // stays untouched and renders there only when no Studio scene is active.
+  const studio=gfxStudioLayer();
+  if(studio) return studio;
   const g=state.activeOverlayTriggers?.gridGraphic;
   return g ? gfxGridGraphic(g) : '';
 }
@@ -5803,8 +6367,24 @@ function gfxStandings(rows = []) {
     </div>
   </div>`;
 }
-function gfxVar(v){
-  return `<div class="gfx var-banner show${overlayExitClass('var')}"><div class="var-inner">VAR · ${esc(v.text||'CHECK IN PROGRESS')}</div></div>`;
+function gfxVar(v = {}) {
+  if (!v || !v.active) return '';
+  const status = String(v.status || 'check').toLowerCase(); // 'check' | 'goal' | 'no-goal' | 'penalty' | 'no-penalty'
+  const cls = status === 'no-goal' || status === 'no-penalty' ? 'is-no-goal' : (status === 'goal' || status === 'penalty' ? 'is-goal' : '');
+  const titleMap = {
+    check: 'CHECKING PLAY',
+    goal: 'GOAL CONFIRMED',
+    'no-goal': 'GOAL DISALLOWED',
+    penalty: 'PENALTY AWARDED',
+    'no-penalty': 'NO PENALTY',
+  };
+  return `<div class="gfx var-banner ${cls}${overlayExitClass('var')}">
+    <div class="var-badge">VAR</div>
+    <div>
+      <div class="var-title">${esc(v.title || titleMap[status] || 'VAR CHECK')}</div>
+      ${v.sub ? `<div class="var-sub">${esc(v.sub)}</div>` : ''}
+    </div>
+  </div>`;
 }
 function gfxEvent(){
   const t=state.activeOverlayTriggers||{};
@@ -5968,12 +6548,16 @@ function plHeroCard(p,i){
   const name = p.name || 'Player';
   const pos = String(p.pos || 'XI').toUpperCase();
   const cap = p.captain ? ' (C)' : '';
+  const photo = p.photo || p.img || p.image || '';
+  const center = photo
+    ? `<img class="pl-hero-photo" src="${esc(photo)}" alt="" loading="lazy">`
+    : `<span class="big-num">${esc(num)}</span>`;
   return `<div class="pl-hero-card" style="--i:${i}">
     <div class="pl-hero-num">${esc(num)}</div>
-    <div class="pl-hero-center"><span class="big-num">${esc(num)}</span></div>
+    <div class="pl-hero-center">${center}</div>
     <div class="pl-hero-foot">
       <div class="pl-hero-pos">${esc(pos)}${cap}</div>
-      <div class="pl-hero-name">${esc(name)}</div>
+      <div class="pl-hero-name">#${esc(num)} ${esc(name)}</div>
     </div>
   </div>`;
 }
@@ -6010,12 +6594,18 @@ function gfxLineupShowcase(cfg){
     const list = map[step].list.length ? map[step].list : (step===1 ? roster(side).slice(0,1) : []);
     body = `<div class="pl-stage"><div class="pl-card-row">${list.map(plHeroCard).join('') || `<div class="pl-hero-card"><div class="pl-hero-foot"><div class="pl-hero-pos">${esc(railLabel)}</div><div class="pl-hero-name">No players listed</div></div></div>`}</div></div>`;
   } else {
-    const cards = g.xi.map((p,i)=>`
+    const cards = g.xi.map((p,i)=>{
+      const photo = p.photo || p.img || p.image || '';
+      const inner = photo
+        ? `<img class="pl-ov-photo" src="${esc(photo)}" alt="" loading="lazy">`
+        : `<div class="pl-ov-num">${esc(p.num||i+1)}</div>`;
+      return `
       <div class="pl-ov-card" style="left:${Number.isFinite(Number(p.x))?p.x:50}%;top:${Number.isFinite(Number(p.y))?p.y:50}%">
-        <div class="pl-ov-num">${esc(p.num||i+1)}</div>
+        ${inner}
         <div class="pl-ov-pos">${esc(String(p.pos||'XI').toUpperCase())}</div>
-        <div class="pl-ov-name">${esc(p.name||'Player')}</div>
-      </div>`).join('');
+        <div class="pl-ov-name">#${esc(p.num||i+1)} ${esc(p.name||'Player')}</div>
+      </div>`;
+    }).join('');
     body = `<div class="pl-overview">
       <aside class="pl-overview-subs">
         <h3>Substitutes</h3>
@@ -6176,6 +6766,25 @@ function setGfxLayer(name,selector,html){
   preserveMediaNodes(el);
   layerHtml[name]=html;
 }
+let lastSfxKey = '';
+function maybePlaySfxForOverlay(){
+  if(!IS_OBS) return;
+  const t = state.activeOverlayTriggers || {};
+  const candidates = [];
+  if(t.goal && !overlayExiting('goal')) candidates.push(['goal', t.goal]);
+  if(t.card && !overlayExiting('card')) candidates.push([t.card.secondYellow||t.card.doubleYellow ? 'doubleYellow' : (String(t.card.type).toLowerCase().includes('red') ? 'red' : 'yellow'), t.card]);
+  if(t.offside && !overlayExiting('offside')) candidates.push(['offside', t.offside]);
+  if(t.replay) candidates.push(['replay', t.replay]);
+  if(t.liveWipe) candidates.push(['liveWipe', t.liveWipe]);
+  if(t.highlightWipe) candidates.push(['highlightWipe', t.highlightWipe]);
+  if(!candidates.length){ lastSfxKey=''; return; }
+  const [kind, payload] = candidates[0];
+  const key = [kind, payload?.ts||payload?.minute||payload?.id||payload?.label||payload?.name||payload?.player?.name||'', payload?.side||''].join('|');
+  if(key && key !== lastSfxKey){
+    lastSfxKey = key;
+    playSfx(kind);
+  }
+}
 function gfxLowerThirdLayer(){
   const t=state.activeOverlayTriggers||{};
   // An overlay object is active regardless of `exiting`; false/undefined just
@@ -6233,6 +6842,7 @@ function renderObs(){
   setGfxLayer('sponsor','#layer-sponsor',gfxSponsorBug());
   setGfxLayer('sponsorbug','#layer-sponsorbug','');
   setGfxLayer('ticker','#layer-ticker',gfxTicker());
+  maybePlaySfxForOverlay();
   scaleObs();
 }
 
@@ -6247,6 +6857,9 @@ function directorTemplate(){
     <div class="header-spacer"></div>
     <button class="btn primary" id="open-pair">📱 Pair phone</button>
     <button class="btn" id="obs-open" target="_blank">🖥 Open OBS output</button>
+    <button class="btn sm" id="btn-export-json" title="Download this match as a reusable template">💾 Export .json</button>
+    <button class="btn sm" id="btn-import-json" title="Load a saved match template">📂 Import .json</button>
+    <input type="file" id="import-json-file" accept=".json,application/json" style="display:none">
   </header>
   <div class="launcher-bar" id="launcher-bar">
     <div class="launcher-left">
@@ -6262,6 +6875,18 @@ function directorTemplate(){
   <div class="layout">
     <div>
       <div class="director-preview" id="director-preview"></div>
+      <div class="card" id="mini-preview-card">
+        <div class="lb-head" style="margin-bottom:6px">
+          <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Live Preview Monitor</strong>
+          <div class="row" style="gap:8px;align-items:center">
+            <label class="check tiny" style="gap:4px"><input type="checkbox" id="mini-preview-toggle" checked> Show</label>
+            <button class="btn sm" id="mini-preview-hide">Hide / Show</button>
+          </div>
+        </div>
+        <div class="mini-preview-backdrop">
+          <iframe id="mini-obs-preview" src="/?obs=1" style="pointer-events:none"></iframe>
+        </div>
+      </div>
       <div class="card">
         <div class="tabs">
           <button class="tab active" data-tab="match">Match</button>
@@ -6273,123 +6898,185 @@ function directorTemplate(){
           <button class="tab" data-tab="skins">Broadcast skins</button>
         </div>
         <section class="tab-pane active" data-pane="match">
-          <div class="grid2">
-            ${teamFields('home')}${teamFields('away')}
+          <div class="dir-section">
+            <h3>Teams &amp; kits</h3>
+            <div class="section-hint">Set the team names, colors, and badges shown on screen.</div>
+            <div class="grid2">
+              ${teamFields('home')}${teamFields('away')}
+            </div>
           </div>
-          <div class="sep"></div>
-          <div class="grid4">
-            <div class="field"><label>Home score</label><input id="score-home" type="number" min="0"></div>
-            <div class="field"><label>Away score</label><input id="score-away" type="number" min="0"></div>
-            <div class="field"><label>Clock (seconds)</label><input id="clock" type="number" min="0"></div>
-            <div class="field"><label>Stoppage +X'</label><input id="stoppage" type="number" min="0"></div>
+
+          <div class="dir-section">
+            <h3>Score &amp; clock</h3>
+            <div class="section-hint">Control the live score, match clock, period, and stoppage time.</div>
+            <div class="grid4">
+              <div class="field"><label>Home score</label><input id="score-home" type="number" min="0"></div>
+              <div class="field"><label>Away score</label><input id="score-away" type="number" min="0"></div>
+              <div class="field"><label>Clock (seconds)</label><input id="clock" type="number" min="0"></div>
+              <div class="field"><label>Stoppage +X'</label><input id="stoppage" type="number" min="0"></div>
+            </div>
+            <div class="sep"></div>
+            <div class="grid3">
+              <div class="field"><label>Period</label><select id="period"><option>1ST</option><option>2ND</option><option>HT</option><option>FT</option><option>ET</option><option>ET1</option><option>ET2</option><option>PEN</option><option>PENS</option><option>PRE</option></select></div>
+              <div class="field"><label>Clock</label><div class="row"><button class="btn good" id="clock-toggle">Start</button><button class="btn sm" id="clock-reset">Reset</button></div></div>
+              <div class="field"><label>Scorebug</label><div class="row"><button class="btn sm" id="scorebug-toggle">Toggle</button><span class="pill" id="scorebug-state">ON</span></div></div>
+            </div>
+            <div class="grid3" style="margin-top:10px">
+              <div class="field"><label>Added time (+N')</label><div class="row"><input id="added-time-input" type="number" min="0" max="20" value="0" style="max-width:90px"><button class="btn sm primary" id="added-time-set">Set +N'</button><button class="btn sm" id="added-time-clear">Clear</button></div></div>
+              <div class="field"><label>Aggregate (2-leg)</label><label class="check"><input type="checkbox" id="agg-enabled"> Show AGG on scorebug</label></div>
+              <div class="field"><label>First-leg scores</label><div class="row"><input id="agg-home" type="number" min="0" value="0" style="max-width:90px" placeholder="Home"><input id="agg-away" type="number" min="0" value="0" style="max-width:90px" placeholder="Away"></div></div>
+            </div>
           </div>
-          <div class="sep"></div>
-          <div class="grid3">
-            <div class="field"><label>Period</label><select id="period"><option>1ST</option><option>2ND</option><option>HT</option><option>FT</option><option>ET</option><option>ET1</option><option>ET2</option><option>PEN</option><option>PENS</option><option>PRE</option></select></div>
-            <div class="field"><label>Clock</label><div class="row"><button class="btn good" id="clock-toggle">Start</button><button class="btn sm" id="clock-reset">Reset</button></div></div>
-            <div class="field"><label>Scorebug</label><div class="row"><button class="btn sm" id="scorebug-toggle">Toggle</button><span class="pill" id="scorebug-state">ON</span></div></div>
-          </div>
-          <div class="sep"></div>
-          <h3>Extra time &amp; penalties — one tap</h3>
-          <div class="tiny muted" style="margin:-4px 0 10px">These buttons set the period and reset the match clock. The clock stays under server control, so every screen stays together.</div>
-          <div class="row wrap">
-            <button class="btn sm" data-match-phase="ET1">1st extra time</button>
-            <button class="btn sm" data-match-phase="ET2">2nd extra time</button>
-            <button class="btn sm" data-match-phase="PENS">Penalty shootout</button>
-            <button class="btn sm" data-match-phase="FT">Back to full time</button>
-            <button class="btn sm primary" id="penalty-show">Toggle penalty board</button>
-          </div>
-          <div class="grid3" style="margin-top:10px">
-            <div class="field"><label>Penalties — home</label><input id="pen-home" type="number" min="0" value="0"></div>
-            <div class="field"><label>Penalties — away</label><input id="pen-away" type="number" min="0" value="0"></div>
-            <div class="field"><label>Shootout round</label><input id="pen-round" type="number" min="1" value="1"></div>
-          </div>
-          <div class="row wrap" style="margin-top:8px">
-            <button class="btn sm good" data-pen-step="home">+ Home scored</button>
-            <button class="btn sm bad" data-pen-step="home-miss">+ Home miss</button>
-            <button class="btn sm good" data-pen-step="away">+ Away scored</button>
-            <button class="btn sm bad" data-pen-step="away-miss">+ Away miss</button>
-            <button class="btn sm" data-pen-step="undo">Undo last kick</button>
-            <button class="btn sm" data-pen-step="reset">Reset shootout</button>
-            <span class="tiny muted" id="pen-status">Home to kick first · Best of 5</span>
+
+          <div class="dir-section" style="margin-bottom:0">
+            <h3>Extra time &amp; penalties — one tap</h3>
+            <div class="section-hint">These buttons set the period and reset the match clock. The clock stays under server control, so every screen stays in sync.</div>
+            <div class="row wrap">
+              <button class="btn sm" data-match-phase="ET1">1st extra time</button>
+              <button class="btn sm" data-match-phase="ET2">2nd extra time</button>
+              <button class="btn sm" data-match-phase="PENS">Penalty shootout</button>
+              <button class="btn sm" data-match-phase="FT">Back to full time</button>
+              <button class="btn sm primary" id="penalty-show">Toggle penalty board</button>
+            </div>
+            <div class="grid3" style="margin-top:10px">
+              <div class="field"><label>Penalties — home</label><input id="pen-home" type="number" min="0" value="0"></div>
+              <div class="field"><label>Penalties — away</label><input id="pen-away" type="number" min="0" value="0"></div>
+              <div class="field"><label>Shootout round</label><input id="pen-round" type="number" min="1" value="1"></div>
+            </div>
+            <div class="row wrap" style="margin-top:8px">
+              <button class="btn sm good" data-pen-step="home">+ Home scored</button>
+              <button class="btn sm bad" data-pen-step="home-miss">+ Home miss</button>
+              <button class="btn sm good" data-pen-step="away">+ Away scored</button>
+              <button class="btn sm bad" data-pen-step="away-miss">+ Away miss</button>
+              <button class="btn sm" data-pen-step="undo">Undo last kick</button>
+              <button class="btn sm" data-pen-step="reset">Reset shootout</button>
+              <span class="tiny muted" id="pen-status">Home to kick first · Best of 5</span>
+            </div>
           </div>
         </section>
         <section class="tab-pane" data-pane="events">
-          <h3>One-tap event graphics</h3>
-          <div class="event-list">
-            <button class="event-card goal" data-event="goal-home"><span class="emoji">⚽</span><strong>Home goal</strong><small>Goal pop-out</small></button>
-            <button class="event-card goal" data-event="goal-away"><span class="emoji">⚽</span><strong>Away goal</strong><small>Goal pop-out</small></button>
-            <button class="event-card card-ev" data-event="yellow-home"><span class="emoji">🟨</span><strong>Home yellow</strong><small>Card animation</small></button>
-            <button class="event-card card-ev" data-event="yellow-away"><span class="emoji">🟨</span><strong>Away yellow</strong><small>Card animation</small></button>
-            <button class="event-card card-ev" data-event="red-home"><span class="emoji">🟥</span><strong>Home red</strong><small>Card animation</small></button>
-            <button class="event-card card-ev" data-event="red-away"><span class="emoji">🟥</span><strong>Away red</strong><small>Card animation</small></button>
-            <button class="event-card sub" data-event="sub-home"><span class="emoji">🔁</span><strong>Home sub</strong><small>Single / double</small></button>
-            <button class="event-card sub" data-event="sub-away"><span class="emoji">🔁</span><strong>Away sub</strong><small>Single / double</small></button>
-            <button class="event-card var" data-event="var"><span class="emoji">📺</span><strong>VAR check</strong><small>Review banner</small></button>
-            <button class="event-card" data-event="lower-third"><span class="emoji">🎙️</span><strong>Lower third</strong><small>Player / presenter</small></button>
-            <button class="event-card card-ev" data-event="double-yellow"><span class="emoji">🟨🟥</span><strong>2nd Yellow → Red</strong><small>Dual-card reveal</small></button>
-            <button class="event-card card-ev" data-event="offside"><span class="emoji">🚩</span><strong>Offside flag</strong><small>Flag sweep</small></button>
-            <button class="event-card var" data-event="replay"><span class="emoji">⏪</span><strong>Replay wipe</strong><small>Transition sweep</small></button>
-            <button class="event-card" data-event="live-wipe"><span class="emoji">🔴</span><strong>Live wipe</strong><small>Channel logo + LIVE</small></button>
-            <button class="event-card goal" data-event="highlight-wipe"><span class="emoji">✨</span><strong>Highlight wipe</strong><small>Channel logo + highlights</small></button>
-            <button class="event-card goal" data-event="penalties"><span class="emoji">🎯</span><strong>Penalty board</strong><small>Shootout score card</small></button>
-            <button class="event-card goal" data-event="matchday"><span class="emoji">🏟️</span><strong>Matchday intro</strong><small>Full-screen slate</small></button>
-            <button class="event-card" data-event="referee"><span class="emoji">📋</span><strong>Match officials</strong><small>Referee card</small></button>
-            <button class="event-card sub" data-event="fixtures"><span class="emoji">📅</span><strong>Next 5 fixtures</strong><small>Fixture list</small></button>
-            <button class="event-card" data-event="form"><span class="emoji">📈</span><strong>Team form</strong><small>Last 5 W/D/L</small></button>
-            <button class="event-card" data-event="standings"><span class="emoji">🏆</span><strong>Table standings</strong><small>League table</small></button>
-            <button class="event-card" data-event="channelbug"><span class="emoji">🔴</span><strong>Channel bug</strong><small>On / off + LIVE</small></button>
+          <div class="dir-section">
+            <h3>One-tap event graphics</h3>
+            <div class="section-hint">Tap a button to show the graphic on OBS. Goal graphics do not change the score.</div>
+            <div class="event-list">
+              <button class="event-card goal" data-event="goal-home"><span class="emoji">⚽</span><strong>Home goal</strong><small>Goal pop-out</small></button>
+              <button class="event-card goal" data-event="goal-away"><span class="emoji">⚽</span><strong>Away goal</strong><small>Goal pop-out</small></button>
+              <button class="event-card card-ev" data-event="yellow-home"><span class="emoji">🟨</span><strong>Home yellow</strong><small>Card animation</small></button>
+              <button class="event-card card-ev" data-event="yellow-away"><span class="emoji">🟨</span><strong>Away yellow</strong><small>Card animation</small></button>
+              <button class="event-card card-ev" data-event="red-home"><span class="emoji">🟥</span><strong>Home red</strong><small>Card animation</small></button>
+              <button class="event-card card-ev" data-event="red-away"><span class="emoji">🟥</span><strong>Away red</strong><small>Card animation</small></button>
+              <button class="event-card sub" data-event="sub-home"><span class="emoji">🔁</span><strong>Home sub</strong><small>Single / double</small></button>
+              <button class="event-card sub" data-event="sub-away"><span class="emoji">🔁</span><strong>Away sub</strong><small>Single / double</small></button>
+              <button class="event-card var" data-event="var"><span class="emoji">📺</span><strong>VAR check</strong><small>Review banner</small></button>
+              <button class="event-card" data-event="lower-third"><span class="emoji">🎙️</span><strong>Lower third</strong><small>Player / presenter</small></button>
+              <button class="event-card card-ev" data-event="double-yellow"><span class="emoji">🟨🟥</span><strong>2nd Yellow → Red</strong><small>Dual-card reveal</small></button>
+              <button class="event-card card-ev" data-event="offside"><span class="emoji">🚩</span><strong>Offside flag</strong><small>Flag sweep</small></button>
+              <button class="event-card var" data-event="replay"><span class="emoji">⏪</span><strong>Replay wipe</strong><small>Transition sweep</small></button>
+              <button class="event-card" data-event="live-wipe"><span class="emoji">🔴</span><strong>Live wipe</strong><small>Channel logo + LIVE</small></button>
+              <button class="event-card goal" data-event="highlight-wipe"><span class="emoji">✨</span><strong>Highlight wipe</strong><small>Channel logo + highlights</small></button>
+              <button class="event-card goal" data-event="penalties"><span class="emoji">🎯</span><strong>Penalty board</strong><small>Shootout score card</small></button>
+              <button class="event-card goal" data-event="matchday"><span class="emoji">🏟️</span><strong>Matchday intro</strong><small>Full-screen slate</small></button>
+              <button class="event-card" data-event="referee"><span class="emoji">📋</span><strong>Match officials</strong><small>Referee card</small></button>
+              <button class="event-card sub" data-event="fixtures"><span class="emoji">📅</span><strong>Next 5 fixtures</strong><small>Fixture list</small></button>
+              <button class="event-card" data-event="form"><span class="emoji">📈</span><strong>Team form</strong><small>Last 5 W/D/L</small></button>
+              <button class="event-card" data-event="standings"><span class="emoji">🏆</span><strong>Table standings</strong><small>League table</small></button>
+              <button class="event-card" data-event="channelbug"><span class="emoji">🔴</span><strong>Channel bug</strong><small>On / off + LIVE</small></button>
+            </div>
           </div>
-          <div class="tiny muted" style="margin:-4px 0 10px">Score is manual only — triggering a goal graphic does not change the scoreboard.</div>
-          <div class="sep"></div>
-          <h3>Broadcast graphics suite</h3>
-          <div class="field"><label>Target side for card / offside</label><select id="bc-side"><option value="home">Home</option><option value="away">Away</option></select></div>
-          <div class="row wrap" style="margin-top:10px">
-            <button class="btn sm" data-broadcast-trigger="double-yellow">2nd Yellow → Red</button>
-            <button class="btn sm" data-broadcast-trigger="offside">Offside flag</button>
-            <button class="btn sm" data-broadcast-trigger="replay">Replay wipe</button>
-            <button class="btn sm" data-broadcast-trigger="live-wipe">Live wipe</button>
-            <button class="btn sm" data-broadcast-trigger="highlight-wipe">Highlight wipe</button>
-            <button class="btn sm" data-broadcast-trigger="penalties">Penalty board</button>
-            <button class="btn sm" data-broadcast-trigger="matchday">Matchday intro</button>
-            <button class="btn sm" data-broadcast-trigger="referee">Match officials</button>
-            <button class="btn sm" data-broadcast-trigger="fixtures">Next 5 fixtures</button>
-            <button class="btn sm" data-broadcast-trigger="form">Team form</button>
-            <button class="btn sm" data-broadcast-trigger="standings">Table standings</button>
-            <button class="btn sm" id="toggle-channel-bug">Channel bug on/off</button>
+
+          <div class="dir-section">
+            <div class="event-log-panel" style="margin-top:0">
+              <div class="event-log-head">
+                <h3 style="margin:0">Match event log <span class="tiny muted">· latest 40</span></h3>
+                <div class="row" style="gap:6px">
+                  <button class="btn sm" id="event-undo-btn">↶ Undo Last</button>
+                  <button class="btn sm bad" id="event-log-clear-btn">Clear Log</button>
+                </div>
+              </div>
+              <div class="section-hint" style="margin:0 0 8px">Recent on-screen events. Use Undo Last to reverse the last logged action.</div>
+              <div id="event-log-list" class="event-log-list"></div>
+            </div>
           </div>
-          <div class="grid2" style="margin-top:10px">
-            <div class="field"><label>Replay label</label><input id="bc-replay-label" placeholder="REPLAY"></div>
-            <div class="field"><label>Live wipe subtitle</label><input id="bc-live-sub" placeholder="ON AIR NOW"></div>
-            <div class="field"><label>Highlight wipe label</label><input id="bc-highlight-label" placeholder="HIGHLIGHTS"></div>
-            <div class="field"><label>Competition</label><input id="bc-competition" placeholder="Champions League"></div>
-            <div class="field"><label>Venue</label><input id="bc-venue" placeholder="Emirates Stadium"></div>
-            <div class="field"><label>Kick-off</label><input id="bc-kickoff" placeholder="20:00"></div>
-            <div class="field"><label>Referee</label><input id="bc-referee" placeholder="Michael Oliver"></div>
-            <div class="field"><label>Assistants / VAR (comma separated)</label><input id="bc-officials" placeholder="Assistant 1, Assistant 2, VAR"></div>
-            <div class="field"><label>Fixtures — one per line: match | date</label><textarea id="bc-fixtures" rows="3">Home vs Away | Sat 20:00</textarea></div>
-            <div class="field"><label>Form — home / away (W D L)</label><div class="grid2"><input id="bc-form-home" value="WWDWL"><input id="bc-form-away" value="WDWWW"></div></div>
-            <div class="field"><label>Standings — club | P | GD | PTS</label><textarea id="bc-standings" rows="3">Home FC | 5 | +7 | 13</textarea></div>
+
+          <div class="dir-section">
+            <h3>Broadcast graphics suite</h3>
+            <div class="section-hint">Extra broadcast cards and wipes. Pick a team when needed, then trigger a graphic.</div>
+            <div class="field"><label>Target side for card / offside</label><select id="bc-side"><option value="home">Home</option><option value="away">Away</option></select></div>
+            <div class="row wrap" style="margin-top:10px">
+              <button class="btn sm" data-broadcast-trigger="double-yellow">2nd Yellow → Red</button>
+              <button class="btn sm" data-broadcast-trigger="offside">Offside flag</button>
+              <button class="btn sm" data-broadcast-trigger="replay">Replay wipe</button>
+              <button class="btn sm" data-broadcast-trigger="live-wipe">Live wipe</button>
+              <button class="btn sm" data-broadcast-trigger="highlight-wipe">Highlight wipe</button>
+              <button class="btn sm" data-broadcast-trigger="penalties">Penalty board</button>
+              <button class="btn sm" data-broadcast-trigger="matchday">Matchday intro</button>
+              <button class="btn sm" data-broadcast-trigger="referee">Match officials</button>
+              <button class="btn sm" data-broadcast-trigger="fixtures">Next 5 fixtures</button>
+              <button class="btn sm" data-broadcast-trigger="form">Team form</button>
+              <button class="btn sm" data-broadcast-trigger="standings">Table standings</button>
+              <button class="btn sm" id="toggle-channel-bug">Channel bug on/off</button>
+            </div>
+            <details class="dir-details" style="margin-top:12px">
+              <summary>Broadcast details &amp; settings</summary>
+              <div class="section-hint">Optional text used by the broadcast graphics above. You can leave these as they are during a live match.</div>
+              <div class="grid2">
+                <div class="field"><label>Replay label</label><input id="bc-replay-label" placeholder="REPLAY"></div>
+                <div class="field"><label>Live wipe subtitle</label><input id="bc-live-sub" placeholder="ON AIR NOW"></div>
+                <div class="field"><label>Highlight wipe label</label><input id="bc-highlight-label" placeholder="HIGHLIGHTS"></div>
+                <div class="field"><label>Competition</label><input id="bc-competition" placeholder="Champions League"></div>
+                <div class="field"><label>Venue</label><input id="bc-venue" placeholder="Emirates Stadium"></div>
+                <div class="field"><label>Kick-off</label><input id="bc-kickoff" placeholder="20:00"></div>
+                <div class="field"><label>Referee</label><input id="bc-referee" placeholder="Michael Oliver"></div>
+                <div class="field"><label>Assistants / VAR (comma separated)</label><input id="bc-officials" placeholder="Assistant 1, Assistant 2, VAR"></div>
+                <div class="field"><label>Fixtures — one per line: match | date</label><textarea id="bc-fixtures" rows="3">Home vs Away | Sat 20:00</textarea></div>
+                <div class="field"><label>Form — home / away (W D L)</label><div class="grid2"><input id="bc-form-home" value="WWDWL"><input id="bc-form-away" value="WDWWW"></div></div>
+                <div class="field"><label>Standings — club | P | GD | PTS</label><textarea id="bc-standings" rows="3">Home FC | 5 | +7 | 13</textarea></div>
+              </div>
+            </details>
           </div>
-          <div class="sep"></div>
-          <h3>League table editor (manual)</h3>
-          <div class="tiny muted" style="margin:-4px 0 8px">Add, edit and remove rows here. The table on OBS is controlled only by these rows.</div>
-          <div id="standings-editor"></div>
-          <div class="row wrap" style="margin-top:8px"><button class="btn sm" id="standings-add">+ Add club</button><button class="btn sm primary" data-broadcast-trigger="standings">Show table on OBS</button></div>
-          <div class="sep"></div>
-          <h3>Tactical lineup output</h3>
-          <div class="row wrap"><button class="btn sm" data-lineup-view="home">Show Home XI</button><button class="btn sm" data-lineup-view="away">Show Away XI</button><button class="btn sm" data-lineup-view="both">Side-by-Side Comparison</button><button class="btn sm bad" data-lineup-view="hide">Hide Lineup</button></div>
-          <label class="check" style="margin-top:10px"><input type="checkbox" id="auto-update-lineup" checked> Auto-update Lineup</label>
-          <div class="sep"></div>
-          <h3>Goal stinger assets</h3>
-          <datalist id="asset-urls"></datalist>
-          <div class="grid2">
-            <div class="field"><label>Home stinger (.webm / .gif)</label><input id="goal-stinger-home" list="asset-urls" placeholder="/assets/goal-home.webm"></div>
-            <div class="field"><label>Away stinger (.webm / .gif)</label><input id="goal-stinger-away" list="asset-urls" placeholder="/assets/goal-away.webm"></div>
+
+          <div class="dir-section">
+            <h3>League table editor (manual)</h3>
+            <div class="section-hint">Add, edit and remove rows here. The table on OBS is controlled only by these rows.</div>
+            <div id="standings-editor"></div>
+            <div class="row wrap" style="margin-top:8px"><button class="btn sm" id="standings-add">+ Add club</button><button class="btn sm primary" data-broadcast-trigger="standings">Show table on OBS</button></div>
           </div>
-          <div class="row" style="margin-top:8px"><button class="btn sm" id="refresh-assets">Refresh asset URLs</button><span class="tiny muted">URLs come from the local Asset Manager.</span></div>
-          <div class="sep"></div>
-          <div class="row"><button class="btn bad" id="clear-overlays">Clear all overlays</button></div>
+
+          <div class="dir-section">
+            <h3>Tactical lineup output</h3>
+            <div class="section-hint">Show or hide the lineup graphic on OBS.</div>
+            <div class="row wrap"><button class="btn sm" data-lineup-view="home">Show Home XI</button><button class="btn sm" data-lineup-view="away">Show Away XI</button><button class="btn sm" data-lineup-view="both">Side-by-Side Comparison</button><button class="btn sm bad" data-lineup-view="hide">Hide Lineup</button></div>
+            <label class="check" style="margin-top:10px"><input type="checkbox" id="auto-update-lineup" checked> Auto-update Lineup</label>
+          </div>
+
+          <div class="dir-section">
+            <h3>Goal stinger assets</h3>
+            <div class="section-hint">Optional animation clips that play with a goal graphic.</div>
+            <datalist id="asset-urls"></datalist>
+            <div class="grid2">
+              <div class="field"><label>Home stinger (.webm / .gif)</label><input id="goal-stinger-home" list="asset-urls" placeholder="/assets/goal-home.webm"></div>
+              <div class="field"><label>Away stinger (.webm / .gif)</label><input id="goal-stinger-away" list="asset-urls" placeholder="/assets/goal-away.webm"></div>
+            </div>
+            <div class="row" style="margin-top:8px"><button class="btn sm" id="refresh-assets">Refresh asset URLs</button><span class="tiny muted">URLs come from the local Asset Manager.</span></div>
+          </div>
+
+          <div class="dir-section">
+            <h3>VAR quick triggers</h3>
+            <div class="section-hint">Show a VAR status on screen, then hide it when the decision is done.</div>
+            <div class="row wrap">
+              <button class="btn sm" id="var-check">VAR Check</button>
+              <button class="btn sm good" id="var-goal">Goal Confirmed</button>
+              <button class="btn sm bad" id="var-no-goal">Goal Disallowed</button>
+              <button class="btn sm" id="var-no-penalty">No Penalty</button>
+              <button class="btn sm" id="var-hide">Hide VAR</button>
+            </div>
+          </div>
+
+          <div class="dir-section" style="margin-bottom:0">
+            <h3>Reset / clear</h3>
+            <div class="section-hint">Use these only when you need to clear graphics or start a fresh match.</div>
+            <div class="row wrap"><button class="btn bad" id="clear-overlays">Clear all overlays</button><button class="btn sm bad" id="btn-reset-new-match">Reset for New Match</button></div>
+          </div>
         </section>
         <section class="tab-pane" data-pane="lineups">
           <div class="grid2">
@@ -6408,9 +7095,42 @@ function directorTemplate(){
           </div>
           <div class="grid2" style="margin-top:10px">
             <div class="field"><label>Pitch graphic style</label><select id="lineup-card-style"><option value="cards">EA FC cards</option><option value="jerseys">Jerseys</option></select></div>
-            <div class="field"><label>Lineup display mode</label><select id="lineup-display-mode"><option value="wave">Wave Pitch (single screen)</option><option value="showcase">PL Showcase (multi-slide)</option></select></div>
+            <div class="field" style="display:none" aria-hidden="true"><label>Lineup display mode</label><select id="lineup-display-mode"><option value="wave">Wave Pitch (single screen)</option><option value="showcase">PL Showcase (multi-slide)</option></select></div>
           </div>
           <div class="tiny muted" style="margin-top:6px">"Both XI / Comparison" always uses the side-by-side pitch view. Showcase mode applies to single-team Home/Away lineup displays.</div>
+          <div class="sep"></div>
+          <div class="lb-wrap">
+            <div class="lb-head">
+              <div class="row" style="gap:6px">
+                <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Visual Grid Builder</strong>
+                <button class="btn sm active" id="lb-side-home">Home XI</button>
+                <button class="btn sm" id="lb-side-away">Away XI</button>
+              </div>
+              <div class="row" style="gap:8px;align-items:center">
+                <label class="check tiny" style="gap:4px">
+                  <input type="checkbox" id="lb-show-grid" checked> Grid
+                </label>
+                <label class="check tiny" style="gap:4px">
+                  <input type="checkbox" id="lb-snap-grid" checked> Snap (2%)
+                </label>
+                <button class="btn sm" id="lb-reset-auto">Reset to Auto</button>
+              </div>
+            </div>
+            <div class="lb-pitch show-grid" id="lb-pitch">
+              <svg class="lb-pitch-lines" viewBox="0 0 1000 700" preserveAspectRatio="none">
+                <rect x="0" y="0" width="1000" height="700" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4"/>
+                <line x1="0" y1="350" x2="1000" y2="350" stroke="rgba(255,255,255,0.45)" stroke-width="4"/>
+                <circle cx="500" cy="350" r="82" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4"/>
+                <rect x="240" y="0" width="520" height="128" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4"/>
+                <rect x="370" y="0" width="260" height="48" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4"/>
+                <rect x="240" y="572" width="520" height="128" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4"/>
+                <rect x="370" y="652" width="260" height="48" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4"/>
+              </svg>
+              <div class="lb-grid-overlay"></div>
+              <div id="lb-nodes"></div>
+            </div>
+            <div class="tiny muted" style="margin-top:8px;text-align:center">Drag players to fine-tune positions. Changes apply to both Wave Pitch and PL Showcase. Grid is director-only.</div>
+          </div>
           <div class="sep"></div>
           <div class="lineup-editor">${lineupEditor('home')}${lineupEditor('away')}</div>
           <div class="sep"></div>
@@ -6423,6 +7143,8 @@ function directorTemplate(){
         </section>
         <section class="tab-pane" data-pane="stats">
           <div class="grid2">${statFields()}</div>
+          <label class="check" style="margin-top:10px"><input type="checkbox" id="auto-stats-goal" checked> Auto-update Shots &amp; Shots on Target on Goal</label>
+          <div class="tiny muted" style="margin-top:4px">When enabled, logging a Goal automatically adds +1 Shot and +1 Shot on Target for that team (Undo Last reverses it).</div>
           <div class="sep"></div>
           <button class="btn" id="toggle-stats">Show HT / FT stats card</button>
         </section>
@@ -6478,6 +7200,20 @@ function directorTemplate(){
             <div class="field"><label>Visibility</label><div class="row"><button class="btn sm" id="sponsor-bug-toggle">Show sponsor bug</button><span class="tiny muted">Hidden in OBS until shown.</span></div></div>
           </div>
           <div class="sponsor-preview" id="sponsor-preview"><span class="empty">No sponsor bug assigned yet.</span></div>
+          <div class="sep"></div>
+          <h3>Audio / SFX Stingers (OBS only)</h3>
+          <div class="tiny muted" style="margin:-4px 0 10px">Plays only inside the OBS Browser Source. Custom MP3/WAV URLs are optional — built-in Web Audio stingers work with no files.</div>
+          <div class="grid3">
+            <label class="check"><input type="checkbox" id="sfx-enabled"> Enable SFX stingers</label>
+            <div class="field"><label>Volume — <span id="sfx-volume-val">65%</span></label><input type="range" id="sfx-volume" min="0" max="100" step="5" value="65"></div>
+            <div class="field"><label>Test</label><div class="row wrap"><button class="btn sm" id="sfx-test-goal">Goal</button><button class="btn sm" id="sfx-test-card">Card</button><button class="btn sm" id="sfx-test-whistle">Whistle</button><button class="btn sm" id="sfx-test-wipe">Wipe</button></div></div>
+          </div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field"><label>Goal sound URL (optional)</label><input id="sfx-goal-url" list="asset-urls" placeholder="/assets/goal.mp3"></div>
+            <div class="field"><label>Card sound URL (optional)</label><input id="sfx-card-url" list="asset-urls" placeholder="/assets/card.mp3"></div>
+            <div class="field"><label>Whistle / offside URL (optional)</label><input id="sfx-whistle-url" list="asset-urls" placeholder="/assets/whistle.mp3"></div>
+            <div class="field"><label>Wipe / replay URL (optional)</label><input id="sfx-wipe-url" list="asset-urls" placeholder="/assets/wipe.mp3"></div>
+          </div>
           <div class="sep"></div>
           <h3>Custom Lower-Third &amp; Scoreboard Intro builder</h3>
           <div class="grid3">
@@ -6542,34 +7278,52 @@ function directorTemplate(){
           </div>
 
           <div class="sep"></div>
-          <h3>3 · Grid graphic builder (with small animations)</h3>
-          <div class="tiny muted" style="margin:-4px 0 10px">Add blocks, then click a block and click any square to move it. Click a block to edit its words, colour, size and animation.</div>
+          <h3>3 · Scene Builder — football overlay canvas</h3>
+          <div class="tiny muted" style="margin:-4px 0 10px">Design a 1920×1080 football overlay without code: add widgets, drag or resize them, and use <code>{{...}}</code> fields to pull live match data. Nothing goes live until you press <strong>Show on OBS</strong>.</div>
           <div class="row wrap">
-            <button class="btn sm" data-gg-add="title">+ Big title</button>
+            <button class="btn sm" data-gg-add="heading">+ Heading</button>
             <button class="btn sm" data-gg-add="text">+ Text</button>
-            <button class="btn sm" data-gg-add="logo">+ Channel logo</button>
-            <button class="btn sm" data-gg-add="image">+ Library image</button>
-            <button class="btn sm" data-gg-add="shape">+ Colour block</button>
-            <button class="btn sm" data-gg-add="score">+ Score</button>
+            <button class="btn sm" data-gg-add="score">+ Score / Stat box</button>
+            <button class="btn sm" data-gg-add="image">+ Image / Logo</button>
+            <button class="btn sm" data-gg-add="shape">+ Shape / Divider</button>
+            <button class="btn sm" data-gg-add="ticker">+ Ticker strip</button>
           </div>
           <div class="grid4" style="margin-top:10px">
-            <div class="field"><label>Graphic name</label><input id="gg-name" placeholder="e.g. Match intro"></div>
-            <div class="field"><label>Background colour</label><input id="gg-bg" type="color" value="#070b14"></div>
-            <div class="field"><label>Intro animation</label><select id="gg-anim"><option value="fade">Fade in</option><option value="pop">Pop in</option><option value="slide">Slide in</option><option value="wipe">Wipe in</option><option value="float">Float (loop)</option></select></div>
+            <div class="field"><label>Scene name</label><input id="gg-name" placeholder="e.g. Matchday intro"></div>
+            <div class="field"><label>Background colour</label><input id="gg-bg" type="text" value="#070b14" placeholder="transparent or #hex"></div>
+            <div class="field"><label>Scene entry animation</label><select id="gg-anim"><option value="fade">Fade</option><option value="slide-up">Slide up</option><option value="slide-left">Slide left</option><option value="pop">Pop</option><option value="none">None</option></select></div>
             <div class="field"><label>Animation length (ms)</label><input id="gg-duration" type="number" min="200" max="4000" step="100" value="700"></div>
           </div>
-          <div class="gc-editor" id="gc-editor" style="margin-top:10px"></div>
-          <div class="gc-legend"><span>12 columns × 6 rows</span><span>Click block → click square to move</span><span>Drag also works</span></div>
-          <div id="gg-element-editor" class="grid3" style="margin-top:10px"></div>
+          <div class="sc-builder" style="margin-top:10px">
+            <div class="sc-left">
+              <div class="sc-viewport" id="sc-viewport"><div class="sc-canvas" id="sc-canvas"></div></div>
+              <div class="gc-legend"><span>1920 × 1080 canvas</span><span>Percent positions (safe area)</span><span>Drag to move · corner handle to resize</span></div>
+            </div>
+            <aside class="sc-inspector" id="sc-inspector"></aside>
+          </div>
           <div class="row wrap" style="margin-top:10px">
-            <button class="btn primary" id="gg-save">Save graphic</button>
-            <button class="btn good" id="gg-trigger">Show on OBS now</button>
-            <button class="btn sm" id="gg-sample">Load sample</button>
+            <button class="btn primary" id="gg-save">Save scene</button>
+            <button class="btn good" id="gg-trigger">Show on OBS</button>
+            <button class="btn" id="sc-hide">Hide / Clear Scene</button>
+            <button class="btn sm" id="gg-sample-football">Football starter scene</button>
             <button class="btn sm" id="gg-clear">Start blank</button>
+            <button class="btn sm" id="sc-export">Export scene .json</button>
+            <label class="btn sm" style="position:relative;overflow:hidden;cursor:pointer">Import scene .json<input type="file" id="sc-import-file" accept=".json,application/json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
+          </div>
+          <div id="sc-saved-list" class="cms-list" style="margin-top:10px"></div>
+
+          <div class="sep"></div>
+          <h3>4 · Live custom fields (football)</h3>
+          <div class="tiny muted" style="margin:-4px 0 10px">Add any key/value pair (stadium, kickoff, competition, guest name…). Put <code>{{custom.yourKey}}</code> in a widget, then press <strong>Update Live</strong> to push the values to OBS instantly.</div>
+          <div id="cv-list" class="cv-list"></div>
+          <div class="row wrap" style="margin-top:10px">
+            <button class="btn sm" id="cv-add">+ Add field</button>
+            <button class="btn primary" id="cv-update">Update Live</button>
+            <span class="tiny muted" id="cv-status">Bindings: {{home.name}}, {{away.name}}, {{scores.home}}, {{scores.away}}, {{clock}}, {{period}}, {{custom.title}}, {{custom.subtitle}}, {{custom.stadium}}, {{custom.kickoff}}</span>
           </div>
 
           <div class="sep"></div>
-          <h3>Saved templates</h3>
+          <h3>5 · Saved templates</h3>
           <div class="row wrap">
             <button class="btn sm" id="cms-template-sample">Add sample templates</button>
             <label class="btn sm" style="position:relative;overflow:hidden;cursor:pointer">Upload template JSON<input type="file" id="cms-template-file" accept=".json,application/json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
@@ -6617,20 +7371,34 @@ function directorTemplate(){
       </div>
     </div>
     <aside class="side-col">
-      <div class="card"><h2>Quick overlay controls</h2><div class="grid2">
-        <button class="btn" id="toggle-scorebug">Scorebug on/off</button>
-        <button class="btn" id="toggle-stats-side">Stats card</button>
-        <button class="btn" data-lineup-view="home">Home XI / Pitch Card</button>
-        <button class="btn" data-lineup-view="away">Away XI / Pitch Card</button>
-        <button class="btn" data-lineup-view="both">Both XI</button>
-        <button class="btn bad" id="clear-side">Clear graphics</button>
-      </div><div class="tiny muted" style="margin-top:8px">Use Home/Away XI to show that team's pitch card/lineup on OBS.</div></div>
-      <div class="card" style="margin-top:14px"><h2>Network info</h2><div id="network-info" class="tiny muted">Detecting LAN address…</div></div>
-      <div class="card" style="margin-top:14px"><h2>URL modes</h2><div class="tiny muted">
-        <div><code>/</code> — director deck</div>
-        <div><code>/?obs=1</code> — transparent OBS source</div>
-        <div><code>/?mode=phone</code> — phone remote</div>
-      </div></div>
+      <div class="card side-card">
+        <h2>Quick overlay controls</h2>
+        <div class="tiny muted" style="margin:-4px 0 10px">Fast access to the most common on-screen controls.</div>
+        <div class="grid2 side-quick-controls">
+          <button class="btn" id="toggle-scorebug">Scorebug on/off</button>
+          <button class="btn" id="toggle-stats-side">Stats card</button>
+          <button class="btn" data-lineup-view="home">Home XI / Pitch Card</button>
+          <button class="btn" data-lineup-view="away">Away XI / Pitch Card</button>
+          <button class="btn" data-lineup-view="both">Both XI</button>
+          <button class="btn bad clear-all-btn" id="clear-side">Clear graphics</button>
+        </div>
+        <div class="tiny muted" style="margin-top:10px">Use Home/Away XI to show that team's pitch card/lineup on OBS.</div>
+        <div class="hotkey-legend"><strong>Hotkeys</strong><br>Space: Clock · G: Goal · Y/R: Card · O: Offside · W: Wipe · C: Clear · 1/2/3: Home/Away/Both XI</div>
+      </div>
+      <div class="card side-card">
+        <h2>Network info</h2>
+        <div class="tiny muted" style="margin:-4px 0 8px">Share these links with devices on the same network.</div>
+        <div id="network-info" class="tiny muted">Detecting LAN address…</div>
+      </div>
+      <div class="card side-card">
+        <h2>URL modes</h2>
+        <div class="tiny muted" style="margin:-4px 0 8px">Which page to open for each job.</div>
+        <div class="tiny muted">
+          <div><code>/</code> — director deck</div>
+          <div><code>/?obs=1</code> — transparent OBS source</div>
+          <div><code>/?mode=phone</code> — phone remote</div>
+        </div>
+      </div>
     </aside>
   </div>`;
 }
@@ -6713,6 +7481,11 @@ function renderDirector(){
   const tr2=$('#ticker-row2'); if(tr2 && document.activeElement!==tr2) tr2.value=state.ticker?.row2||'';
   const tr3=$('#ticker-row3'); if(tr3 && document.activeElement!==tr3) tr3.value=state.ticker?.row3||'';
   const tScroll=$('#ticker-scroll-chk'); if(tScroll && document.activeElement!==tScroll) tScroll.checked = state.ticker?.scroll !== false;
+  const sfx = state.sfx || {};
+  const sfxEn=$('#sfx-enabled'); if(sfxEn) sfxEn.checked = !!sfx.enabled;
+  const sfxVol=$('#sfx-volume'); if(sfxVol && document.activeElement!==sfxVol) sfxVol.value = Math.round(Math.max(0,Math.min(1,Number(sfx.volume ?? 0.65)))*100);
+  const sfxVolVal=$('#sfx-volume-val'); if(sfxVolVal) sfxVolVal.textContent = `${Math.round(Math.max(0,Math.min(1,Number(sfx.volume ?? 0.65)))*100)}%`;
+  [['#sfx-goal-url','goalUrl'],['#sfx-card-url','cardUrl'],['#sfx-whistle-url','whistleUrl'],['#sfx-wipe-url','wipeUrl']].forEach(([sel,key])=>{ const el=$(sel); if(el && document.activeElement!==el) el.value = String(sfx[key]||''); });
   const tStatus=$('#ticker-status'); if(tStatus) tStatus.textContent=(state.ticker?.visible||state.activeOverlays?.ticker)?'Currently visible on output.':'Currently hidden.';
   renderStandingsEditor();
   const assetSet=(sel,val)=>{const el=$(sel); if(el && document.activeElement!==el) el.value=val||'';};
@@ -6752,21 +7525,23 @@ function renderDirector(){
     }
   }
   renderCmsAssetLibrary(); renderCmsTemplates(); renderCmsCardPreview();
-  renderGcEditor(); renderGgElementEditor();
+  renderSceneCanvas(); renderSceneInspector(); renderCmsCustomVars(); renderSceneList();
   $$('[data-lineup-view]').forEach(b=>b.classList.toggle('active',b.dataset.lineupView===(state.lineupView||'home')));
   const lcs=$('#lineup-card-style'); if(lcs && document.activeElement!==lcs) lcs.value=state.lineupCardStyle==='jerseys'?'jerseys':'cards';
   const ldm=$('#lineup-display-mode'); if(ldm && document.activeElement!==ldm) ldm.value=state.lineupDisplayMode==='showcase'?'showcase':'wave';
   const ls = state.lineupDisplayMode==='showcase' ? 'showcase' : 'pitch';
   $$('[data-lineup-style]').forEach(b=>b.classList.toggle('active', b.dataset.lineupStyle===ls));
   const autoUpdate=$('#auto-update-lineup'); if(autoUpdate) autoUpdate.checked=state.autoUpdateLineup!==false;
+  const autoStats=$('#auto-stats-goal'); if(autoStats) autoStats.checked=state.autoStatsOnGoal!==false;
   $$('[data-stat]').forEach(el=>{ const v=state.stats?.[el.dataset.stat]?.[el.dataset.side]; if(document.activeElement!==el) el.value=v??0; });
   $$('[data-lineup]').forEach(container=>{
     const side=container.dataset.lineup;
     const players=roster(side);
-    container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:34px 1fr 88px 28px 30px;gap:6px">
+    container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:34px minmax(120px,1fr) 88px minmax(120px,1fr) 28px 30px;gap:6px">
       <input class="num" data-player="${side}" data-index="${i}" data-key="num" value="${esc(p.num||'')}" placeholder="#">
       <input data-player="${side}" data-index="${i}" data-key="name" value="${esc(p.name||'')}" placeholder="Player name">
       <select data-player="${side}" data-index="${i}" data-key="pos" title="Position">${positionOptions(p.pos||'CM')}</select>
+      <input data-player="${side}" data-index="${i}" data-key="photo" value="${esc(p.photo||'')}" placeholder="Photo URL (optional)" title="Photo URL">
       <button class="btn sm ${p.captain?'active':''}" data-captain="${side}" data-index="${i}" title="Captain" style="padding:0;width:28px;height:30px">★</button>
       <button class="remove" data-remove-player="${side}" data-index="${i}">×</button>
     </div>`).join('') || '<div class="tiny muted" style="margin-bottom:8px">No XI players yet.</div>';
@@ -6781,6 +7556,8 @@ function renderDirector(){
       <button class="remove" data-remove-bench="${side}" data-index="${i}">×</button>
     </div>`).join('') || '<div class="tiny muted" style="margin-bottom:8px">No bench players yet.</div>';
   });
+  renderEventLog();
+  renderLineupBuilder();
   const clockToggle=$('#clock-toggle'); if(clockToggle) clockToggle.textContent=state.clockRunning?'Pause':'Start';
   const sbState=$('#scorebug-state'); if(sbState) sbState.textContent=state.activeOverlayTriggers?.scoreboard===false?'OFF':'ON';
   $$('.skin-btn').forEach(b=>b.classList.toggle('active',b.dataset.skin===(state.activeTheme||'pl')));
@@ -6825,9 +7602,10 @@ function phoneTemplate(){
       <div class="phone-section"><h3>Goal</h3><div class="phone-grid"><button class="phone-big good" data-phone-event="goal-home">⚽ ${esc(abbrev('home'))} goal</button><button class="phone-big good" data-phone-event="goal-away">⚽ ${esc(abbrev('away'))} goal</button></div></div>
       <div class="phone-section"><h3>Cards</h3><div class="phone-grid"><button class="phone-big" data-phone-event="yellow-home">🟨 ${esc(abbrev('home'))}</button><button class="phone-big" data-phone-event="yellow-away">🟨 ${esc(abbrev('away'))}</button><button class="phone-big bad" data-phone-event="red-home">🟥 ${esc(abbrev('home'))}</button><button class="phone-big bad" data-phone-event="red-away">🟥 ${esc(abbrev('away'))}</button></div></div>
       <div class="phone-section"><h3>Subs & review</h3><div class="phone-grid"><button class="phone-big" data-phone-event="sub-home">🔁 ${esc(abbrev('home'))} sub</button><button class="phone-big" data-phone-event="sub-away">🔁 ${esc(abbrev('away'))} sub</button><button class="phone-big" data-phone-event="var">📺 VAR check</button><button class="phone-big" data-phone-event="clear">✕ Clear graphics</button></div></div>
-      <div class="phone-section"><h3>Broadcast graphics</h3><div class="phone-grid"><button class="phone-big" data-phone-event="double-yellow">🟨🟥 2nd yellow</button><button class="phone-big" data-phone-event="offside">🚩 Offside</button><button class="phone-big" data-phone-event="replay">⏪ Replay</button><button class="phone-big" data-phone-event="live-wipe">🔴 Live wipe</button><button class="phone-big" data-phone-event="highlight-wipe">✨ Highlight wipe</button><button class="phone-big" data-phone-event="penalties">🎯 Penalties</button><button class="phone-big" data-phone-event="matchday">🏟️ Intro</button><button class="phone-big" data-phone-event="referee">📋 Officials</button><button class="phone-big" data-phone-event="fixtures">📅 Fixtures</button><button class="phone-big" data-phone-event="form">📈 Form</button><button class="phone-big" data-phone-event="standings">🏆 Table</button><button class="phone-big" data-phone-event="channelbug">🔴 Channel bug</button></div></div>
-      <div class="phone-section"><h3>Extra time &amp; penalties</h3><div class="phone-grid"><button class="phone-big" data-match-phase="ET1">1st extra time</button><button class="phone-big" data-match-phase="ET2">2nd extra time</button><button class="phone-big" data-match-phase="PENS">Shootout</button><button class="phone-big" data-phone-event="penalties">🎯 Penalty board</button></div><div class="phone-grid" style="margin-top:8px"><button class="phone-big good" data-pen-step="home">+ Home goal</button><button class="phone-big bad" data-pen-step="home-miss">Home miss</button><button class="phone-big good" data-pen-step="away">+ Away goal</button><button class="phone-big bad" data-pen-step="away-miss">Away miss</button><button class="phone-big" data-pen-step="undo">Undo kick</button><button class="phone-big" data-pen-step="reset">Reset pens</button></div></div>
-      <div class="phone-section"><h3>Lineup output</h3><div class="phone-grid"><button class="phone-big" data-lineup-view="home">Home XI</button><button class="phone-big" data-lineup-view="away">Away XI</button><button class="phone-big" data-lineup-view="both">Comparison</button><button class="phone-big bad" data-lineup-view="hide">Hide</button></div></div>
+      <div class="phone-section"><h3>Broadcast graphics</h3><div class="phone-grid"><button class="phone-big" data-phone-event="double-yellow-home">🟨🟥 ${esc(abbrev('home'))} 2nd yellow</button><button class="phone-big" data-phone-event="double-yellow-away">🟨🟥 ${esc(abbrev('away'))} 2nd yellow</button><button class="phone-big" data-phone-event="offside-home">🚩 ${esc(abbrev('home'))} offside</button><button class="phone-big" data-phone-event="offside-away">🚩 ${esc(abbrev('away'))} offside</button><button class="phone-big" data-phone-event="replay">⏪ Replay wipe</button><button class="phone-big" data-phone-event="live-wipe">🔴 Live wipe</button><button class="phone-big" data-phone-event="highlight-wipe">✨ Highlight wipe</button><button class="phone-big" data-phone-event="matchday">🏟️ Intro</button><button class="phone-big" data-phone-event="referee">📋 Officials</button><button class="phone-big" data-phone-event="fixtures">📅 Fixtures</button><button class="phone-big" data-phone-event="form">📈 Form</button><button class="phone-big" data-phone-event="standings">🏆 Table</button><button class="phone-big" data-phone-event="channelbug">🔴 Channel bug</button></div></div>
+      <div class="phone-section"><h3>Extra time &amp; penalties</h3><div class="phone-grid"><button class="phone-big" data-match-phase="ET1">1st extra time</button><button class="phone-big" data-match-phase="ET2">2nd extra time</button><button class="phone-big" data-match-phase="PENS">Shootout</button><button class="phone-big" id="phone-penalties-toggle">🎯 Toggle penalty board</button></div><div class="phone-grid" style="margin-top:8px"><button class="phone-big good" data-pen-step="home">+ ${esc(abbrev('home'))} ✓</button><button class="phone-big bad" data-pen-step="home-miss">${esc(abbrev('home'))} ✕</button><button class="phone-big good" data-pen-step="away">+ ${esc(abbrev('away'))} ✓</button><button class="phone-big bad" data-pen-step="away-miss">${esc(abbrev('away'))} ✕</button><button class="phone-big" data-pen-step="undo">Undo kick</button><button class="phone-big" data-pen-step="reset">Reset pens</button></div></div>
+      <div class="phone-section"><h3>3-Row Bottom Strip</h3><div class="phone-grid"><button class="phone-big good" id="phone-ticker-show">Show ticker</button><button class="phone-big bad" id="phone-ticker-hide">Hide ticker</button></div></div>
+      <div class="phone-section"><h3>Lineup output</h3><div class="phone-grid"><button class="phone-big" id="phone-lineup-mode">Mode: ${state.lineupDisplayMode==='showcase'?'PL Showcase':'Wave Pitch'}</button><button class="phone-big" data-lineup-view="home">Home XI</button><button class="phone-big" data-lineup-view="away">Away XI</button><button class="phone-big bad" data-lineup-view="hide">Hide</button></div></div>
       <div class="phone-section"><h3>Overlay switches</h3><div class="phone-grid"><button class="phone-big" id="phone-lineup">Tactical pitch</button><button class="phone-big" id="phone-stats">Stats card</button></div></div>
     </div>
   </div>`;
@@ -6849,30 +7627,177 @@ function renderPhone(){
 }
 
 /* ============================================================
+   MATCH EVENT LOG + ONE-CLICK UNDO
+   ============================================================ */
+const EVENT_LOG_TYPES = ['goal','yellow','red','doubleYellow','sub','offside'];
+function eventLogPlayer(p){
+  if(!p) return null;
+  if(typeof p === 'string') return { num:'', name:p };
+  return { num:String(p.num ?? p.number ?? ''), name:String(p.name ?? ''), pos:String(p.pos ?? p.position ?? '') };
+}
+function captureEventSnapshot(type,s){
+  const snap = { at:Date.now() };
+  if(type === 'goal'){
+    snap.scores = { ...(state.scores || {home:0,away:0}) };
+    snap.stats = {
+      shots: { ...(state.stats?.shots || {home:0,away:0}) },
+      shotsOnTarget: { ...(state.stats?.shotsOnTarget || {home:0,away:0}) },
+      sot: { ...(state.stats?.sot || state.stats?.shotsOnTarget || {home:0,away:0}) },
+    };
+  }
+  if(['yellow','red','doubleYellow','sub'].includes(type)){
+    snap.xi = roster(s).map(p=>({...p}));
+    snap.bench = benchRoster(s).map(p=>({...p}));
+    snap.redCards = { ...(state.redCards || {home:0,away:0}) };
+    snap.stats = {
+      yellowCards: { ...(state.stats?.yellowCards || {home:0,away:0}) },
+      redCards: { ...(state.stats?.redCards || {home:0,away:0}) },
+    };
+  }
+  return snap;
+}
+function logMatchEvent(type,side,player,detail,snapshot){
+  const kind = EVENT_LOG_TYPES.includes(type) ? type : 'offside';
+  const s = side === 'away' ? 'away' : 'home';
+  const entry = {
+    id:`ev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,7)}`,
+    type:kind,
+    side:s,
+    minute:minuteNow(),
+    player:eventLogPlayer(player),
+    detail:String(detail ?? ''),
+    snapshot:snapshot || {},
+  };
+  const eventLog = [entry, ...(Array.isArray(state.eventLog) ? state.eventLog : [])].slice(0,40);
+  sync.update({ eventLog });
+  return entry;
+}
+function undoLastEvent(){
+  const log = Array.isArray(state.eventLog) ? state.eventLog : [];
+  if(!log.length){ toast('Nothing to undo — the event log is empty.'); return; }
+  const entry = log[0], snap = isObj(entry.snapshot) ? entry.snapshot : {};
+  const patch = { eventLog: log.slice(1) };
+  if(entry.type === 'goal'){
+    if(isObj(snap.scores)) patch.scores = { ...(state.scores||{}), ...snap.scores };
+    if(isObj(snap.stats)){
+      patch.stats = {
+        ...(state.stats||{}),
+        shots: { ...(state.stats?.shots||{}), ...(snap.stats.shots||{}) },
+        shotsOnTarget: { ...(state.stats?.shotsOnTarget||{}), ...(snap.stats.shotsOnTarget||{}) },
+        sot: { ...(state.stats?.sot||state.stats?.shotsOnTarget||{}), ...(snap.stats.sot||{}) },
+      };
+    }
+  }
+  if(['yellow','red','doubleYellow','sub'].includes(entry.type) && Array.isArray(snap.xi)){
+    const side = entry.side === 'away' ? 'away' : 'home';
+    const xi = snap.xi.map(p=>({...p}));
+    const bench = Array.isArray(snap.bench) ? snap.bench.map(p=>({...p})) : benchRoster(side);
+    patch[side] = { ...(state[side]||{}), xi, bench };
+    patch.lineups = { ...(state.lineups||{}), [side]: xi.map(legacyPlayer) };
+    patch.bench = { ...(state.bench||{}), [side]: bench.map(legacyPlayer) };
+    if(isObj(snap.redCards)) patch.redCards = { ...(state.redCards||{home:0,away:0}), ...snap.redCards };
+    if(isObj(snap.stats)){
+      patch.stats = {
+        ...(state.stats||{}),
+        yellowCards: { ...(state.stats?.yellowCards||{home:0,away:0}), ...(snap.stats.yellowCards||{}) },
+        redCards: { ...(state.stats?.redCards||{home:0,away:0}), ...(snap.stats.redCards||{}) },
+      };
+    }
+  }
+  // Clear whichever event banner is on screen after an undo.
+  patch.activeOverlay = null;
+  patch.activeOverlayTriggers = { ...(state.activeOverlayTriggers||{}), goal:null, card:null, substitution:null, offside:null };
+  patch.activeOverlays = { ...(state.activeOverlays||{}), eventBanner:null };
+  sync.update(patch);
+  const label = {goal:'Goal',yellow:'Yellow card',red:'Red card',doubleYellow:'2nd yellow',sub:'Substitution',offside:'Offside'}[entry.type] || 'Event';
+  toast(`Undid ${label}${entry.player?.name ? ` · ${entry.player.name}` : ''}`);
+}
+function clearEventLog(){
+  if(!(Array.isArray(state.eventLog) && state.eventLog.length)){ toast('Event log is already empty.'); return; }
+  sync.update({ eventLog: [] });
+  toast('Match event log cleared.');
+}
+function renderEventLog(){
+  const box = $('#event-log-list'); if(!box) return;
+  const log = Array.isArray(state.eventLog) ? state.eventLog : [];
+  if(!log.length){ box.innerHTML = '<div class="event-log-empty">No events yet. Trigger a goal, card, sub or offside to build the match log.</div>'; return; }
+  box.innerHTML = log.map(e=>{
+    const type = EVENT_LOG_TYPES.includes(e.type) ? e.type : 'offside';
+    const label = {goal:'GOAL',yellow:'YELLOW',red:'RED',doubleYellow:'2ND YELLOW',sub:'SUB',offside:'OFFSIDE'}[type];
+    const code = abbrev(e.side);
+    const name = e.player?.name || '—';
+    const detail = e.detail ? ` · ${esc(e.detail)}` : '';
+    return `<div class="event-log-row type-${type}">
+      <span class="el-time">${esc(e.minute||minuteNow())}</span>
+      <span class="el-type">${label}</span>
+      <span class="el-code">${esc(code)}</span>
+      <span class="el-player">${esc(name)}${detail}</span>
+    </div>`;
+  }).join('');
+}
+
+/* ============================================================
    EVENT TRIGGERS
    ============================================================ */
 function triggerGoal(side,player={num:'',name:'Goal scorer'},assist=''){
+  const s = side === 'away' ? 'away' : 'home';
+  const snapshot = captureEventSnapshot('goal', s);
+  const patch = {};
+  if(state.autoStatsOnGoal !== false){
+    const curShots = Number(state.stats?.shots?.[s]||0);
+    const curSot = Number(state.stats?.shotsOnTarget?.[s]||state.stats?.sot?.[s]||0);
+    snapshot.stats = {
+      shots: { ...(state.stats?.shots || {home:0,away:0}) },
+      shotsOnTarget: { ...(state.stats?.shotsOnTarget || {home:0,away:0}) },
+      sot: { ...(state.stats?.sot || state.stats?.shotsOnTarget || {home:0,away:0}) },
+    };
+    patch.stats = {
+      shots: { [s]: curShots + 1 },
+      shotsOnTarget: { [s]: curSot + 1 },
+      sot: { [s]: curSot + 1 }
+    };
+  }
   // Score is operator-controlled only; the goal graphic never mutates it.
-  sync.trigger({type:'goal',overlay:'goal',side,player,assist,minute:minuteNow()});
+  sync.trigger({type:'goal',overlay:'goal',side:s,player,assist,minute:minuteNow(), ...patch});
+  if(Object.keys(patch).length) sync.update(patch);
+  logMatchEvent('goal', s, player, assist ? `Assist: ${assist}` : `Goal · ${s==='home'?'Home':'Away'}`, snapshot);
 }
 function triggerCard(side,type,player={num:'',name:'Player'},reason){
+  const s = side === 'away' ? 'away' : 'home';
   const why=reason||(type==='red'?'Sending off':'Caution');
   const secondYellow=/2nd\s*yellow|second\s*yellow/i.test(why);
-  sync.trigger({type:'card',overlay:'card',side,type,player,reason:why,secondYellow,minute:minuteNow()});
-  sync.update({stats:{[type==='red'?'redCards':'yellowCards']:{[side]:Number(state.stats?.[type==='red'?'redCards':'yellowCards']?.[side]||0)+1}}});
+  const logType = secondYellow ? 'doubleYellow' : (type === 'red' ? 'red' : 'yellow');
+  const snapshot = captureEventSnapshot(logType, s);
+  sync.trigger({type:'card',overlay:'card',side:s,type,player,reason:why,secondYellow,minute:minuteNow()});
+  const statsPatch = {stats:{[type==='red'?'redCards':'yellowCards']:{[s]:Number(state.stats?.[type==='red'?'redCards':'yellowCards']?.[s]||0)+1}}};
+  if(type==='red' || secondYellow){
+    statsPatch.redCards = { ...(state.redCards||{home:0,away:0}), [s]: Math.max(0, Number(state.redCards?.[s]||0) + 1) };
+  }
+  sync.update(statsPatch);
+  logMatchEvent(logType, s, player, why, snapshot);
 }
 function triggerSub(side,change={out:{num:'',name:'Tired legs'},in:{num:'',name:'Fresh legs'}}, autoSwap=state.autoUpdateLineup!==false){
   triggerSubs(side,[change],autoSwap);
 }
 function triggerSubs(side,changes, autoSwap=state.autoUpdateLineup!==false){
+  const s = side === 'away' ? 'away' : 'home';
   const minute=minuteNow();
+  const snapshot = captureEventSnapshot('sub', s);
   const clean=(changes||[]).slice(0,3).map(ch=>({
     out:{num:ch.out?.num??ch.out?.number??'', name:ch.out?.name??String(ch.out??'') , pos:ch.out?.pos||''},
     in:{num:ch.in?.num??ch.in?.number??'', name:ch.in?.name??String(ch.in??''), pos:ch.in?.pos||''}
   }));
   const roster = autoSwap ? substitutionPatch(side,clean) : {};
-  const payload={type:'substitution',overlay:'substitution',side,ins:clean.map(c=>c.in),outs:clean.map(c=>c.out),changes:clean,minute,...roster};
+  const payload={type:'substitution',overlay:'substitution',side:s,ins:clean.map(c=>c.in),outs:clean.map(c=>c.out),changes:clean,minute,...roster};
   sync.trigger(payload);
+  const detail = clean.map(c=>`${c.out?.name||'Out'} → ${c.in?.name||'In'}`).join(', ');
+  logMatchEvent('sub', s, clean[0]?.in, detail || `${clean.length} change(s)`, snapshot);
+}
+function triggerOffside(side){
+  const s = side === 'away' ? 'away' : 'home';
+  const snapshot = captureEventSnapshot('offside', s);
+  sync.trigger({type:'offside',overlay:'offside',side:s,duration:5000});
+  logMatchEvent('offside', s, null, 'Offside flag', snapshot);
 }
 function triggerVar(){ sync.trigger({type:'var',overlay:'var',text:'CHECK IN PROGRESS'}); }
 function triggerLowerThird(){ sync.trigger({type:'lowerThird',overlay:'lowerThird',tag:'MATCHDAY',title:'Live from the touchline',sub:'PitchCast Pro broadcast' }); }
@@ -6929,7 +7854,7 @@ function triggerBroadcastOverlay(kind){
   }
   const side=bcVal('bc-side')==='away'?'away':'home';
   if(kind==='double-yellow'){ openRosterEventModal('card',side,'yellow','2nd Yellow'); return; }
-  if(kind==='offside'){ sync.trigger({type:'offside',overlay:'offside',side,duration:5000}); return; }
+  if(kind==='offside'){ triggerOffside(side); return; }
   if(kind==='replay'){ sync.trigger({type:'replay',overlay:'replay',label:bcVal('bc-replay-label')||'REPLAY',duration:1400}); return; }
   if(kind==='live-wipe'){
     sync.trigger({type:'liveWipe',overlay:'liveWipe',label:'LIVE',sub:bcVal('bc-live-sub')||'ON AIR NOW',duration:1800});
@@ -6976,13 +7901,33 @@ function clearOverlays(){
   stopLineupShowcase();
   sync.update({
     activeOverlay:null,
-    activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,matchday:null,referee:null,fixtures:null,form:null,standings:null,lineup:false,lineupShowcase:false,stats:false,scoreboard:state.activeOverlayTriggers?.scoreboard!==false},
-    activeOverlays:{scoreboard:state.activeOverlayTriggers?.scoreboard!==false,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:false,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null},
+    activeOverlayTriggers:{
+      goal:null,card:null,substitution:null,lowerThird:null,var:null,
+      offside:null,replay:null,liveWipe:null,highlightWipe:null,
+      gridGraphic:null,penalties:null,matchday:null,referee:null,
+      fixtures:null,form:null,standings:null,lineup:false,
+      lineupShowcase:null,stats:false,
+      scoreboard:state.activeOverlayTriggers?.scoreboard!==false,
+    },
+    activeOverlays:{
+      scoreboard:state.activeOverlayTriggers?.scoreboard!==false,
+      lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:false,
+      offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,
+      lineupShowcase:null
+    },
+    activeStudioScene:null,
     ticker:{...(state.ticker||{}),visible:false},
     lineupView: state.lineupView || 'home'
   });
+  const grid=$('#layer-grid'); if(grid) grid.innerHTML='';
 }
 function handleEventName(name){
+  if(['double-yellow-home','double-yellow-away','offside-home','offside-away'].includes(name)){
+    const side = name.endsWith('away') ? 'away' : 'home';
+    if(name.startsWith('double-yellow')) openRosterEventModal('card', side, 'yellow', '2nd Yellow');
+    else triggerOffside(side);
+    return;
+  }
   if(['double-yellow','offside','replay','live-wipe','highlight-wipe','penalties','matchday','referee','fixtures','form','standings','channelbug','channel-bug'].includes(name)){
     if(name==='channelbug'||name==='channel-bug') toggleChannelBug();
     else triggerBroadcastOverlay(name);
@@ -6998,11 +7943,78 @@ function handleEventName(name){
 }
 
 /* ============================================================
+   AUDIO / SFX STINGERS (OBS BROWSER SOURCE ONLY)
+   ============================================================ */
+let _sfxCtx = null;
+function sfxCtx(){
+  if(_sfxCtx) return _sfxCtx;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if(!Ctx) return null;
+  _sfxCtx = new Ctx();
+  return _sfxCtx;
+}
+function playSfx(kind){
+  if(!IS_OBS) return;
+  const sfx = state.sfx || {};
+  if(!sfx.enabled) return;
+  const vol = Math.max(0, Math.min(1, Number(sfx.volume ?? 0.65)));
+  const urlMap = { goal: sfx.goalUrl, card: sfx.cardUrl, yellow: sfx.cardUrl, red: sfx.cardUrl, doubleYellow: sfx.cardUrl, offside: sfx.whistleUrl, wipe: sfx.wipeUrl, liveWipe: sfx.wipeUrl, highlightWipe: sfx.wipeUrl, replay: sfx.wipeUrl };
+  const url = String(urlMap[kind] || '').trim();
+  if(url){
+    try { const a = new Audio(url); a.volume = vol; a.play().catch(()=>{}); } catch {}
+    return;
+  }
+  const ctx = sfxCtx(); if(!ctx) return;
+  try { if(ctx.state === 'suspended') ctx.resume().catch(()=>{}); } catch {}
+  const now = ctx.currentTime;
+  const gain = ctx.createGain(); gain.connect(ctx.destination);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+
+  const beep = (freq, start, dur, type='sine', g=1) => {
+    const o = ctx.createOscillator(); const gg = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, now + start);
+    gg.gain.setValueAtTime(0.0001, now + start);
+    gg.gain.exponentialRampToValueAtTime(Math.max(0.001, vol*g), now + start + 0.01);
+    gg.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+    o.connect(gg); gg.connect(ctx.destination);
+    o.start(now + start); o.stop(now + start + dur + 0.02);
+  };
+  const noiseBurst = (start, dur, g=0.5) => {
+    const bufferSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for(let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1) * (1 - i/bufferSize);
+    const src = ctx.createBufferSource(); src.buffer = buffer;
+    const gg = ctx.createGain(); gg.gain.setValueAtTime(Math.max(0.001, vol*g), now+start);
+    gg.gain.exponentialRampToValueAtTime(0.0001, now+start+dur);
+    src.connect(gg); gg.connect(ctx.destination); src.start(now+start);
+  };
+
+  if(kind === 'goal'){
+    beep(523.25, 0, 0.35, 'sine', 0.9);    // C5
+    beep(659.25, 0.08, 0.35, 'sine', 0.8); // E5
+    beep(783.99, 0.16, 0.45, 'sine', 0.9); // G5
+    beep(1046.5, 0.28, 0.55, 'sine', 0.6); // C6
+  } else if(kind === 'wipe' || kind === 'liveWipe' || kind === 'highlightWipe' || kind === 'replay'){
+    noiseBurst(0, 0.28, 0.45);
+    beep(220, 0, 0.18, 'sawtooth', 0.25);
+    beep(440, 0.04, 0.12, 'triangle', 0.2);
+  } else {
+    // whistle tone for cards/offside
+    beep(1800, 0, 0.12, 'sine', 0.35);
+    beep(2200, 0.12, 0.18, 'sine', 0.35);
+    beep(1800, 0.34, 0.2, 'sine', 0.3);
+  }
+}
+
+/* ============================================================
    EXTRA TIME / PENALTIES + VISUAL CMS / GRID BUILDER
    ============================================================ */
 function setMatchPhase(phase){
   const next=['ET1','ET2','PENS','FT'].includes(phase)?phase:'FT';
-  const patch={period:next,clockSeconds:0,clockRunning:false};
+  const patch={period:next,clockSeconds:0,clockSec:0,clockBaseSec:0,clockBaseSeconds:0,clockStartedAt:null,clockRunning:false};
   if(next==='PENS'){ patch.penalties=freshPenalties(); patch.activeOverlayTriggers={penalties:null}; }
   sync.update(patch);
 }
@@ -7154,84 +8166,319 @@ function triggerCmsCard(){
 }
 function clearCmsCardForm(){ ['cms-card-name','cms-card-tag','cms-card-title','cms-card-sub'].forEach(id=>{const el=$('#'+id); if(el) el.value='';}); renderCmsCardPreview(); }
 
-let ggDraft={name:'',background:'#070b14',animation:'fade',animationMs:700,elements:[]};
-let ggSelected=null;
-function gridDefault(type,i){
-  const spots=[{c:1,r:1,cs:6,rs:2},{c:7,r:1,cs:6,rs:2},{c:1,r:3,cs:6,rs:2},{c:7,r:3,cs:6,rs:2}];
-  const p=spots[i%spots.length];
-  const el={type,text:type==='title'?'MATCH DAY':type==='score'?`${state.scores?.home??0} - ${state.scores?.away??0}`:'Your text',color:type==='shape'?'#38bdf8':'#ffffff',size:type==='title'?64:36,col:p.c,row:p.r,colSpan:p.cs,rowSpan:p.rs,animation:'fade',delay:i*90,url:type==='logo'?channelLogoUrl():''};
-  if(type==='shape') el.text='';
-  if(type==='logo'){ el.text='Channel logo'; el.colSpan=3; el.rowSpan=2; }
-  if(type==='image'){ el.colSpan=4; el.rowSpan=3; el.text=''; }
-  return el;
+/* ============================================================
+   FREEFORM SCENE BUILDER — Director 1920x1080 JSON canvas + OBS
+   renderer. Geometry is always x/y/w/h percentages (0..100).
+   ============================================================ */
+const SC_TYPES = ['heading','text','score','image','shape','ticker'];
+const SC_ANIMS = ['fade','slide-up','slide-left','pop','none'];
+let ggDraft = { id:'', name:'', background:'#070b14', animation:'fade', animationMs:700, elements:[] };
+let ggSelected = null;
+let scIsDragging = false;
+let scDrag = null;
+let cvDraft = null;
+let cvDraftKey = '';
+
+function scNum(v, def, min, max){
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
 }
-function renderGcEditor(){
-  const root=$('#gc-editor'); if(!root) return;
-  let html='';
-  for(let r=1;r<=6;r++) for(let c=1;c<=12;c++) html+=`<div class="gc-cell" data-cell="${c},${r}"></div>`;
-  html+=(ggDraft.elements||[]).map((el,i)=>{
-    const c=Math.max(1,Math.min(12,Number(el.col)||1)), r=Math.max(1,Math.min(6,Number(el.row)||1));
-    const cs=Math.max(1,Math.min(13-c,Number(el.colSpan)||3)), rs=Math.max(1,Math.min(7-r,Number(el.rowSpan)||2));
-    const style=`--gc-col:${c}/span ${cs};--gc-row:${r}/span ${rs};--gc-color:${esc(el.color||'#ffffff')}`;
-    const content=(el.type==='logo'||el.type==='image')
-      ? (el.url?`<img src="${esc(el.url)}" alt="">`:'<span>Choose image</span>')
-      : (el.type==='shape'?'':esc(el.text||''));
-    return `<div class="gc-el type-${esc(el.type)}${ggSelected===i?' active':''}" data-gc-index="${i}" draggable="true" style="${style}" title="Click to edit · drag to move">${content}</div>`;
-  }).join('');
-  root.innerHTML=html;
+function normalizeCustomVars(v){
+  const out = {};
+  if (isObj(v)) for (const [k, val] of Object.entries(v)) {
+    const key = String(k || '').trim().slice(0, 40);
+    if (key) out[key] = String(val ?? '').slice(0, 200);
+  }
+  return out;
 }
-function renderGgElementEditor(){
-  const box=$('#gg-element-editor'); if(!box) return;
-  if(box.contains(document.activeElement)) return;
-  const el=(ggSelected!=null)?ggDraft.elements[ggSelected]:null;
-  if(!el){ box.innerHTML='<div class="tiny muted">Click a block to edit its words, colour, size and animation.</div>'; return; }
-  const opts=(arr,cur)=>arr.map(v=>`<option value="${v}"${String(cur)===String(v)?' selected':''}>${v}</option>`).join('');
-  const assetOpts=assetLibrary.map(a=>`<option value="${esc(assetUrlOf(a))}"${String(el.url||'')===String(assetUrlOf(a))?' selected':''}>${esc(a.name||a.id||'asset')}</option>`).join('');
-  box.innerHTML=`
-    <div class="field"><label>Words</label><input id="gg-el-text" value="${esc(el.text||'')}"></div>
-    <div class="field"><label>Colour</label><input id="gg-el-color" type="color" value="${esc(el.color||'#ffffff')}"></div>
-    <div class="field"><label>Text size</label><input id="gg-el-size" type="number" min="12" max="140" value="${Math.max(12,Math.min(140,Number(el.size)||36))}"></div>
-    <div class="field"><label>Column</label><input id="gg-el-col" type="number" min="1" max="12" value="${Number(el.col)||1}"></div>
-    <div class="field"><label>Row</label><input id="gg-el-row" type="number" min="1" max="6" value="${Number(el.row)||1}"></div>
-    <div class="field"><label>Columns wide</label><input id="gg-el-colspan" type="number" min="1" max="12" value="${Number(el.colSpan)||3}"></div>
-    <div class="field"><label>Rows tall</label><input id="gg-el-rowspan" type="number" min="1" max="6" value="${Number(el.rowSpan)||2}"></div>
-    <div class="field"><label>Block animation</label><select id="gg-el-animation">${opts(['fade','pop','slide','wipe','float'],el.animation||'fade')}</select></div>
-    <div class="field"><label>Delay (ms)</label><input id="gg-el-delay" type="number" min="0" max="4000" step="50" value="${Number(el.delay)||0}"></div>
-    <div class="field"><label>Image / logo from library</label><select id="gg-el-url"><option value="">— none —</option>${assetOpts}</select></div>
-    <div class="field"><label>Remove block</label><button class="btn bad" id="gg-el-remove">Remove this block</button></div>`;
+function normalizeSceneElement(el, i){
+  const raw = isObj(el) ? el : {};
+  const x = scNum(raw.x, 0, 0, 100), y = scNum(raw.y, 0, 0, 100);
+  return {
+    id: String(raw.id || `el_${i + 1}`).slice(0, 80),
+    type: SC_TYPES.includes(raw.type) ? raw.type : 'text',
+    label: String(raw.label || '').slice(0, 80),
+    content: String(raw.content ?? '').slice(0, 400),
+    x, y,
+    w: scNum(raw.w, 20, 4, 100 - x),
+    h: scNum(raw.h, 12, 3, 100 - y),
+    fontSize: scNum(raw.fontSize, 32, 8, 240),
+    color: String(raw.color || '#ffffff').slice(0, 60),
+    bg: String(raw.bg || 'transparent').slice(0, 60),
+    radius: scNum(raw.radius, 0, 0, 100),
+    opacity: scNum(raw.opacity, 100, 0, 100),
+    anim: SC_ANIMS.includes(raw.anim) ? raw.anim : 'fade',
+    url: String(raw.url || '').slice(0, 1000),
+  };
 }
-function ggFormToDraft(){
-  ggDraft.name=$('#gg-name')?.value?.trim()||'Grid graphic';
-  ggDraft.background=$('#gg-bg')?.value||'#070b14';
-  ggDraft.animation=$('#gg-anim')?.value||'fade';
-  ggDraft.animationMs=Math.max(200,Math.min(4000,Number($('#gg-duration')?.value)||700));
+function normalizeStudioScene(scene, index = 0){
+  if (!isObj(scene)) return null;
+  return {
+    id: String(scene.id || `sc_${index + 1}_${Date.now().toString(36)}`).slice(0, 80),
+    name: String(scene.name || 'Studio scene').slice(0, 60),
+    background: String(scene.background || '#070b14').slice(0, 60),
+    animation: SC_ANIMS.includes(scene.animation) ? scene.animation : 'fade',
+    animationMs: scNum(scene.animationMs, 700, 200, 4000),
+    elements: (Array.isArray(scene.elements) ? scene.elements : []).slice(0, 32).map(normalizeSceneElement),
+  };
 }
-function loadGridDraft(d,selectFirst){
-  d=d||{};
-  ggDraft={name:d.name||'Grid graphic',background:d.background||'#070b14',animation:d.animation||'fade',animationMs:Number(d.animationMs)||700,elements:Array.isArray(d.elements)?d.elements.map(e=>({...e})):[]};
-  ggSelected=(selectFirst&&ggDraft.elements.length)?0:null;
-  const set=(id,val)=>{const el=$('#'+id); if(el) el.value=val;};
-  set('gg-name',ggDraft.name); set('gg-bg',ggDraft.background); set('gg-anim',ggDraft.animation); set('gg-duration',ggDraft.animationMs);
-  renderGcEditor(); renderGgElementEditor();
+function studioScenes(){ return Array.isArray(state.studioScenes) ? state.studioScenes : []; }
+function makeSceneId(){ return `sc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`; }
+
+/* Safe binding resolution: every literal chunk and every value is esc()'d. */
+function bindingValue(key){
+  const k = String(key || '').trim().toLowerCase();
+  const cv = isObj(state.customVars) ? state.customVars : {};
+  const team = side => getTeam(side) || {};
+  if (k === 'clock') return fmtClock(getLiveClockSec());
+  if (k === 'period') return state.period || '';
+  if (k === 'home.name') return team('home').name || state.teamNames?.home || 'HOME';
+  if (k === 'away.name') return team('away').name || state.teamNames?.away || 'AWAY';
+  if (k === 'home.code' || k === 'home.abbr') return team('home').abbr || abbrev('home');
+  if (k === 'away.code' || k === 'away.abbr') return team('away').abbr || abbrev('away');
+  if (k === 'scores.home') return state.scores?.home ?? 0;
+  if (k === 'scores.away') return state.scores?.away ?? 0;
+  if (k.startsWith('custom.')) {
+    const name = k.slice(7);
+    for (const [cvKey, cvVal] of Object.entries(cv)) if (String(cvKey).toLowerCase() === name) return cvVal;
+    return '';
+  }
+  for (const [cvKey, cvVal] of Object.entries(cv)) if (String(cvKey).toLowerCase() === k) return cvVal;
+  return '';
 }
-function sampleGrid(){
-  return {name:'Match day intro',background:'#070b14',animation:'pop',animationMs:700,elements:[
-    {type:'shape',text:'',color:'#38bdf8',size:36,col:1,row:1,colSpan:12,rowSpan:1,animation:'wipe',delay:0,url:''},
-    {type:'title',text:'MATCH DAY LIVE',color:'#ffffff',size:76,col:1,row:2,colSpan:12,rowSpan:2,animation:'pop',delay:120,url:''},
-    {type:'logo',text:'Channel logo',color:'#ffffff',size:48,col:5,row:4,colSpan:3,rowSpan:2,animation:'fade',delay:260,url:channelLogoUrl()},
-    {type:'score',text:`${state.scores?.home??0} - ${state.scores?.away??0}`,color:'#7dd3fc',size:64,col:8,row:4,colSpan:4,rowSpan:2,animation:'slide',delay:360,url:''}
+function resolveBinding(text){
+  const src = String(text ?? '');
+  const re = /\{\{\s*([^{}]+?)\s*\}\}/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(src)) !== null) {
+    out += esc(src.slice(last, m.index));
+    out += esc(bindingValue(m[1]));
+    last = m.index + m[0].length;
+  }
+  return out + esc(src.slice(last));
+}
+
+function sceneNodeHtml(el, i, editor){
+  const e = normalizeSceneElement(el, i);
+  const style = [
+    `left:${e.x}%`, `top:${e.y}%`, `width:${e.w}%`, `height:${e.h}%`,
+    `z-index:${editor ? (ggSelected === i ? 99 : i + 1) : i + 1}`,
+    `--sc-fs:${e.fontSize}px`, `--sc-color:${esc(e.color)}`, `--sc-bg:${esc(e.bg)}`,
+    `--sc-radius:${e.radius}px`, `--sc-opacity:${e.opacity / 100}`,
+    `--sc-delay:${Math.min(1200, i * 70)}ms`,
+  ].join(';');
+  let body = '';
+  if (e.type === 'image') body = e.url ? `<img src="${esc(e.url)}" alt="">` : '<span>Add an image URL</span>';
+  else if (e.type === 'shape') body = '';
+  else {
+    const raw = e.content || e.label || '';
+    // DOM-only clock updates: no full layer re-render, so entry animations never replay.
+    const clockAttr = /\{\{\s*clock\s*\}\}/i.test(raw) ? ` data-sc-clock="${esc(raw)}"` : '';
+    body = `<span${clockAttr}>${resolveBinding(raw)}</span>`;
+  }
+  const tools = editor ? `<div class="sc-el-tools">
+      <button type="button" data-sc-action="forward" data-sc-idx="${i}" title="Bring forward">▲</button>
+      <button type="button" data-sc-action="back" data-sc-idx="${i}" title="Send back">▼</button>
+      <button type="button" data-sc-action="delete" data-sc-idx="${i}" title="Delete">×</button>
+    </div><div class="sc-resize" data-sc-resize="${i}" title="Resize"></div>` : '';
+  return `<div class="sc-el type-${e.type} anim-${e.anim}${editor && ggSelected === i ? ' selected' : ''}" data-sc-idx="${i}" style="${style}"${editor ? ' title="Drag to move · corner handle to resize"' : ''}><div class="sc-el-body">${body}</div>${tools}</div>`;
+}
+function sceneCanvasHtml(scene, editor){
+  const anim = SC_ANIMS.includes(scene.animation) ? scene.animation : 'fade';
+  const dur = scNum(scene.animationMs, 700, 200, 4000);
+  return `<div class="sc-layer scene-anim-${anim}" style="--sc-dur:${dur}ms">${(scene.elements || []).map((el, i) => sceneNodeHtml(el, i, editor)).join('')}</div>`;
+}
+function gfxStudioScene(scene){
+  const s = normalizeStudioScene(scene);
+  if (!s) return '';
+  return `<div class="gfx studio-scene" style="--sc-bg:${esc(s.background)}"><div class="sc-canvas">${sceneCanvasHtml(s, false)}</div></div>`;
+}
+function gfxStudioLayer(){
+  const active = state.activeStudioScene;
+  if (!active) return '';
+  const scene = isObj(active) ? active : studioScenes().find(s => s.id === active);
+  return scene ? gfxStudioScene(scene) : '';
+}
+
+function fitScenePreview(){
+  const vp = $('#sc-viewport'), canvas = $('#sc-canvas');
+  if (!vp || !canvas) return;
+  const zoom = Math.max(0.02, vp.clientWidth / 1920);
+  canvas.style.transform = `scale(${zoom})`;
+}
+function renderSceneCanvas(){
+  // renderDirector() runs on every WS/clock tick — never rebuild a node mid-drag.
+  if (scIsDragging) return;
+  const root = $('#sc-canvas'); if (!root) return;
+  ggFormToDraft();
+  root.className = 'sc-canvas is-editor';
+  root.style.setProperty('--sc-bg', ggDraft.background || '#070b14');
+  root.innerHTML = (ggDraft.elements || []).length
+    ? sceneCanvasHtml({ animation: ggDraft.animation, animationMs: ggDraft.animationMs, elements: ggDraft.elements }, true)
+    : '<div class="sc-empty">ADD A WIDGET ABOVE TO START DESIGNING</div>';
+  fitScenePreview();
+}
+function renderSceneInspector(){
+  const box = $('#sc-inspector'); if (!box) return;
+  if (box.contains(document.activeElement)) return;
+  const el = ggSelected != null ? ggDraft.elements[ggSelected] : null;
+  if (!el) { box.innerHTML = '<div class="tiny muted">Click a widget on the canvas to edit it. Text in {{...}} is filled from live match data.</div>'; return; }
+  const opts = (arr, cur) => arr.map(v => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${v}</option>`).join('');
+  box.innerHTML = `
+    <div class="sc-insp-head">WIDGET ${ggSelected + 1} · ${esc(el.type)}</div>
+    <div class="field"><label>Label / content</label><input id="sc-el-content" value="${esc(el.content || '')}" placeholder="{{home.name}}"></div>
+    <div class="field"><label>Image URL (Image / Logo)</label><input id="sc-el-url" value="${esc(el.url || '')}" placeholder="/assets/logo.png"></div>
+    <div class="grid2">
+      <div class="field"><label>X %</label><input id="sc-el-x" type="number" min="0" max="100" step="0.5" value="${el.x}"></div>
+      <div class="field"><label>Y %</label><input id="sc-el-y" type="number" min="0" max="100" step="0.5" value="${el.y}"></div>
+      <div class="field"><label>W %</label><input id="sc-el-w" type="number" min="4" max="100" step="0.5" value="${el.w}"></div>
+      <div class="field"><label>H %</label><input id="sc-el-h" type="number" min="3" max="100" step="0.5" value="${el.h}"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Font size</label><input id="sc-el-size" type="number" min="8" max="240" value="${el.fontSize}"></div>
+      <div class="field"><label>Opacity %</label><input id="sc-el-opacity" type="number" min="0" max="100" value="${el.opacity}"></div>
+      <div class="field"><label>Text colour</label><input id="sc-el-color" type="text" value="${esc(el.color)}" placeholder="#hex or rgba()"></div>
+      <div class="field"><label>Background</label><input id="sc-el-bg" type="text" value="${esc(el.bg || 'transparent')}" placeholder="transparent or #hex"></div>
+      <div class="field"><label>Border radius</label><input id="sc-el-radius" type="number" min="0" max="100" value="${el.radius}"></div>
+      <div class="field"><label>Entry animation</label><select id="sc-el-anim">${opts(SC_ANIMS, el.anim)}</select></div>
+    </div>
+    <div class="sc-hint">Bindings: {{home.name}}, {{away.name}}, {{scores.home}}, {{scores.away}}, {{clock}}, {{period}}, {{custom.title}}, {{custom.subtitle}}, {{custom.stadium}}, {{custom.kickoff}}</div>
+    <div class="field"><button class="btn bad" type="button" id="sc-el-delete">Delete widget</button></div>`;
+}
+function renderCmsCustomVars(){
+  const box = $('#cv-list'); if (!box) return;
+  const stateKey = JSON.stringify(state.customVars || {});
+  // Mirror remote/Update Live changes, but never overwrite fields being edited.
+  if (cvDraftKey !== stateKey && !box.contains(document.activeElement)) {
+    cvDraft = normalizeCustomVars(state.customVars || defaultState().customVars);
+    cvDraftKey = stateKey;
+  }
+  if (!cvDraft) cvDraft = normalizeCustomVars(state.customVars || defaultState().customVars);
+  if (box.contains(document.activeElement)) return;
+  const entries = Object.entries(cvDraft);
+  box.innerHTML = entries.length ? entries.map(([k, v], i) => `<div class="cv-row" data-cv-row="${i}">
+      <input class="cv-key" data-cv-key="${i}" value="${esc(k)}" placeholder="key (e.g. stadium)" aria-label="Field name">
+      <input class="cv-val" data-cv-val="${i}" value="${esc(v)}" placeholder="value" aria-label="Field value">
+      <button type="button" class="btn sm bad" data-cv-remove="${i}" title="Remove field">×</button>
+    </div>`).join('') : '<div class="tiny muted">No custom fields yet — add one, for example stadium = Wembley.</div>';
+}
+function renderSceneList(){
+  const box = $('#sc-saved-list'); if (!box) return;
+  const list = studioScenes();
+  box.innerHTML = list.length ? list.map((s, i) => `<div class="cms-tpl">
+      <div class="cms-preview"><b>${esc(s.name || 'Scene')}</b><em>${(s.elements || []).length} widgets · ${esc(s.animation || 'fade')}</em></div>
+      <strong>${esc(s.name || 'Scene')}</strong><small>Saved scene</small>
+      <div class="row wrap">
+        <button class="btn sm primary" data-sc-show="${esc(s.id)}">Show on OBS</button>
+        <button class="btn sm" data-sc-load="${i}">Load</button>
+        <button class="btn sm bad" data-sc-delete="${esc(s.id)}">×</button>
+      </div>
+    </div>`).join('') : '<div class="tiny muted">No saved scenes yet. Design one above and press “Save scene”.</div>';
+}
+
+function footballStarterScene(){
+  return { name:'Matchday Pre-Match Intro', background:'rgba(7,11,20,.96)', animation:'fade', animationMs:700, elements:[
+    { id:'el1', type:'shape', label:'Backdrop', content:'', x:0, y:0, w:100, h:100, fontSize:24, color:'#ffffff', bg:'linear-gradient(135deg, rgba(8,14,28,.98), rgba(15,23,42,.92))', radius:0, opacity:100, anim:'fade', url:'' },
+    { id:'el2', type:'heading', label:'Match', content:'{{home.name}} vs {{away.name}}', x:10, y:34, w:80, h:14, fontSize:84, color:'#f8fafc', bg:'transparent', radius:0, opacity:100, anim:'slide-up', url:'' },
+    { id:'el3', type:'text', label:'Kick-off', content:'Kick-off {{custom.kickoff}} · {{custom.stadium}}', x:10, y:52, w:80, h:8, fontSize:38, color:'#93c5fd', bg:'transparent', radius:0, opacity:100, anim:'fade', url:'' },
+    { id:'el4', type:'ticker', label:'Tag', content:'MATCHDAY LIVE • {{home.name}} vs {{away.name}} • {{custom.title}}', x:0, y:88, w:100, h:12, fontSize:30, color:'#06101e', bg:'#38bdf8', radius:0, opacity:100, anim:'slide-up', url:'' },
   ]};
 }
-function triggerGridDraft(){
-  ggFormToDraft();
-  sync.trigger({type:'gridGraphic',overlay:'gridGraphic',name:ggDraft.name,elements:ggDraft.elements,background:ggDraft.background,animationMs:ggDraft.animationMs,duration:Math.max(1000,ggDraft.animationMs+4000)});
+
+function ggFormToDraft(){
+  ggDraft.name = $('#gg-name')?.value?.trim() || ggDraft.name || 'Studio scene';
+  ggDraft.background = $('#gg-bg')?.value || '#070b14';
+  ggDraft.animation = $('#gg-anim')?.value || 'fade';
+  ggDraft.animationMs = scNum($('#gg-duration')?.value, 700, 200, 4000);
 }
+function loadSceneDraft(d, selectFirst){
+  d = d || {};
+  ggDraft = normalizeStudioScene(d) || { id:makeSceneId(), name:'Studio scene', background:'#070b14', animation:'fade', animationMs:700, elements:[] };
+  ggSelected = (selectFirst && ggDraft.elements.length) ? 0 : null;
+  const set = (id, val) => { const el = $('#' + id); if (el) el.value = val; };
+  set('gg-name', ggDraft.name); set('gg-bg', ggDraft.background); set('gg-anim', ggDraft.animation); set('gg-duration', ggDraft.animationMs);
+  renderSceneCanvas(); renderSceneInspector(); renderSceneList();
+}
+function triggerStudioScene(){
+  ggFormToDraft();
+  if (!ggDraft.id) ggDraft.id = makeSceneId();
+  const scene = normalizeStudioScene(ggDraft);
+  sync.update({ activeStudioScene: scene });
+  const s = $('#cms-template-status'); if (s) s.textContent = `“${scene.name}” is live on OBS.`;
+}
+function hideStudioScene(){
+  sync.update({ activeStudioScene:null });
+  const g=$('#layer-grid'); if(g) g.innerHTML='';
+  const s=$('#cms-template-status'); if(s) s.textContent='Scene hidden from OBS.';
+}
+function saveStudioScene(){
+  ggFormToDraft();
+  if (!ggDraft.id) ggDraft.id = makeSceneId();
+  const scene = normalizeStudioScene(ggDraft);
+  sync.update({ studioScenes:[...studioScenes().filter(s => s.id !== scene.id), scene] });
+  const s = $('#cms-template-status'); if (s) s.textContent = `Saved “${scene.name}”.`;
+  renderSceneList();
+}
+function exportScene(){
+  ggFormToDraft();
+  const scene = normalizeStudioScene(ggDraft);
+  const data = JSON.stringify({ kind:'studioScene', version:1, scene }, null, 2);
+  try {
+    const blob = new Blob([data], { type:'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'pitchcast-scene.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    const s = $('#cms-template-status'); if (s) s.textContent = 'Scene layout downloaded.';
+  } catch (err) { const s = $('#cms-template-status'); if (s) s.textContent = `Download failed: ${err.message}`; }
+}
+async function importSceneFile(file){
+  if (!file) return;
+  const status = $('#cms-template-status');
+  try {
+    const parsed = JSON.parse(await file.text());
+    const scene = parsed && parsed.kind === 'studioScene' && isObj(parsed.scene) ? parsed.scene : parsed;
+    if (!isObj(scene)) throw new Error('Not a scene layout');
+    loadSceneDraft(normalizeStudioScene(scene), true);
+    if (status) status.textContent = 'Scene imported — press Show on OBS when ready.';
+  } catch (err) { if (status) status.textContent = `Import failed: ${err.message}`; }
+}
+
+/* Compatibility wrappers: old grid helpers keep working but now target the canvas. */
+function gridDefault(type, i){
+  const map = { title:'heading', logo:'image', text:'text', image:'image', shape:'shape', score:'score', heading:'heading', ticker:'ticker' };
+  const t = map[type] || 'text';
+  const spots = [[4, 8, 46, 12], [52, 8, 44, 12], [4, 28, 46, 12], [52, 28, 44, 12]];
+  const [x, y, w, h] = spots[i % spots.length];
+  return normalizeSceneElement({ type:t, content:t === 'shape' ? '' : (t === 'image' ? (type === 'logo' ? channelLogoUrl() : '') : 'Your text'), x, y, w, h, fontSize:36, color:'#ffffff', bg:t === 'shape' ? '#38bdf8' : 'transparent', anim:'fade' }, i);
+}
+function moveGgElement(index, col, row){
+  const el = ggDraft.elements?.[index]; if (!el) return;
+  el.x = Math.max(0, Math.min(100, ((Number(col) - 1) / 12) * 100));
+  el.y = Math.max(0, Math.min(100, ((Number(row) - 1) / 6) * 100));
+  el.w = Math.max(4, Math.min(100 - el.x, ((Number(el.colSpan) || 3) / 12) * 100));
+  el.h = Math.max(3, Math.min(100 - el.y, ((Number(el.rowSpan) || 2) / 6) * 100));
+  ggSelected = index;
+  renderSceneCanvas(); renderSceneInspector();
+}
+function loadGridDraft(d, selectFirst){ return loadSceneDraft(d, selectFirst); }
+function sampleGrid(){ return footballStarterScene(); }
+function triggerGridDraft(){ triggerStudioScene(); }
+function renderGcEditor(){ return renderSceneCanvas(); }
+function renderGgElementEditor(){ return renderSceneInspector(); }
 function addSampleTemplates(){
   if(visualTemplates().length){ const s=$('#cms-template-status'); if(s) s.textContent='Templates already exist — yours were left untouched.'; return; }
-  const card={style:'lower-third',tag:'SPONSOR',title:'Your sponsor here',sub:'Thanks for watching',logoUrl:channelLogoUrl(),color:'#4cc9ff',bg:'#0b1120',duration:7000};
+  const logo = channelLogoUrl();
   sync.update({visualTemplates:[
-    {id:makeVisualId(),kind:'card',name:'Sample sponsor card',data:card},
-    {id:makeVisualId(),kind:'grid',name:'Sample match intro',data:sampleGrid()}
+    {id:makeVisualId(),kind:'card',name:'Matchday Pre-Match Intro',data:{style:'title-card',tag:'MATCHDAY',title:'{{home.name}} vs {{away.name}}',sub:'Kick-off {{custom.kickoff}} · {{custom.stadium}}',logoUrl:logo,color:'#4cc9ff',bg:'#0b1120',duration:8000}},
+    {id:makeVisualId(),kind:'grid',name:'Half-Time Score Card',data:{name:'Half-Time Score Card',background:'rgba(7,11,20,.96)',animation:'pop',animationMs:650,elements:[
+      {id:'el1',type:'shape',label:'Panel',content:'',x:20,y:24,w:60,h:52,fontSize:24,color:'#ffffff',bg:'rgba(15,23,42,.94)',radius:24,opacity:100,anim:'fade',url:''},
+      {id:'el2',type:'heading',label:'Half time',content:'HALF-TIME',x:20,y:28,w:60,h:10,fontSize:42,color:'#38bdf8',bg:'transparent',radius:0,opacity:100,anim:'slide-up',url:''},
+      {id:'el3',type:'score',label:'Score',content:'{{scores.home}} - {{scores.away}}',x:20,y:42,w:60,h:18,fontSize:120,color:'#f8fafc',bg:'transparent',radius:0,opacity:100,anim:'pop',url:''},
+      {id:'el4',type:'text',label:'Teams',content:'{{home.name}}  vs  {{away.name}}',x:20,y:62,w:60,h:8,fontSize:34,color:'#cbd5e1',bg:'transparent',radius:0,opacity:100,anim:'fade',url:''}
+    ]}},
+    {id:makeVisualId(),kind:'card',name:'Full-Time Result Slate',data:{style:'full-time',tag:'FULL-TIME',title:'{{home.name}} {{scores.home}} - {{scores.away}} {{away.name}}',sub:'Full-time result · {{custom.title}}',logoUrl:logo,color:'#4cc9ff',bg:'#0b1120',duration:9000}},
+    {id:makeVisualId(),kind:'card',name:'Man of the Match Card',data:{style:'lower-third',tag:'MAN OF THE MATCH',title:'Player Name #10',sub:'Position: Midfielder · Rating: 8.9',logoUrl:logo,color:'#f59e0b',bg:'#111827',duration:8000}},
+    {id:makeVisualId(),kind:'card',name:'Next Fixture Promo',data:{style:'title-card',tag:'NEXT FIXTURE',title:'{{home.name}} vs {{away.name}}',sub:'{{custom.kickoff}} · {{custom.stadium}} · {{custom.title}}',logoUrl:logo,color:'#22c55e',bg:'#0b1120',duration:8000}},
+    {id:makeVisualId(),kind:'card',name:'Goal Scorers Summary',data:{style:'lower-third',tag:'GOAL SCORERS',title:'{{home.name}} scorers',sub:"Add scorers & minutes (e.g. 12' Smith, 67' Jones)",logoUrl:logo,color:'#4cc9ff',bg:'#0b1120',duration:9000}}
   ]});
 }
 function exportTemplates(){
@@ -7294,15 +8541,6 @@ async function uploadCmsAsset(){
     if(status) status.textContent=`Uploaded ${data.name||file.name}. Assign it to a card, graphic or channel logo below.`;
   }catch(err){ if(status) status.textContent=`Upload failed: ${err.message}`; }
 }
-function moveGgElement(index,col,row){
-  const el=ggDraft.elements?.[index]; if(!el) return;
-  el.col=Math.max(1,Math.min(12,Number(col)||1));
-  el.row=Math.max(1,Math.min(6,Number(row)||1));
-  el.colSpan=Math.max(1,Math.min(13-el.col,Number(el.colSpan)||3));
-  el.rowSpan=Math.max(1,Math.min(7-el.row,Number(el.rowSpan)||2));
-  ggSelected=index;
-  renderGcEditor(); renderGgElementEditor();
-}
 function wireVisualCms(){
   $('#cms-asset-upload')?.addEventListener('click',uploadCmsAsset);
   $('#cms-asset-refresh')?.addEventListener('click',refreshAssetUrls);
@@ -7329,67 +8567,136 @@ function wireVisualCms(){
   $('#cms-card-trigger')?.addEventListener('click',triggerCmsCard);
   $('#cms-card-clear')?.addEventListener('click',clearCmsCardForm);
 
+  /* ---- Freeform Scene Builder wiring ---- */
   $$('[data-gg-add]').forEach(b=>b.onclick=()=>{
     ggFormToDraft();
     const el=gridDefault(b.dataset.ggAdd,ggDraft.elements.length);
     ggDraft.elements.push(el); ggSelected=ggDraft.elements.length-1;
-    renderGcEditor(); renderGgElementEditor();
+    renderSceneCanvas(); renderSceneInspector();
   });
-  $('#gg-sample')?.addEventListener('click',()=>loadGridDraft(sampleGrid(),true));
-  $('#gg-clear')?.addEventListener('click',()=>loadGridDraft({name:$('#gg-name')?.value||'',background:$('#gg-bg')?.value||'#070b14',animation:$('#gg-anim')?.value||'fade',animationMs:Number($('#gg-duration')?.value)||700,elements:[]}));
-  $('#gg-save')?.addEventListener('click',()=>{
-    ggFormToDraft();
-    if(!ggDraft.elements.length){ const s=$('#cms-template-status'); if(s) s.textContent='Add at least one block before saving.'; return; }
-    saveVisualTemplate('grid',ggDraft.name||'Grid graphic',{...ggDraft,elements:ggDraft.elements.map(e=>({...e}))});
-    const s=$('#cms-template-status'); if(s) s.textContent=`Saved “${ggDraft.name||'Grid graphic'}”.`;
-  });
-  $('#gg-trigger')?.addEventListener('click',triggerGridDraft);
+  $('#gg-sample-football')?.addEventListener('click',()=>loadSceneDraft(footballStarterScene(),true));
+  $('#gg-clear')?.addEventListener('click',()=>loadSceneDraft({name:$('#gg-name')?.value||'',background:$('#gg-bg')?.value||'#070b14',animation:$('#gg-anim')?.value||'fade',animationMs:Number($('#gg-duration')?.value)||700,elements:[]}));
+  $('#gg-save')?.addEventListener('click',saveStudioScene);
+  $('#gg-trigger')?.addEventListener('click',triggerStudioScene);
+  $('#sc-hide')?.addEventListener('click',hideStudioScene);
+  $('#sc-export')?.addEventListener('click',exportScene);
+  $('#sc-import-file')?.addEventListener('change',e=>{ importSceneFile(e.target.files?.[0]); e.target.value=''; });
 
-  const editor=$('#gc-editor');
-  editor?.addEventListener('click',e=>{
-    const block=e.target.closest?.('[data-gc-index]');
-    if(block){ ggSelected=Number(block.dataset.gcIndex); renderGcEditor(); renderGgElementEditor(); return; }
-    const cell=e.target.closest?.('[data-cell]');
-    if(cell && ggSelected!=null){
-      const [c,r]=cell.dataset.cell.split(',').map(Number); moveGgElement(ggSelected,c,r);
+  const canvas=$('#sc-canvas');
+  canvas?.addEventListener('pointerdown',e=>{
+    if(e.target.closest('[data-sc-action]')) return;
+    const node=e.target.closest('.sc-el'); if(!node) return;
+    const idx=Number(node.dataset.scIdx);
+    if(!Number.isFinite(idx)||!ggDraft.elements?.[idx]) return;
+    ggSelected=idx;
+    const handle=e.target.closest('[data-sc-resize]');
+    scDrag={idx,mode:handle?'resize':'move'};
+    scIsDragging=true;
+    e.preventDefault();
+    node.setPointerCapture?.(e.pointerId);
+    canvas.querySelectorAll('.sc-el').forEach((n,j)=>n.classList.toggle('selected',j===idx));
+    renderSceneInspector();
+  });
+  canvas?.addEventListener('pointermove',e=>{
+    if(!scDrag) return;
+    const el=ggDraft.elements?.[scDrag.idx]; if(!el) return;
+    const rect=canvas.getBoundingClientRect(); if(!rect.width||!rect.height) return;
+    const px=((e.clientX-rect.left)/rect.width)*100;
+    const py=((e.clientY-rect.top)/rect.height)*100;
+    if(scDrag.mode==='move'){
+      el.x=Math.max(0,Math.min(100-el.w,px-el.w/2));
+      el.y=Math.max(0,Math.min(100-el.h,py-el.h/2));
+    } else {
+      el.w=Math.max(4,Math.min(100-el.x,px-el.x));
+      el.h=Math.max(3,Math.min(100-el.y,py-el.y));
     }
+    const node=canvas.querySelector(`.sc-el[data-sc-idx="${scDrag.idx}"]`);
+    if(node){ node.style.left=el.x+'%'; node.style.top=el.y+'%'; node.style.width=el.w+'%'; node.style.height=el.h+'%'; }
   });
-  editor?.addEventListener('dragstart',e=>{
-    const block=e.target.closest?.('[data-gc-index]'); if(!block) return;
-    ggSelected=Number(block.dataset.gcIndex);
-    e.dataTransfer?.setData('text/plain',String(ggSelected));
-    block.classList.add('dragging');
-  });
-  editor?.addEventListener('dragend',e=>e.target.closest?.('[data-gc-index]')?.classList.remove('dragging'));
-  editor?.addEventListener('dragover',e=>{
-    const cell=e.target.closest?.('[data-cell]'); if(!cell) return;
-    e.preventDefault(); cell.classList.add('drop-target');
-  });
-  editor?.addEventListener('dragleave',e=>e.target.closest?.('[data-cell]')?.classList.remove('drop-target'));
-  editor?.addEventListener('drop',e=>{
-    const cell=e.target.closest?.('[data-cell]'); if(!cell) return;
-    e.preventDefault(); editor.querySelectorAll('.drop-target').forEach(n=>n.classList.remove('drop-target'));
-    const [c,r]=cell.dataset.cell.split(',').map(Number);
-    const index=Number(e.dataTransfer?.getData('text/plain'));
-    moveGgElement(Number.isFinite(index)?index:ggSelected,c,r);
+  const endSceneDrag=()=>{ if(!scDrag) return; scDrag=null; scIsDragging=false; renderSceneInspector(); };
+  canvas?.addEventListener('pointerup',endSceneDrag);
+  canvas?.addEventListener('pointercancel',endSceneDrag);
+  canvas?.addEventListener('click',e=>{
+    const btn=e.target.closest?.('[data-sc-action]'); if(!btn||scDrag) return;
+    e.stopPropagation();
+    const idx=Number(btn.dataset.scIdx), action=btn.dataset.scAction;
+    const els=ggDraft.elements||[];
+    if(idx<0||idx>=els.length) return;
+    if(action==='delete'){ els.splice(idx,1); ggSelected=null; }
+    else if(action==='forward'&&idx<els.length-1){ [els[idx],els[idx+1]]=[els[idx+1],els[idx]]; ggSelected=idx+1; }
+    else if(action==='back'&&idx>0){ [els[idx],els[idx-1]]=[els[idx-1],els[idx]]; ggSelected=idx-1; }
+    renderSceneCanvas(); renderSceneInspector();
   });
 
-  $('#gg-element-editor')?.addEventListener('change',e=>{
+  $('#sc-inspector')?.addEventListener('change',e=>{
     if(ggSelected==null||!ggDraft.elements?.[ggSelected]) return;
     const el=ggDraft.elements[ggSelected];
-    const map={'gg-el-text':'text','gg-el-color':'color','gg-el-size':'size','gg-el-col':'col','gg-el-row':'row','gg-el-colspan':'colSpan','gg-el-rowspan':'rowSpan','gg-el-animation':'animation','gg-el-delay':'delay','gg-el-url':'url'};
+    const map={'sc-el-content':'content','sc-el-url':'url','sc-el-x':'x','sc-el-y':'y','sc-el-w':'w','sc-el-h':'h','sc-el-size':'fontSize','sc-el-opacity':'opacity','sc-el-color':'color','sc-el-bg':'bg','sc-el-radius':'radius','sc-el-anim':'anim'};
     const key=map[e.target.id]; if(!key) return;
-    el[key]=['size','col','row','colSpan','rowSpan','delay'].includes(key)?Number(e.target.value)||0:e.target.value;
-    if(key==='col') el.col=Math.max(1,Math.min(12,el.col));
-    if(key==='row') el.row=Math.max(1,Math.min(6,el.row));
-    renderGcEditor(); renderGgElementEditor();
+    el[key]=['x','y','w','h','fontSize','opacity','radius'].includes(key)?Number(e.target.value)||0:e.target.value;
+    el.x=Math.max(0,Math.min(100,el.x)); el.y=Math.max(0,Math.min(100,el.y));
+    el.w=Math.max(4,Math.min(100-el.x,el.w)); el.h=Math.max(3,Math.min(100-el.y,el.h));
+    document.activeElement?.blur?.();
+    renderSceneCanvas(); renderSceneInspector();
   });
-  $('#gg-element-editor')?.addEventListener('click',e=>{
-    if(!e.target.closest?.('#gg-el-remove')||ggSelected==null) return;
+  $('#sc-inspector')?.addEventListener('click',e=>{
+    if(!e.target.closest?.('#sc-el-delete')||ggSelected==null) return;
     document.activeElement?.blur?.();
     ggDraft.elements.splice(ggSelected,1); ggSelected=null;
-    renderGcEditor(); renderGgElementEditor();
+    renderSceneCanvas(); renderSceneInspector();
   });
+
+  $('#sc-saved-list')?.addEventListener('click',e=>{
+    const show=e.target.closest?.('[data-sc-show]');
+    if(show){ sync.update({activeStudioScene:show.dataset.scShow}); return; }
+    const load=e.target.closest?.('[data-sc-load]');
+    if(load){ loadSceneDraft(studioScenes()[Number(load.dataset.scLoad)],true); return; }
+    const del=e.target.closest?.('[data-sc-delete]');
+    if(del){
+      const id=del.dataset.scDelete;
+      sync.update({studioScenes:studioScenes().filter(s=>s.id!==id),...(state.activeStudioScene===id?{activeStudioScene:null}:{})});
+      renderSceneList();
+    }
+  });
+
+  $('#cv-list')?.addEventListener('change',e=>{
+    const keyIdx=e.target.dataset.cvKey, valIdx=e.target.dataset.cvVal;
+    if(keyIdx===undefined&&valIdx===undefined) return;
+    const entries=Object.entries(cvDraft||{});
+    if(keyIdx!==undefined&&entries[Number(keyIdx)]){
+      const newKey=e.target.value.trim().slice(0,40)||entries[Number(keyIdx)][0];
+      const next={};
+      entries.forEach(([k,v],i)=>{ next[i===Number(keyIdx)?newKey:k]=v; });
+      cvDraft=next;
+    } else if(valIdx!==undefined&&entries[Number(valIdx)]){
+      const key=entries[Number(valIdx)][0];
+      cvDraft={...cvDraft,[key]:e.target.value.slice(0,200)};
+    }
+    document.activeElement?.blur?.();
+    renderCmsCustomVars();
+  });
+  $('#cv-list')?.addEventListener('click',e=>{
+    const idx=e.target.dataset.cvRemove;
+    if(idx===undefined) return;
+    cvDraft=Object.fromEntries(Object.entries(cvDraft||{}).filter((_,i)=>i!==Number(idx)));
+    document.activeElement?.blur?.();
+    renderCmsCustomVars();
+  });
+  $('#cv-add')?.addEventListener('click',()=>{
+    let n=1; while(hasOwn(cvDraft||{},`newKey${n}`)) n++;
+    cvDraft={...(cvDraft||{}),[`newKey${n}`]:''};
+    document.activeElement?.blur?.();
+    renderCmsCustomVars();
+  });
+  $('#cv-update')?.addEventListener('click',()=>{
+    const clean={};
+    for(const [k,v] of Object.entries(cvDraft||{})){ const key=String(k||'').trim().slice(0,40); if(key) clean[key]=String(v??'').slice(0,200); }
+    cvDraft = clean; cvDraftKey = JSON.stringify(clean);
+    sync.update({customVars:clean});
+    const s=$('#cv-status'); if(s) s.textContent=`Updated live: ${Object.keys(clean).length} custom field(s).`;
+  });
+
+  $$('.tab').forEach(tab=>tab.addEventListener('click',()=>{ if(tab.dataset.tab==='studio') setTimeout(fitScenePreview,0); }));
 
   $('#cms-template-list')?.addEventListener('click',e=>{
     const show=e.target.closest?.('[data-cms-trigger]');
@@ -7409,7 +8716,8 @@ function wireVisualCms(){
   $('#cms-template-export')?.addEventListener('click',exportTemplates);
   $('#cms-template-file')?.addEventListener('change',e=>{ importTemplateFile(e.target.files?.[0]); e.target.value=''; });
 
-  renderCmsAssetLibrary(); renderCmsTemplates(); renderCmsCardPreview(); renderGcEditor(); renderGgElementEditor();
+  renderCmsAssetLibrary(); renderCmsTemplates(); renderCmsCardPreview();
+  renderSceneCanvas(); renderSceneInspector(); renderCmsCustomVars(); renderSceneList();
 }
 
 /* ============================================================
@@ -7433,7 +8741,7 @@ function openRosterEventModal(kind,side,type='yellow',presetReason=''){
   let extra='';
   if(isCard) extra=`<div class="field"><label>Card</label><select id="roster-card-type"><option value="yellow"${type==='yellow'?' selected':''}>Yellow</option><option value="red"${type==='red'?' selected':''}>Red</option></select></div>
     <div class="field"><label>Reason</label><select id="roster-card-reason"><option>Foul</option><option>Dissent</option><option>2nd Yellow</option><option>Handball</option><option>Offside</option></select></div>`;
-  else if(isSub) extra=`<div class="row" style="margin-top:10px;align-items:center;justify-content:space-between"><label class="check"><input type="checkbox" id="roster-auto-swap"${state.autoUpdateLineup!==false?' checked':''}> Auto-swap XI &amp; Bench</label><button class="btn sm" id="roster-add-sub">+ Add sub row</button></div><div id="roster-sub-rows" class="tiny muted" style="margin-top:8px"></div>`;
+  else if(isSub) extra=`<div class="row" style="margin-top:10px;align-items:center;justify-content:space-between"><label class="check"><input type="checkbox" id="roster-auto-swap"${state.autoUpdateLineup!==false?' checked':''}> Auto-swap XI &amp; Bench</label><button class="btn sm" id="roster-add-sub">+ Add another sub</button></div><div id="roster-sub-rows" class="tiny muted" style="margin-top:8px"></div>`;
   else extra=`<div class="field"><label>Assist (optional)</label><input id="roster-assist" placeholder="Player name"></div>`;
   overlay.innerHTML=`<div class="modal roster-modal">
     <div class="modal-head"><h2>${esc(heading)} · ${esc(state.teamNames?.[side]||abbrev(side))}</h2><button class="btn icon" id="roster-close">×</button></div>
@@ -7441,7 +8749,7 @@ function openRosterEventModal(kind,side,type='yellow',presetReason=''){
     ${rosterColumns}
     <div class="roster-custom"><input id="roster-custom" placeholder="Or type a custom player name"><input id="roster-custom-num" placeholder="#" maxlength="3"></div>
     ${extra?`<div style="margin-top:12px">${extra}</div>`:''}
-    <div class="roster-actions"><span class="tiny muted" id="roster-status">${isSub?'Select an OUT (XI) and IN (Bench).':'Tap one player to continue.'}</span><button class="btn primary" id="roster-confirm" disabled>${isSub?'Apply substitution':'Trigger graphic'}</button></div>
+    <div class="roster-actions"><span class="tiny muted" id="roster-status">${isSub?'Select an OUT (XI) and IN (Bench).':'Tap one player to continue.'}</span><button class="btn primary" id="roster-confirm" disabled>${isSub?'Push Sub Card':'Trigger graphic'}</button></div>
   </div>`;
   document.body.appendChild(overlay);
   if(presetReason && isCard){ const reasonEl=$('#roster-card-reason',overlay); if(reasonEl) reasonEl.value=presetReason; }
@@ -7698,6 +9006,64 @@ function wireDirector(){
     $$('.tab').forEach(t=>t.classList.toggle('active',t===tab));
     $$('.tab-pane').forEach(p=>p.classList.toggle('active',p.dataset.pane===tab.dataset.tab));
   });
+
+  /* ===== P2: Director Hotkeys (only in Director mode) ===== */
+  const HOTKEY_GUARD = 'input, textarea, select, [contenteditable="true"]';
+  document.addEventListener('keydown', e => {
+    if (IS_OBS || IS_PHONE) return;
+    if (e.target && e.target.closest && e.target.closest(HOTKEY_GUARD)) return;
+    const side = ($('#bc-side')?.value === 'away') ? 'away' : 'home';
+    const k = String(e.key || '').toLowerCase();
+    if(k === ' '){
+      e.preventDefault();
+      if(state.clockRunning){
+        const elapsed = state.clockStartedAt ? Math.floor((Date.now() - Number(state.clockStartedAt)) / 1000) : 0;
+        const base = (Number(state.clockBaseSec ?? state.clockBaseSeconds) || 0) + elapsed;
+        sync.update({ clockRunning:false, clockStartedAt:null, clockBaseSec:base, clockBaseSeconds:base, clockSec:base, clockSeconds:base });
+      } else {
+        sync.update({ clockRunning:true, clockStartedAt:Date.now(), clockBaseSec:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0, clockBaseSeconds:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0 });
+      }
+      return;
+    }
+    switch(k){
+      case 'g': e.preventDefault(); openRosterEventModal('goal', side); break;
+      case 'y': e.preventDefault(); openRosterEventModal('card', side, 'yellow'); break;
+      case 'r': e.preventDefault(); openRosterEventModal('card', side, 'red'); break;
+      case 'o': e.preventDefault(); triggerOffside(side); break;
+      case 'w': e.preventDefault(); sync.trigger({type:'replay',overlay:'replay',label:'REPLAY',duration:1400}); break;
+      case 'c': e.preventDefault(); clearOverlays(); break;
+      case '1': e.preventDefault(); setLineupView('home'); break;
+      case '2': e.preventDefault(); setLineupView('away'); break;
+      case '3': e.preventDefault(); setLineupView('both'); break;
+    }
+  });
+
+  // Mini 16:9 Preview Monitor (Director only)
+  const preCard = $('#mini-preview-card');
+  const preBackdrop = preCard?.querySelector('.mini-preview-backdrop');
+  const preToggle = $('#mini-preview-toggle');
+  const preBtn = $('#mini-preview-hide');
+  const preFrame = $('#mini-obs-preview');
+  const updateMiniPreviewScale = () => {
+    if(!preBackdrop || !preFrame) return;
+    const scale = preBackdrop.clientWidth / 1920;
+    if(scale > 0) preFrame.style.transform = `scale(${scale})`;
+  };
+  const setPreviewVisible = (show) => {
+    if(!preBackdrop) return;
+    preBackdrop.classList.toggle('show', !!show);
+    if(preToggle) preToggle.checked = !!show;
+    if(preBtn) preBtn.textContent = show ? 'Hide Preview' : 'Show Preview';
+    if(show) updateMiniPreviewScale();
+  };
+  if(preCard){
+    setPreviewVisible(true);
+    preToggle?.addEventListener('change', e => setPreviewVisible(e.target.checked));
+    preBtn?.addEventListener('click', () => setPreviewVisible(!preBackdrop?.classList.contains('show')));
+    window.addEventListener('resize', updateMiniPreviewScale);
+    setTimeout(updateMiniPreviewScale, 0);
+  }
+
   $('#open-pair')?.addEventListener('click',openPairModal);
   const obsBtn=$('#obs-open'); if(obsBtn) obsBtn.onclick=()=>window.open('/?obs=1','pitchcast-obs');
   $('#launch-obs-btn')?.addEventListener('click',launchObsFromUi);
@@ -7723,11 +9089,22 @@ function wireDirector(){
   }));
   $('#score-home')?.addEventListener('change',e=>sync.update({scores:{home:Math.max(0,Number(e.target.value)||0)}}));
   $('#score-away')?.addEventListener('change',e=>sync.update({scores:{away:Math.max(0,Number(e.target.value)||0)}}));
-  $('#clock')?.addEventListener('change',e=>sync.update({clockSeconds:Math.max(0,Number(e.target.value)||0)}));
+  $('#clock')?.addEventListener('change',e=>{
+    const v=Math.max(0,Number(e.target.value)||0);
+    sync.update({clockSeconds:v,clockSec:v,clockBaseSec:v,clockBaseSeconds:v,clockStartedAt:state.clockRunning?Date.now():null});
+  });
   $('#stoppage')?.addEventListener('change',e=>sync.update({stoppageTime:Math.max(0,Number(e.target.value)||0)}));
   $('#period')?.addEventListener('change',e=>sync.update({period:e.target.value}));
-  $('#clock-toggle')?.addEventListener('click',()=>sync.update({clockRunning:!state.clockRunning}));
-  $('#clock-reset')?.addEventListener('click',()=>sync.update({clockSeconds:0,clockRunning:false}));
+  $('#clock-toggle')?.addEventListener('click',()=>{
+    if(state.clockRunning){
+      const elapsed = state.clockStartedAt ? Math.floor((Date.now() - Number(state.clockStartedAt)) / 1000) : 0;
+      const base = (Number(state.clockBaseSec ?? state.clockBaseSeconds) || 0) + elapsed;
+      sync.update({ clockRunning:false, clockStartedAt:null, clockBaseSec:base, clockBaseSeconds:base, clockSec:base, clockSeconds:base });
+    } else {
+      sync.update({ clockRunning:true, clockStartedAt:Date.now(), clockBaseSec:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0, clockBaseSeconds:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0 });
+    }
+  });
+  $('#clock-reset')?.addEventListener('click',()=>sync.update({clockSeconds:0,clockSec:0,clockBaseSec:0,clockBaseSeconds:0,clockStartedAt:null,clockRunning:false}));
   $('#scorebug-toggle')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
   $('#toggle-scorebug')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
 
@@ -7746,10 +9123,50 @@ function wireDirector(){
     });
   });
 
+  const setAddedTime = (val)=>sync.update({addedTime:Math.max(0, Math.min(20, Math.floor(Number(val)||0)))});
+  $('#added-time-set')?.addEventListener('click',()=>setAddedTime($('#added-time-input')?.value));
+  $('#added-time-clear')?.addEventListener('click',()=>{ setAddedTime(0); const i=$('#added-time-input'); if(i) i.value='0'; });
+  $('#added-time-input')?.addEventListener('change',e=>setAddedTime(e.target.value));
+  const syncAgg = ()=>sync.update({aggregate:{
+    enabled: !!$('#agg-enabled')?.checked,
+    home: Math.max(0, Math.floor(Number($('#agg-home')?.value)||0)),
+    away: Math.max(0, Math.floor(Number($('#agg-away')?.value)||0)),
+  }});
+  $('#agg-enabled')?.addEventListener('change',syncAgg);
+  $('#agg-home')?.addEventListener('change',syncAgg);
+  $('#agg-away')?.addEventListener('change',syncAgg);
+
+  const showVar = (status, title, sub='')=>sync.trigger({type:'var',overlay:'var',active:true,status,title,sub,duration:5000});
+  $('#var-check')?.addEventListener('click',()=>showVar('check','CHECKING PLAY','VAR reviewing the play'));
+  $('#var-goal')?.addEventListener('click',()=>showVar('goal','GOAL CONFIRMED','Decision: goal stands'));
+  $('#var-no-goal')?.addEventListener('click',()=>showVar('no-goal','GOAL DISALLOWED','Decision: no goal'));
+  $('#var-no-penalty')?.addEventListener('click',()=>showVar('no-penalty','NO PENALTY','Decision overturned'));
+  $('#var-hide')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{var:null},activeOverlays:{var:null}}));
+
+  $('#btn-reset-new-match')?.addEventListener('click',()=>{
+    if(!confirm('Reset for a new match? This clears score, clock, added time, red cards, event log, penalties, stats, and active overlays. Team names/logos/theme/ticker/presets/standings will be kept.')) return;
+    clearTimeout(lineupHideTimer); lineupHideTimer=null;
+    stopLineupShowcase();
+    sync.update({
+      scores:{home:0,away:0},
+      clockSeconds:0, clockSec:0, clockBaseSec:0, clockBaseSeconds:0, clockStartedAt:null, clockRunning:false,
+      period:'PRE', stoppageTime:0, addedTime:0,
+      redCards:{home:0,away:0},
+      eventLog:[],
+      penalties:freshPenalties(),
+      stats:{possession:{home:50,away:50},shots:{home:0,away:0},shotsOnTarget:{home:0,away:0},corners:{home:0,away:0},fouls:{home:0,away:0},offsides:{home:0,away:0},yellowCards:{home:0,away:0},redCards:{home:0,away:0},saves:{home:0,away:0}},
+      activeOverlay:null,
+      activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,matchday:null,referee:null,fixtures:null,form:null,standings:null,lineup:false,lineupShowcase:false,stats:false,scoreboard:state.activeOverlayTriggers?.scoreboard!==false,channelBug:state.activeOverlayTriggers?.channelBug!==false},
+      activeOverlays:{scoreboard:state.activeOverlayTriggers?.scoreboard!==false,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:!!state.ticker?.visible,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null},
+    });
+    toast('New match reset complete. Theme, logos, ticker, presets and standings kept.');
+  });
+
   $$('[data-event]').forEach(b=>b.onclick=()=>handleEventName(b.dataset.event));
   $$('[data-broadcast-trigger]').forEach(b=>b.onclick=()=>triggerBroadcastOverlay(b.dataset.broadcastTrigger));
   $('#toggle-channel-bug')?.addEventListener('click',toggleChannelBug);
   wireLineupViewButtons();
+  wireLineupBuilder();
   $('#standings-add')?.addEventListener('click',()=>{
     const rows=standingsRows();
     rows.push({team:'New Club',p:'0',gd:'0',pts:'0'});
@@ -7766,6 +9183,11 @@ function wireDirector(){
   });
   $('#clear-overlays')?.addEventListener('click',clearOverlays);
   $('#clear-side')?.addEventListener('click',clearOverlays);
+  $('#event-undo-btn')?.addEventListener('click',undoLastEvent);
+  $('#event-log-clear-btn')?.addEventListener('click',clearEventLog);
+  $('#btn-export-json')?.addEventListener('click',exportMatchJson);
+  $('#btn-import-json')?.addEventListener('click',()=>$('#import-json-file')?.click());
+  $('#import-json-file')?.addEventListener('change',e=>{ importMatchJson(e.target.files?.[0]); e.target.value=''; });
 
   $('#formation-home')?.addEventListener('change',e=>sync.update({home:{formation:e.target.value},formation:{home:e.target.value},lineupFormation:{home:e.target.value}}));
   $('#formation-away')?.addEventListener('change',e=>sync.update({away:{formation:e.target.value},formation:{away:e.target.value},lineupFormation:{away:e.target.value}}));
@@ -7817,6 +9239,7 @@ function wireDirector(){
   $('#toggle-lineup')?.addEventListener('click',toggleLineup);
   $('#toggle-lineup-side')?.addEventListener('click',toggleLineup);
   $('#auto-update-lineup')?.addEventListener('change',e=>sync.update({autoUpdateLineup:e.target.checked}));
+  $('#auto-stats-goal')?.addEventListener('change',e=>sync.update({autoStatsOnGoal:e.target.checked}));
   $('#lineup-card-style')?.addEventListener('change',e=>sync.update({lineupCardStyle:e.target.value==='jerseys'?'jerseys':'cards'}));
   $('#lineup-display-mode')?.addEventListener('change',e=>{
     const next=e.target.value==='showcase'?'showcase':'wave';
@@ -7862,6 +9285,40 @@ function wireDirector(){
   $('#ticker-scroll-chk')?.addEventListener('change',(e)=>{
     sync.update({ticker:{scroll:e.target.checked}});
   });
+
+  /* SFX stingers */
+  const syncSfx = (patch)=>sync.update({sfx:{...(state.sfx||{}),...patch}});
+  $('#sfx-enabled')?.addEventListener('change',e=>syncSfx({enabled:e.target.checked}));
+  $('#sfx-volume')?.addEventListener('input',e=>{ const v=$('#sfx-volume-val'); if(v) v.textContent=`${e.target.value}%`; });
+  $('#sfx-volume')?.addEventListener('change',e=>syncSfx({volume:Math.max(0,Math.min(1,Number(e.target.value||65)/100))}));
+  $('#sfx-goal-url')?.addEventListener('change',e=>syncSfx({goalUrl:e.target.value.trim()}));
+  $('#sfx-card-url')?.addEventListener('change',e=>syncSfx({cardUrl:e.target.value.trim()}));
+  $('#sfx-whistle-url')?.addEventListener('change',e=>syncSfx({whistleUrl:e.target.value.trim()}));
+  $('#sfx-wipe-url')?.addEventListener('change',e=>syncSfx({wipeUrl:e.target.value.trim()}));
+  const testSfx=(kind)=>{
+    // Preview in director using same synth/custom logic by temporarily allowing playback.
+    const wasObs = window.__sfxPreviewForce; window.__sfxPreviewForce = true;
+    const sfx = state.sfx || {};
+    const vol = Math.max(0, Math.min(1, Number(sfx.volume ?? 0.65)));
+    const urlMap = { goal: sfx.goalUrl, card: sfx.cardUrl, yellow: sfx.cardUrl, whistle: sfx.whistleUrl, wipe: sfx.wipeUrl };
+    const url = String(urlMap[kind]||'').trim();
+    if(url){ try{ const a=new Audio(url); a.volume=vol; a.play().catch(()=>{});}catch{} window.__sfxPreviewForce=wasObs; return; }
+    // synth preview (director-side)
+    const Ctx = window.AudioContext || window.webkitAudioContext; if(!Ctx) return;
+    const ctx = _sfxCtx || (_sfxCtx = new Ctx());
+    try{ if(ctx.state==='suspended') ctx.resume().catch(()=>{}); }catch{}
+    const now=ctx.currentTime;
+    const beep=(freq,start,dur,type='sine',g=1)=>{ const o=ctx.createOscillator(); const gg=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(freq,now+start); gg.gain.setValueAtTime(0.0001,now+start); gg.gain.exponentialRampToValueAtTime(Math.max(0.001,vol*g),now+start+0.01); gg.gain.exponentialRampToValueAtTime(0.0001,now+start+dur); o.connect(gg); gg.connect(ctx.destination); o.start(now+start); o.stop(now+start+dur+0.02); };
+    const noiseBurst=(start,dur,g=0.5)=>{ const bufferSize=Math.floor(ctx.sampleRate*dur); const buffer=ctx.createBuffer(1,bufferSize,ctx.sampleRate); const data=buffer.getChannelData(0); for(let i=0;i<bufferSize;i++) data[i]=(Math.random()*2-1)*(1-i/bufferSize); const src=ctx.createBufferSource(); src.buffer=buffer; const gg=ctx.createGain(); gg.gain.setValueAtTime(Math.max(0.001,vol*g),now+start); gg.gain.exponentialRampToValueAtTime(0.0001,now+start+dur); src.connect(gg); gg.connect(ctx.destination); src.start(now+start); };
+    if(kind==='goal'){ beep(523.25,0,0.35,'sine',0.9); beep(659.25,0.08,0.35,'sine',0.8); beep(783.99,0.16,0.45,'sine',0.9); beep(1046.5,0.28,0.55,'sine',0.6); }
+    else if(kind==='wipe'){ noiseBurst(0,0.28,0.45); beep(220,0,0.18,'sawtooth',0.25); beep(440,0.04,0.12,'triangle',0.2); }
+    else { beep(1800,0,0.12,'sine',0.35); beep(2200,0.12,0.18,'sine',0.35); beep(1800,0.34,0.2,'sine',0.3); }
+    window.__sfxPreviewForce=wasObs;
+  };
+  $('#sfx-test-goal')?.addEventListener('click',()=>testSfx('goal'));
+  $('#sfx-test-card')?.addEventListener('click',()=>testSfx('card'));
+  $('#sfx-test-whistle')?.addEventListener('click',()=>testSfx('whistle'));
+  $('#sfx-test-wipe')?.addEventListener('click',()=>testSfx('wipe'));
   $('#ticker-hide')?.addEventListener('click',()=>{
     sync.update({ticker:{...(state.ticker||{}),visible:false},activeOverlays:{ticker:false}});
   });
@@ -7932,7 +9389,15 @@ function wirePhone(){
     $('#install-tip')?.remove();
     try{ localStorage.setItem('pitchcast-install-tip-dismissed','1'); }catch{}
   });
-  $('#phone-clock-toggle')?.addEventListener('click',()=>sync.update({clockRunning:!state.clockRunning}));
+  $('#phone-clock-toggle')?.addEventListener('click',()=>{
+    if(state.clockRunning){
+      const elapsed = state.clockStartedAt ? Math.floor((Date.now() - Number(state.clockStartedAt)) / 1000) : 0;
+      const base = (Number(state.clockBaseSec ?? state.clockBaseSeconds) || 0) + elapsed;
+      sync.update({ clockRunning:false, clockStartedAt:null, clockBaseSec:base, clockBaseSeconds:base, clockSec:base, clockSeconds:base });
+    } else {
+      sync.update({ clockRunning:true, clockStartedAt:Date.now(), clockBaseSec:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0, clockBaseSeconds:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0 });
+    }
+  });
   $('#phone-period')?.addEventListener('click',()=>{
     const order=['1ST','HT','2ND','FT','ET1','ET2','PENS'];
     const i=order.indexOf(state.period||'1ST'); sync.update({period:order[(i+1)%order.length]});
@@ -7946,8 +9411,107 @@ function wirePhone(){
   wireLineupViewButtons();
   $('#phone-lineup')?.addEventListener('click',toggleLineup);
   $('#phone-stats')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{stats:!state.activeOverlayTriggers?.stats}}));
+  $('#phone-penalties-toggle')?.addEventListener('click',()=>togglePenaltyBoard());
+  $('#phone-ticker-show')?.addEventListener('click',()=>sync.update({ticker:{...(state.ticker||{}),visible:true},activeOverlays:{ticker:true}}));
+  $('#phone-ticker-hide')?.addEventListener('click',()=>sync.update({ticker:{...(state.ticker||{}),visible:false},activeOverlays:{ticker:false}}));
+  $('#phone-lineup-mode')?.addEventListener('click',()=>{
+    const next = state.lineupDisplayMode==='showcase' ? 'wave' : 'showcase';
+    sync.update({lineupDisplayMode:next, lineupStyle: next==='showcase' ? 'showcase' : 'pitch'});
+    const btn=$('#phone-lineup-mode'); if(btn) btn.textContent = `Mode: ${next==='showcase'?'PL Showcase':'Wave Pitch'}`;
+  });
   refreshAssetUrls();
 }
+/* ============================================================
+   DIRECTOR-ONLY VISUAL LINEUP GRID BUILDER (NEVER IN OBS)
+   ============================================================ */
+let lbActiveSide = 'home';
+let lbIsDragging = false;
+
+function renderLineupBuilder() {
+  // WS/clock updates call renderDirector() constantly. Never destroy the node
+  // that currently owns the pointer capture mid-drag (causes snap-back).
+  if (lbIsDragging) return;
+  const host = $('#lb-nodes');
+  if (!host) return;
+  const players = resolveLineupPositions(roster(lbActiveSide));
+  host.innerHTML = players.map((p, i) => `
+    <div class="lb-node" data-lb-idx="${i}" style="left:${p.x}%;top:${p.y}%">
+      <b>${esc(p.num || i + 1)}</b>
+      <small>${esc(p.pos || 'XI')}</small>
+      <span>${esc(p.name || 'Player')}</span>
+    </div>`).join('');
+  $('#lb-side-home')?.classList.toggle('active', lbActiveSide === 'home');
+  $('#lb-side-away')?.classList.toggle('active', lbActiveSide === 'away');
+}
+
+function wireLineupBuilder() {
+  const pitch = $('#lb-pitch');
+  const nodesHost = $('#lb-nodes');
+  if (!pitch || !nodesHost) return;
+
+  $('#lb-side-home')?.addEventListener('click', () => { lbActiveSide = 'home'; renderLineupBuilder(); });
+  $('#lb-side-away')?.addEventListener('click', () => { lbActiveSide = 'away'; renderLineupBuilder(); });
+
+  $('#lb-show-grid')?.addEventListener('change', (e) => {
+    pitch.classList.toggle('show-grid', e.target.checked);
+  });
+
+  $('#lb-reset-auto')?.addEventListener('click', () => {
+    const team = state[lbActiveSide] ? { ...state[lbActiveSide] } : null;
+    if (!team || !Array.isArray(team.xi)) return;
+    team.xi = team.xi.map(({ customX, customY, ...rest }) => rest);
+    sync.update({ [lbActiveSide]: team });
+    renderLineupBuilder();
+  });
+
+  let dragIdx = null;
+  const snapVal = (v) => ($('#lb-snap-grid')?.checked ? Math.round(v / 2) * 2 : Math.round(v * 10) / 10);
+
+  nodesHost.addEventListener('pointerdown', (e) => {
+    const node = e.target.closest('.lb-node');
+    if (!node) return;
+    lbIsDragging = true;
+    dragIdx = Number(node.dataset.lbIdx);
+    e.preventDefault();
+    node.setPointerCapture(e.pointerId);
+  });
+
+  nodesHost.addEventListener('pointermove', (e) => {
+    if (dragIdx === null) return;
+    const node = nodesHost.querySelector(`[data-lb-idx="${dragIdx}"]`);
+    if (!node) return;
+    const rect = pitch.getBoundingClientRect();
+    let x = ((e.clientX - rect.left) / rect.width) * 100;
+    let y = ((e.clientY - rect.top) / rect.height) * 100;
+    x = Math.max(8, Math.min(92, snapVal(x)));
+    y = Math.max(10, Math.min(92, snapVal(y)));
+    node.style.left = `${x}%`;
+    node.style.top = `${y}%`;
+    node.dataset.x = x;
+    node.dataset.y = y;
+  });
+
+  const endDrag = () => {
+    if (dragIdx === null) { lbIsDragging = false; return; }
+    const node = nodesHost.querySelector(`[data-lb-idx="${dragIdx}"]`);
+    if (node && node.dataset.x !== undefined) {
+      const x = Number(node.dataset.x);
+      const y = Number(node.dataset.y);
+      const team = state[lbActiveSide] ? { ...state[lbActiveSide] } : null;
+      if (team && Array.isArray(team.xi) && team.xi[dragIdx]) {
+        team.xi = team.xi.map((p, i) => i === dragIdx ? { ...p, customX: x, customY: y } : p);
+        sync.update({ [lbActiveSide]: team });
+      }
+    }
+    dragIdx = null;
+    // Commit first, then re-enable rendering so the freshly-synced state paints.
+    lbIsDragging = false;
+  };
+
+  nodesHost.addEventListener('pointerup', endDrag);
+  nodesHost.addEventListener('pointercancel', endDrag);
+}
+
 /* ============================================================
    ASSETS & CUSTOM OVERLAYS (Director tab + OBS sponsor bug)
    ============================================================ */
@@ -8087,7 +9651,7 @@ async function refreshAssetUrls(){
     const data=await r.json().catch(()=>null);
     assetLibrary=(Array.isArray(data)?data:(Array.isArray(data?.assets)?data.assets:[])).filter(a=>!String(a?.name||a?.id||a?.filename||'').startsWith('.'));
     if(list) list.innerHTML=assetLibrary.map(a=>`<option value="${esc(assetUrlOf(a))}"></option>`).join('');
-    renderAssetLibrary(); renderCmsAssetLibrary(); renderGcEditor(); renderGgElementEditor();
+    renderAssetLibrary(); renderCmsAssetLibrary(); renderSceneCanvas(); renderSceneInspector();
   }catch{}
 }
 async function loadNetworkInfo(){
@@ -8103,38 +9667,59 @@ async function loadNetworkInfo(){
   }
 }
 
+function getLiveClockSec(now=Date.now()){
+  const base = Number(state.clockBaseSec ?? state.clockBaseSeconds ?? 0) || 0;
+  if(!state.clockRunning || !state.clockStartedAt) return Math.max(0, Number(state.clockSec ?? state.clockSeconds ?? 0) || base);
+  const started = Number(state.clockStartedAt);
+  if(!Number.isFinite(started) || started<=0) return Math.max(0, Number(state.clockSec ?? state.clockSeconds ?? 0) || base);
+  return Math.max(0, base + Math.floor((now - started) / 1000));
+}
 function computeClockSeconds(now=Date.now()){
-  const base=Number(state.clockBaseSeconds)||0;
-  if(!state.clockRunning) return base;
-  const started=Number(state.clockStartedAt);
-  if(Number.isFinite(started) && started>0) return base+Math.max(0,Math.floor((now-started)/1000));
-  return Math.max(0, Number(state.clockSeconds)||0);
+  return getLiveClockSec(now);
 }
 function syncClockDom(){
-  const sec = computeClockSeconds();
+  const sec = getLiveClockSec();
   const text = fmtClock(sec);
   const obs = $('#obs-clock-text');
   if(obs && obs.textContent !== text) obs.textContent = text;
   const stop = $('#obs-stop-text');
+  const at = Number(state.addedTime||0);
   const st = Number(state.stoppageTime||0);
+  const show = at>0 || st>0;
   if(stop){
-    const show = st>0;
     stop.style.display = show ? '' : 'none';
-    const stText = show ? `+${st}'` : '';
+    const stText = at>0 ? `+${at}'` : (st>0 ? `+${st}'` : '');
     if(stop.textContent !== stText) stop.textContent = stText;
   }
+  // Keep legacy/display aliases in sync.
+  state.clockSec = sec;
+  state.clockSeconds = sec;
   const phone = $('#phone-clock');
   if(phone) {
-    const next = `${text} · ${state.period||'1ST'}${state.stoppageTime?` +${state.stoppageTime}'`:''}`;
+    const next = `${text} · ${state.period||'1ST'}${at>0?` +${at}'`: (st>0?` +${st}'`:'')}`;
     if(phone.textContent !== next) phone.textContent = next;
   }
+  // Studio scene clock bindings update in place — no layer rebuild, no animation replay.
+  $$('#layer-grid [data-sc-clock]').forEach(el=>{
+    const html = resolveBinding(el.dataset.scClock || '');
+    if(el.innerHTML !== html) el.innerHTML = html;
+  });
 }
 /* Dedicated 250ms clock loop: update only clock text in OBS to avoid flicker/restarts. */
 setInterval(()=>{
-  const next = computeClockSeconds();
-  if(IS_OBS || IS_PHONE){
-    // Keep local display in sync; don't trigger full re-render.
-    if(next !== Number(state.clockSeconds||0)) state.clockSeconds = next;
+  const next = getLiveClockSec();
+  if(IS_OBS || IS_PHONE || connection.status!=='live'){
+    if(next !== Number(state.clockSeconds||0)){
+      state.clockSeconds = next;
+      state.clockSec = next;
+    }
+    syncClockDom();
+  } else {
+    // Live connected non-OBS clients still keep DOM clock fresh.
+    if(next !== Number(state.clockSeconds||0)){
+      state.clockSeconds = next;
+      state.clockSec = next;
+    }
     syncClockDom();
   }
   if(!state.clockRunning) return;
@@ -8143,7 +9728,7 @@ setInterval(()=>{
     return;
   }
   // Local fallback (file:// / no WS): advance state.
-  sync.update({clockSeconds:next+1});
+  sync.update({clockSeconds:next+1,clockSec:next+1,clockBaseSec:Number(state.clockBaseSec ?? state.clockBaseSeconds ?? 0),clockBaseSeconds:Number(state.clockBaseSec ?? state.clockBaseSeconds ?? 0)});
 },250);
 
 /* Boot */
@@ -8166,6 +9751,7 @@ document.getElementById('app').innerHTML = IS_OBS
      </div></div>
      <div class="obs-toolbar"><a class="btn sm" href="/">Director</a><a class="btn sm" href="/?mode=phone">Phone</a></div>`
   : IS_PHONE ? phoneTemplate() : directorTemplate();
+if(!IS_OBS && !IS_PHONE && !remoteInitLoaded) hydrateFromLocalStorage();
 render();
 if(!IS_OBS){ IS_PHONE?wirePhone():wireDirector(); }
 if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1')){
