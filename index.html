@@ -6107,8 +6107,18 @@ function gfxOffside(o = {}) {
   </div>`;
 }
 
-function gfxReplayWipe(label = 'REPLAY') {
-  return `<div class="gfx replay-wipe"><div class="replay-wipe-label">${esc(label)}</div></div>`;
+function gfxReplayWipe(label = '') {
+  const logo = channelLogoUrl();
+  const name = String(state.channelName || 'PITCHCAST PRO').toUpperCase();
+  const displayLabel = String(label || name).toUpperCase();
+  return `<div class="gfx channel-wipe is-live" style="--wipe-ms:1400ms">
+    <div class="channel-wipe-inner">
+      <div class="channel-wipe-logo">
+        ${logo ? `<img src="${esc(logo)}" alt="">` : `<span>${esc(name)}</span>`}
+      </div>
+      <div class="channel-wipe-label">${esc(displayLabel)}</div>
+    </div>
+  </div>`;
 }
 function channelLogoUrl(){
   return state.assetsConfig?.channelLogoUrl || state.eventAssets?.competitionLogo || '';
@@ -7383,7 +7393,7 @@ function directorTemplate(){
           <button class="btn bad clear-all-btn" id="clear-side">Clear graphics</button>
         </div>
         <div class="tiny muted" style="margin-top:10px">Use Home/Away XI to show that team's pitch card/lineup on OBS.</div>
-        <div class="hotkey-legend"><strong>Hotkeys</strong><br>Space: Clock · G: Goal · Y/R: Card · O: Offside · W: Wipe · C: Clear · 1/2/3: Home/Away/Both XI</div>
+        <div class="hotkey-legend"><strong>Hotkeys</strong><br>Space: Clock · G: Goal · Y/R: Card · O: Offside · W: Wipe · C: Clear · 1/2/3: Home/Away/Both XI<br><span class="tiny muted">Shift+Key = Away (G/Y/R/O)</span></div>
       </div>
       <div class="card side-card">
         <h2>Network info</h2>
@@ -7895,6 +7905,37 @@ function triggerBroadcastOverlay(kind){
     const rows=standingsRows();
     sync.trigger({type:'standings',overlay:'standings',rows,duration:7000});
   }
+}
+let clearWipeTimer = null;
+function wipeAndClearOverlays() {
+  clearTimeout(clearWipeTimer);
+  clearTimeout(lineupHideTimer);
+  lineupHideTimer = null;
+  stopLineupShowcase();
+  const name = String(state.channelName || 'LIVE').toUpperCase();
+  sync.trigger({ type: 'replay', overlay: 'replay', label: name, duration: 1100 });
+  clearWipeTimer = setTimeout(() => {
+    sync.update({
+      activeOverlay: null,
+      activeOverlayTriggers: {
+        goal: null, card: null, substitution: null, lowerThird: null, var: null,
+        offside: null, liveWipe: null, highlightWipe: null, gridGraphic: null,
+        penalties: null, matchday: null, referee: null, fixtures: null,
+        form: null, standings: null, lineup: false, lineupShowcase: null,
+        stats: false, scoreboard: state.activeOverlayTriggers?.scoreboard !== false,
+      },
+      activeOverlays: {
+        scoreboard: state.activeOverlayTriggers?.scoreboard !== false,
+        lineup: null, stats: false, lowerThird: null, var: null,
+        eventBanner: null, ticker: false, liveWipe: null, highlightWipe: null,
+        gridGraphic: null, penalties: null, offside: null, replay: null, lineupShowcase: null,
+      },
+      ticker: { ...(state.ticker || {}), visible: false },
+      activeStudioScene: null,
+    });
+    const grid=$('#layer-grid'); if(grid) grid.innerHTML='';
+    setTimeout(() => sync.update({ activeOverlayTriggers: { replay: null }, activeOverlays: { replay: null } }), 700);
+  }, 420);
 }
 function clearOverlays(){
   clearTimeout(lineupHideTimer); lineupHideTimer=null;
@@ -8734,111 +8775,175 @@ function openRosterEventModal(kind,side,type='yellow',presetReason=''){
   overlay.className='modal-backdrop';
   const isSub=kind==='sub', isCard=kind==='card';
   const heading=kind==='goal'?'Goal scorer':isSub?'Substitution':isCard?'Card recipient':'Player';
-  const rosterColumns=`<div class="roster-cols">
-    <div><h4>Starting XI</h4><div class="roster-grid">${roster(side).map((p,i)=>rosterTile(p,i,false,`xi-${i}`)).join('') || '<div class="tiny muted">No XI players yet.</div>'}</div></div>
-    <div><h4>Bench</h4><div class="roster-grid">${benchRoster(side).map((p,i)=>rosterTile(p,i,false,`bench-${i}`)).join('') || '<div class="tiny muted">No bench players yet.</div>'}</div></div>
-  </div>`;
-  let extra='';
-  if(isCard) extra=`<div class="field"><label>Card</label><select id="roster-card-type"><option value="yellow"${type==='yellow'?' selected':''}>Yellow</option><option value="red"${type==='red'?' selected':''}>Red</option></select></div>
-    <div class="field"><label>Reason</label><select id="roster-card-reason"><option>Foul</option><option>Dissent</option><option>2nd Yellow</option><option>Handball</option><option>Offside</option></select></div>`;
-  else if(isSub) extra=`<div class="row" style="margin-top:10px;align-items:center;justify-content:space-between"><label class="check"><input type="checkbox" id="roster-auto-swap"${state.autoUpdateLineup!==false?' checked':''}> Auto-swap XI &amp; Bench</label><button class="btn sm" id="roster-add-sub">+ Add another sub</button></div><div id="roster-sub-rows" class="tiny muted" style="margin-top:8px"></div>`;
-  else extra=`<div class="field"><label>Assist (optional)</label><input id="roster-assist" placeholder="Player name"></div>`;
-  overlay.innerHTML=`<div class="modal roster-modal">
-    <div class="modal-head"><h2>${esc(heading)} · ${esc(state.teamNames?.[side]||abbrev(side))}</h2><button class="btn icon" id="roster-close">×</button></div>
-    <div class="roster-note">${isSub?'Build 1–3 substitution pairs. Pick an OUT player (XI) then an IN player (Bench), then add the row.':'Tap a player from the XI or bench. A custom name takes priority over the grid.'}</div>
-    ${rosterColumns}
-    <div class="roster-custom"><input id="roster-custom" placeholder="Or type a custom player name"><input id="roster-custom-num" placeholder="#" maxlength="3"></div>
-    ${extra?`<div style="margin-top:12px">${extra}</div>`:''}
-    <div class="roster-actions"><span class="tiny muted" id="roster-status">${isSub?'Select an OUT (XI) and IN (Bench).':'Tap one player to continue.'}</span><button class="btn primary" id="roster-confirm" disabled>${isSub?'Push Sub Card':'Trigger graphic'}</button></div>
-  </div>`;
-  document.body.appendChild(overlay);
-  if(presetReason && isCard){ const reasonEl=$('#roster-card-reason',overlay); if(reasonEl) reasonEl.value=presetReason; }
-  const tiles=$$('[data-roster]',overlay);
+  let activeSide = side === 'away' ? 'away' : 'home';
+  let cardType = type || 'yellow';
+  let reasonVal = presetReason || '';
+  let assistVal = '';
+  let customVal = '';
+  let customNumVal = '';
+  let autoSwapVal = state.autoUpdateLineup !== false;
   const sel=new Map();
   const subPairs=[];
   const close=()=>{overlay.remove();rosterPicker=null;};
-  const resolve=(key)=>{
-    const [group,idx]=key.split('-'); const list=group==='xi'?roster(side):benchRoster(side);
-    return list[Number(idx)];
+
+  const render=()=>{
+    const teamLabel = state.teamNames?.[activeSide] || abbrev(activeSide);
+    const rosterColumns=`<div class="roster-cols">
+      <div><h4>Starting XI</h4><div class="roster-grid">${roster(activeSide).map((p,i)=>rosterTile(p,i,sel.has(`xi-${i}`),`xi-${i}`)).join('') || '<div class="tiny muted">No XI players yet.</div>'}</div></div>
+      <div><h4>Bench</h4><div class="roster-grid">${benchRoster(activeSide).map((p,i)=>rosterTile(p,i,sel.has(`bench-${i}`),`bench-${i}`)).join('') || '<div class="tiny muted">No bench players yet.</div>'}</div></div>
+    </div>`;
+    let extra='';
+    if(isCard) extra=`<div class="field"><label>Card</label><select id="roster-card-type"><option value="yellow"${cardType==='yellow'?' selected':''}>Yellow</option><option value="red"${cardType==='red'?' selected':''}>Red</option></select></div>
+      <div class="field"><label>Reason</label><select id="roster-card-reason"><option${reasonVal==='Foul'?' selected':''}>Foul</option><option${reasonVal==='Dissent'?' selected':''}>Dissent</option><option${reasonVal==='2nd Yellow'?' selected':''}>2nd Yellow</option><option${reasonVal==='Handball'?' selected':''}>Handball</option><option${reasonVal==='Offside'?' selected':''}>Offside</option></select></div>`;
+    else if(isSub) extra=`<div class="row" style="margin-top:10px;align-items:center;justify-content:space-between"><label class="check"><input type="checkbox" id="roster-auto-swap"${autoSwapVal?' checked':''}> Auto-swap XI &amp; Bench</label><button class="btn sm" id="roster-add-sub">+ Add another sub</button></div><div id="roster-sub-rows" class="tiny muted" style="margin-top:8px"></div>`;
+    else extra=`<div class="field"><label>Assist (optional)</label><input id="roster-assist" placeholder="Player name" value="${esc(assistVal)}"></div>`;
+
+    overlay.innerHTML=`<div class="modal roster-modal">
+      <div class="modal-head">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 style="margin:0">${esc(heading)} · ${esc(teamLabel)}</h2>
+          <div style="display:inline-flex;gap:4px;padding:3px;border:1px solid var(--line);border-radius:999px;background:rgba(0,0,0,.2)">
+            <button type="button" class="btn sm${activeSide==='home'?' primary':''}" data-roster-side="home" style="min-width:64px;padding:4px 10px">Home</button>
+            <button type="button" class="btn sm${activeSide==='away'?' primary':''}" data-roster-side="away" style="min-width:64px;padding:4px 10px">Away</button>
+          </div>
+        </div>
+        <button class="btn icon" id="roster-close">×</button>
+      </div>
+      <div class="roster-note">${isSub?'Build 1–3 substitution pairs. Pick an OUT player (XI) then an IN player (Bench), then add the row.':'Tap a player from the XI or bench. A custom name takes priority over the grid.'}</div>
+      ${rosterColumns}
+      <div class="roster-custom"><input id="roster-custom" placeholder="Or type a custom player name" value="${esc(customVal)}"><input id="roster-custom-num" placeholder="#" maxlength="3" value="${esc(customNumVal)}"></div>
+      ${extra?`<div style="margin-top:12px">${extra}</div>`:''}
+      <div class="roster-actions"><span class="tiny muted" id="roster-status">${isSub?'Select an OUT (XI) and IN (Bench).':'Tap one player to continue.'}</span><button class="btn primary" id="roster-confirm" disabled>${isSub?'Push Sub Card':'Trigger graphic'}</button></div>
+    </div>`;
+
+    bind();
   };
-  const custom=$('#roster-custom',overlay);
-  const renderSubRows=()=>{
-    const host=$('#roster-sub-rows',overlay); if(!host) return;
-    host.innerHTML = subPairs.length ? subPairs.map((p,i)=>`<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span class="pill">OUT</span> ${esc(p.out.num?('#'+p.out.num+' '):'')}${esc(p.out.name)} <span class="pill">IN</span> ${esc(p.in.num?('#'+p.in.num+' '):'')}${esc(p.in.name)} <button class="btn sm bad" data-rm-sub="${i}" style="margin-left:auto">×</button></div>`).join('') : '<span class="muted">No substitution rows added yet.</span>';
-    host.querySelectorAll('[data-rm-sub]').forEach(b=>b.onclick=()=>{ subPairs.splice(Number(b.dataset.rmSub),1); renderSubRows(); refresh(); });
-  };
-  const refresh=()=>{
-    tiles.forEach(t=>{
-      const picked=sel.has(t.dataset.roster);
-      t.classList.toggle('selected',picked);
+
+  const bind=()=>{
+    // Home/Away toggle (re-renders XI/Bench for chosen team without closing)
+    overlay.querySelectorAll('[data-roster-side]').forEach(btn=>{
+      btn.onclick=()=>{
+        const next = btn.dataset.rosterSide === 'away' ? 'away' : 'home';
+        if(next === activeSide) return;
+        const custom=$('#roster-custom',overlay); if(custom) customVal=custom.value;
+        const num=$('#roster-custom-num',overlay); if(num) customNumVal=num.value;
+        const assist=$('#roster-assist',overlay); if(assist) assistVal=assist.value;
+        const ctype=$('#roster-card-type',overlay); if(ctype) cardType=ctype.value;
+        const reason=$('#roster-card-reason',overlay); if(reason) reasonVal=reason.value;
+        const as=$('#roster-auto-swap',overlay); if(as) autoSwapVal=as.checked;
+        activeSide = next;
+        sel.clear(); // selections belong to the chosen team
+        render();
+      };
     });
-    const confirm=$('#roster-confirm',overlay);
-    const hasCustom=!!custom.value.trim();
+
+    const tiles=$$('[data-roster]',overlay);
+    const custom=$('#roster-custom',overlay);
+    const resolve=(key)=>{
+      const [group,idx]=key.split('-');
+      const list=group==='xi'?roster(activeSide):benchRoster(activeSide);
+      return list[Number(idx)];
+    };
+    const renderSubRows=()=>{
+      const host=$('#roster-sub-rows',overlay); if(!host) return;
+      host.innerHTML = subPairs.length ? subPairs.map((p,i)=>`<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span class="pill">OUT</span> ${esc(p.out.num?('#'+p.out.num+' '):'')}${esc(p.out.name)} <span class="pill">IN</span> ${esc(p.in.num?('#'+p.in.num+' '):'')}${esc(p.in.name)} <button class="btn sm bad" data-rm-sub="${i}" style="margin-left:auto">×</button></div>`).join('') : '<span class="muted">No substitution rows added yet.</span>';
+      host.querySelectorAll('[data-rm-sub]').forEach(b=>b.onclick=()=>{ subPairs.splice(Number(b.dataset.rmSub),1); renderSubRows(); refresh(); });
+    };
+    const refresh=()=>{
+      tiles.forEach(t=>t.classList.toggle('selected', sel.has(t.dataset.roster)));
+      const confirm=$('#roster-confirm',overlay);
+      const hasCustom=!!(custom && custom.value.trim());
+      if(isSub){
+        const outKey=[...sel.keys()].find(k=>k.startsWith('xi-'));
+        const inKey=[...sel.keys()].find(k=>k.startsWith('bench-'));
+        const readyPair = !!(outKey && (inKey || hasCustom));
+        confirm.disabled = !(subPairs.length>0 || readyPair);
+        $('#roster-status',overlay).textContent = subPairs.length?`${subPairs.length} sub row(s) ready. Add another or apply.`:(readyPair?'Pair selected. Add row or apply.':'Select an OUT (XI) and IN (Bench).');
+        const addBtn=$('#roster-add-sub',overlay); if(addBtn) addBtn.disabled = !(readyPair && subPairs.length < 3);
+      } else {
+        const ready=hasCustom||sel.size>=1;
+        confirm.disabled=!ready;
+        $('#roster-status',overlay).textContent = hasCustom?'Custom player ready':(sel.size?'Player selected':'Tap one player to continue.');
+      }
+    };
+
+    tiles.forEach(t=>t.onclick=()=>{
+      const key=t.dataset.roster;
+      if(sel.has(key)) { sel.delete(key); refresh(); return; }
+      if(isSub){
+        const group=key.split('-')[0];
+        for(const k of [...sel.keys()]) if(k.startsWith(group+'-')) sel.delete(k);
+        sel.set(key, resolve(key));
+        if(custom) custom.value=''; customVal=''; const n=$('#roster-custom-num',overlay); if(n) n.value=''; customNumVal='';
+      } else {
+        sel.clear(); sel.set(key,resolve(key));
+        if(custom) custom.value=''; customVal=''; const n=$('#roster-custom-num',overlay); if(n) n.value=''; customNumVal='';
+      }
+      refresh();
+    });
+
+    if(custom) custom.addEventListener('input',()=>{ customVal=custom.value; refresh(); });
+    const numInput=$('#roster-custom-num',overlay); if(numInput) numInput.addEventListener('input',()=>{ customNumVal=numInput.value; });
+    const assistEl=$('#roster-assist',overlay); if(assistEl) assistEl.addEventListener('input',()=>{ assistVal=assistEl.value; });
+    const typeEl=$('#roster-card-type',overlay); if(typeEl) typeEl.addEventListener('change',()=>{ cardType=typeEl.value; });
+    const reasonEl2=$('#roster-card-reason',overlay); if(reasonEl2) reasonEl2.addEventListener('change',()=>{ reasonVal=reasonEl2.value; });
+    const autoSwapEl=$('#roster-auto-swap',overlay); if(autoSwapEl) autoSwapEl.addEventListener('change',()=>{ autoSwapVal=autoSwapEl.checked; });
+
+    rosterPicker={overlay,close};
+    $('#roster-close',overlay).onclick=close;
+    overlay.onclick=(e)=>{if(e.target===overlay) close();};
+
     if(isSub){
-      const hasPair = subPairs.length>0 || (sel.hasAnyOutIn && sel.hasAnyOutIn());
-      // determine selected out/in
-      const outKey=[...sel.keys()].find(k=>k.startsWith('xi-'));
-      const inKey=[...sel.keys()].find(k=>k.startsWith('bench-'));
-      const readyPair = !!(outKey && (inKey || hasCustom));
-      confirm.disabled = !(subPairs.length>0 || readyPair);
-      $('#roster-status',overlay).textContent = subPairs.length?`${subPairs.length} sub row(s) ready. Add another or apply.`:(readyPair?'Pair selected. Add row or apply.':'Select an OUT (XI) and IN (Bench).');
-      const addBtn=$('#roster-add-sub',overlay); if(addBtn) addBtn.disabled = !(readyPair && subPairs.length < 3);
-    } else {
-      const ready=hasCustom||sel.size>=1;
-      confirm.disabled=!ready;
-      $('#roster-status',overlay).textContent = hasCustom?'Custom player ready':(sel.size?'Player selected':'Tap one player to continue.');
+      renderSubRows();
+      const addBtn=$('#roster-add-sub',overlay);
+      if(addBtn) addBtn.onclick=()=>{
+        const outKey=[...sel.keys()].find(k=>k.startsWith('xi-'));
+        const inKey=[...sel.keys()].find(k=>k.startsWith('bench-'));
+        const cEl=$('#roster-custom',overlay); const nEl=$('#roster-custom-num',overlay);
+        if(!outKey || (!inKey && !(cEl && cEl.value.trim())) || subPairs.length>=3) return;
+        const ref=(p)=>({num:p.num||p.number,name:p.name,pos:p.pos||p.position});
+        const outP=resolve(outKey);
+        let inP = inKey ? resolve(inKey) : null;
+        if(!inP && cEl?.value.trim()) inP={num:nEl?.value||'',name:cEl.value.trim()};
+        if(outP && inP){
+          subPairs.push({out:ref(outP), in:ref(inP)});
+          sel.clear(); if(cEl) cEl.value=''; if(nEl) nEl.value=''; customVal=''; customNumVal='';
+          renderSubRows(); refresh();
+        }
+      };
     }
-  };
-  tiles.forEach(t=>t.onclick=()=>{
-    const key=t.dataset.roster;
-    if(sel.has(key)) { sel.delete(key); refresh(); return; }
-    if(isSub){
-      const group=key.split('-')[0];
-      // keep one selection per group
-      for(const k of [...sel.keys()]) if(k.startsWith(group+'-')) sel.delete(k);
-      sel.set(key, resolve(key));
-      custom.value=''; const n=$('#roster-custom-num',overlay); if(n) n.value='';
-    } else {
-      sel.clear(); sel.set(key,resolve(key));
-      custom.value=''; const n=$('#roster-custom-num',overlay); if(n) n.value='';
-    }
+
+    $('#roster-confirm',overlay).onclick=()=>{
+      const customEl=$('#roster-custom',overlay);
+      const numEl=$('#roster-custom-num',overlay);
+      const customName=(customEl?.value||'').trim();
+      const numInput=(numEl?.value||'').trim();
+      const ref=(p)=>({num:p?.num||p?.number||'',name:p?.name||'',pos:p?.pos||p?.position||''});
+      const customRef=()=>({num:numInput,name:customName});
+      if(isSub){
+        const autoSwap = $('#roster-auto-swap',overlay)?.checked !== false;
+        const changes=[...subPairs];
+        const outKey=[...sel.keys()].find(k=>k.startsWith('xi-'));
+        const inKey=[...sel.keys()].find(k=>k.startsWith('bench-'));
+        if(outKey && inKey) changes.push({out:ref(resolve(outKey)), in:ref(resolve(inKey))});
+        else if(outKey && customName) changes.push({out:ref(resolve(outKey)), in:customRef()});
+        if(!changes.length) return;
+        triggerSubs(activeSide, changes.slice(0,3), autoSwap);
+      } else {
+        const picked=[...sel.values()];
+        const player=customName?customRef():(picked[0]?ref(picked[0]):null);
+        if(!player || !player.name) return;
+        if(isCard) triggerCard(activeSide,$('#roster-card-type',overlay)?.value||cardType,player,$('#roster-card-reason',overlay)?.value||reasonVal||'');
+        else triggerGoal(activeSide,player,$('#roster-assist',overlay)?.value.trim()||'');
+      }
+      close();
+    };
+
     refresh();
-  });
-  custom.addEventListener('input',refresh);
-  rosterPicker={overlay,close};
-  $('#roster-close',overlay).onclick=close;
-  overlay.onclick=(e)=>{if(e.target===overlay) close();};
-  $('#roster-add-sub',overlay)?.addEventListener('click',()=>{
-    const outKey=[...sel.keys()].find(k=>k.startsWith('xi-'));
-    const inKey=[...sel.keys()].find(k=>k.startsWith('bench-'));
-    if(!outKey || !inKey || subPairs.length>=3) return;
-    const ref=(p)=>({num:p.num||p.number,name:p.name,pos:p.pos||p.position});
-    subPairs.push({out:ref(resolve(outKey)), in:ref(resolve(inKey))});
-    sel.clear(); renderSubRows(); refresh();
-  });
-  $('#roster-confirm',overlay).onclick=()=>{
-    const customName=custom.value.trim();
-    const numInput=$('#roster-custom-num',overlay).value.trim();
-    const ref=(p)=>({num:p.num||p.number,name:p.name,pos:p.pos||p.position});
-    const customRef=()=>({num:numInput,name:customName});
-    if(isSub){
-      const autoSwap = $('#roster-auto-swap',overlay)?.checked !== false;
-      const changes=[...subPairs];
-      const outKey=[...sel.keys()].find(k=>k.startsWith('xi-'));
-      const inKey=[...sel.keys()].find(k=>k.startsWith('bench-'));
-      if(outKey && inKey) changes.push({out:ref(resolve(outKey)), in:ref(resolve(inKey))});
-      else if(outKey && customName) changes.push({out:ref(resolve(outKey)), in:customRef()});
-      if(!changes.length) return;
-      triggerSubs(side, changes.slice(0,3), autoSwap);
-    } else {
-      const picked=[...sel.values()];
-      const player=customName?customRef():ref(picked[0]);
-      if(!player || !player.name) return;
-      if(isCard) triggerCard(side,$('#roster-card-type',overlay).value,player,$('#roster-card-reason',overlay).value);
-      else triggerGoal(side,player,$('#roster-assist',overlay).value.trim());
-    }
-    close();
   };
+
+  render();
+  document.body.appendChild(overlay);
 }
 function closeRosterEventModal(){ if(rosterPicker) rosterPicker.close(); }
 let lineupHideTimer=null;
@@ -9012,7 +9117,7 @@ function wireDirector(){
   document.addEventListener('keydown', e => {
     if (IS_OBS || IS_PHONE) return;
     if (e.target && e.target.closest && e.target.closest(HOTKEY_GUARD)) return;
-    const side = ($('#bc-side')?.value === 'away') ? 'away' : 'home';
+    const side = e.shiftKey ? 'away' : ($('#bc-side')?.value === 'away' ? 'away' : 'home');
     const k = String(e.key || '').toLowerCase();
     if(k === ' '){
       e.preventDefault();
@@ -9026,12 +9131,12 @@ function wireDirector(){
       return;
     }
     switch(k){
-      case 'g': e.preventDefault(); openRosterEventModal('goal', side); break;
-      case 'y': e.preventDefault(); openRosterEventModal('card', side, 'yellow'); break;
-      case 'r': e.preventDefault(); openRosterEventModal('card', side, 'red'); break;
-      case 'o': e.preventDefault(); triggerOffside(side); break;
-      case 'w': e.preventDefault(); sync.trigger({type:'replay',overlay:'replay',label:'REPLAY',duration:1400}); break;
-      case 'c': e.preventDefault(); clearOverlays(); break;
+      case 'g': e.preventDefault(); openRosterEventModal('goal', side); break; // Shift+G = Away
+      case 'y': e.preventDefault(); openRosterEventModal('card', side, 'yellow'); break; // Shift+Y = Away
+      case 'r': e.preventDefault(); openRosterEventModal('card', side, 'red'); break; // Shift+R = Away
+      case 'o': e.preventDefault(); triggerOffside(side); break; // Shift+O = Away
+      case 'w': e.preventDefault(); sync.trigger({type:'replay',overlay:'replay',label: state.channelName || 'LIVE', duration:1400}); break;
+      case 'c': e.preventDefault(); wipeAndClearOverlays(); break;
       case '1': e.preventDefault(); setLineupView('home'); break;
       case '2': e.preventDefault(); setLineupView('away'); break;
       case '3': e.preventDefault(); setLineupView('both'); break;
@@ -9181,8 +9286,8 @@ function wireDirector(){
     const rows=standingsRows(); const row=rows[Number(el.dataset.standingsRow)]; if(!row) return;
     row[el.dataset.standingsKey]=el.value; commitStandings(rows);
   });
-  $('#clear-overlays')?.addEventListener('click',clearOverlays);
-  $('#clear-side')?.addEventListener('click',clearOverlays);
+  $('#clear-overlays')?.addEventListener('click',wipeAndClearOverlays);
+  $('#clear-side')?.addEventListener('click',wipeAndClearOverlays);
   $('#event-undo-btn')?.addEventListener('click',undoLastEvent);
   $('#event-log-clear-btn')?.addEventListener('click',clearEventLog);
   $('#btn-export-json')?.addEventListener('click',exportMatchJson);
