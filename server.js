@@ -23,8 +23,10 @@ const KIT_PATTERNS = new Set(['solid', 'stripes', 'hoops', 'halves']);
 const EVENT_OVERLAY_KEYS = new Set(['goal', 'card', 'substitution', 'var', 'lowerThird', 'offside', 'replay', 'liveWipe', 'highlightWipe', 'gridGraphic', 'penalties', 'matchday', 'referee', 'fixtures', 'form', 'standings']);
 const GRAPHIC_ELEMENT_TYPES = new Set(['text', 'title', 'logo', 'image', 'shape', 'score']);
 const GRAPHIC_ANIMATIONS = new Set(['fade', 'pop', 'slide', 'wipe', 'float']);
-const STUDIO_ELEMENT_TYPES = new Set(['heading', 'text', 'score', 'image', 'shape', 'ticker']);
+const STUDIO_ELEMENT_TYPES = new Set(['heading', 'text', 'score', 'image', 'shape', 'ticker', 'rect', 'title', 'badge', 'logo', 'line']);
 const STUDIO_ANIMATIONS = new Set(['fade', 'slide-up', 'slide-left', 'pop', 'none']);
+const STUDIO_ANCHORS = new Set(['center', 'top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right']);
+const SLOT_OVERRIDE_KEYS = ['scorebug', 'goal', 'card', 'sub', 'lowerThird', 'stats'];
 const SPONSOR_POSITIONS = new Set(['top-right', 'bottom-left', 'bottom-right']);
 const CUSTOM_OVERLAY_VARIANTS = new Set(['lower-third', 'title-card', 'full-time']);
 
@@ -339,55 +341,98 @@ function normalizeCustomVars(value) {
 
 function normalizeStudioElement(el, index) {
   if (!isPlainObject(el)) return null;
-  const x = Math.max(0, Math.min(100, Number(el.x) || 0));
-  const y = Math.max(0, Math.min(100, Number(el.y) || 0));
-  const wRaw = Number(el.w), hRaw = Number(el.h);
   const numOr = (v, fallback) => Number.isFinite(Number(v)) ? Number(v) : fallback;
+  const z = Math.max(0, Math.min(999, Math.floor(numOr(el.z, index + 1))));
+  const rawType = String(el.type || 'text');
+  const type = STUDIO_ELEMENT_TYPES.has(rawType) ? rawType : 'text';
+  // Legacy percent-based scenes (0..100 coords) are auto-migrated to pixels on 1920x1080.
+  const legacyPct = [el.x, el.y, el.w, el.h].every(v => numOr(v, 0) >= 0 && numOr(v, 0) <= 100) && numOr(el.w, 0) > 0 && numOr(el.w, 0) <= 100;
+  const x = legacyPct ? Math.round(numOr(el.x, 0) * 19.2) : Math.round(numOr(el.x, 0));
+  const y = legacyPct ? Math.round(numOr(el.y, 0) * 10.8) : Math.round(numOr(el.y, 0));
+  const w = legacyPct ? Math.round(numOr(el.w, 20) * 19.2) : Math.round(numOr(el.w, 320));
+  const h = legacyPct ? Math.round(numOr(el.h, 12) * 10.8) : Math.round(numOr(el.h, 80));
+  const opacityRaw = numOr(el.opacity, 100);
+  const opacity = opacityRaw > 1 ? Math.max(0, Math.min(1, opacityRaw / 100)) : Math.max(0, Math.min(1, opacityRaw));
   return {
     id: clampTextValue(el.id, 80) || `el_${index + 1}`,
-    type: STUDIO_ELEMENT_TYPES.has(el.type) ? el.type : 'text',
-    label: clampGraphicText(el.label, 80),
-    content: clampGraphicText(el.content, 400),
-    x,
-    y,
-    w: Math.max(4, Math.min(100 - x, numOr(wRaw, 20))),
-    h: Math.max(3, Math.min(100 - y, numOr(hRaw, 12))),
-    fontSize: Math.max(8, Math.min(240, numOr(el.fontSize, 32))),
-    color: clampSceneColor(el.color, '#ffffff'),
-    bg: clampSceneColor(el.bg, 'transparent'),
-    radius: Math.max(0, Math.min(100, numOr(el.radius, 0))),
-    opacity: Math.max(0, Math.min(100, numOr(el.opacity, 100))),
-    anim: STUDIO_ANIMATIONS.has(el.anim) ? el.anim : 'fade',
+    name: clampGraphicText(el.name || el.label, 60) || `Layer ${index + 1}`,
+    type,
+    x: Math.max(0, Math.min(1920, x)),
+    y: Math.max(0, Math.min(1080, y)),
+    w: Math.max(4, Math.min(1920, w)),
+    h: Math.max(2, Math.min(1080, h)),
+    z,
+    hidden: !!el.hidden,
+    locked: !!el.locked,
+    opacity,
+    text: clampGraphicText(el.text ?? el.content ?? el.label ?? '', 400),
     url: clampTextValue(el.url, 1000),
+    bg: clampSceneColor(el.bg, 'transparent'),
+    color: clampSceneColor(el.color, '#ffffff'),
+    fontSize: Math.max(8, Math.min(240, Math.round(numOr(el.fontSize, 32)))),
+    fontWeight: Math.max(100, Math.min(900, Math.round(numOr(el.fontWeight, 700)))),
+    textAlign: ['left', 'center', 'right'].includes(el.textAlign) ? el.textAlign : 'left',
+    radius: Math.max(0, Math.min(200, Math.round(numOr(el.radius, 0)))),
+    borderWidth: Math.max(0, Math.min(40, Math.round(numOr(el.borderWidth, 0)))),
+    borderColor: clampSceneColor(el.borderColor, '#38bdf8'),
+    shadow: !!el.shadow,
+    anim: STUDIO_ANIMATIONS.has(el.anim) ? el.anim : 'fade',
   };
 }
 
 function normalizeStudioScene(scene, index = 0) {
   if (!isPlainObject(scene)) return null;
+  const rawCanvas = isPlainObject(scene.canvas) ? scene.canvas : {};
+  const cw = Math.max(100, Math.min(1920, Math.round(Number(rawCanvas.width || scene.width || 1920) || 1920)));
+  const ch = Math.max(60, Math.min(1080, Math.round(Number(rawCanvas.height || scene.height || 1080) || 1080)));
+  const canvas = {
+    width: cw,
+    height: ch,
+    bg: clampSceneColor(rawCanvas.bg || scene.background, 'transparent'),
+    anchor: STUDIO_ANCHORS.has(rawCanvas.anchor) ? rawCanvas.anchor : 'center',
+  };
+  const elements = (Array.isArray(scene.elements) ? scene.elements : [])
+    .slice(0, 60)
+    .map(normalizeStudioElement)
+    .filter(Boolean)
+    .map((el, i) => ({ ...el, z: el.z || (i + 1) }))
+    .sort((a, b) => a.z - b.z);
   return {
     id: clampTextValue(scene.id, 80) || `sc_${index + 1}_${crypto.randomUUID()}`,
     name: clampGraphicText(scene.name, 60) || 'Studio scene',
-    background: clampSceneColor(scene.background, '#070b14'),
-    animation: STUDIO_ANIMATIONS.has(scene.animation) ? scene.animation : 'fade',
-    animationMs: Math.max(200, Math.min(4000, Number(scene.animationMs) || 700)),
-    elements: (Array.isArray(scene.elements) ? scene.elements : [])
-      .slice(0, 32)
-      .map(normalizeStudioElement)
-      .filter(Boolean),
+    canvas,
+    elements,
   };
 }
 
+function normalizeSlotOverrides(state) {
+  const src = isPlainObject(state.slotOverrides) ? state.slotOverrides : {};
+  const out = {};
+  for (const key of SLOT_OVERRIDE_KEYS) {
+    const v = src[key];
+    out[key] = typeof v === 'string' && v.trim() ? clampTextValue(v, 80) : null;
+  }
+  state.slotOverrides = out;
+}
+
 function normalizeStudioScenes(state) {
+  state.sportProfile = clampTextValue(state.sportProfile, 60) || 'football';
   state.customVars = normalizeCustomVars(state.customVars);
+  if (!isPlainObject(state.customLabels)) state.customLabels = {};
+  const defLabels = { scorebug: 'Scorebug', goal: 'Goal', card: 'Card', sub: 'Sub', lowerThird: 'Lower Third' };
+  const labels = { ...defLabels };
+  for (const k of Object.keys(defLabels)) if (typeof state.customLabels[k] === 'string' && state.customLabels[k].trim()) labels[k] = clampTextValue(state.customLabels[k], 40);
+  state.customLabels = labels;
   if (!Array.isArray(state.studioScenes)) state.studioScenes = [];
   state.studioScenes = state.studioScenes
     .filter((s) => isPlainObject(s))
-    .slice(0, 24)
+    .slice(0, 40)
     .map(normalizeStudioScene)
     .filter(Boolean);
   if (isPlainObject(state.activeStudioScene)) state.activeStudioScene = normalizeStudioScene(state.activeStudioScene);
   else if (typeof state.activeStudioScene === 'string') state.activeStudioScene = clampTextValue(state.activeStudioScene, 80) || null;
   else state.activeStudioScene = null;
+  normalizeSlotOverrides(state);
 }
 
 function computePenaltyStatus(pen) {
@@ -556,8 +601,11 @@ function defaultMatchState() {
     customOverlays: defaultCustomOverlays(),
     visualTemplates: [],
     // Freeform Visual CMS scenes + bindings (football, cricket, podcasts, gaming).
+    sportProfile: 'football',
     customVars: { runs: '142', wickets: '3', overs: '16.4', title: 'LIVE BROADCAST', subtitle: 'PitchCast Pro Studio' },
+    customLabels: { scorebug: 'Scorebug', goal: 'Goal', card: 'Card', sub: 'Sub', lowerThird: 'Lower Third' },
     studioScenes: [],
+    slotOverrides: { scorebug: null, goal: null, card: null, sub: null, lowerThird: null, stats: null },
     activeStudioScene: null,
 
     activeOverlayTriggers: {
