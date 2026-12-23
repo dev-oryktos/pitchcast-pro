@@ -117,6 +117,37 @@ a{color:var(--accent)}
     order: -1;
   }
 }
+
+/* ============================================================
+   STUDIO FULL-WIDTH MODE (Figma-style)
+   ============================================================ */
+body.studio-mode-active .side-col { display: none !important; }
+body.studio-mode-active .deck-grid { grid-template-columns: 1fr !important; }
+body.studio-mode-active #mini-preview-card { display: none !important; }
+body.studio-mode-active .layout { max-width: 100%; padding-left: 14px; padding-right: 14px; }
+body.studio-mode-active .studio-workspace {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) 280px;
+  height: calc(100vh - 160px);
+  min-height: 620px;
+  gap: 10px;
+  align-items: stretch;
+}
+body.studio-mode-active .studio-workspace > .sc-leftpanel,
+body.studio-mode-active .studio-workspace > .sc-inspector {
+  min-height: 0;
+  overflow: auto;
+  padding-right: 4px;
+}
+body.studio-mode-active .studio-workspace > .sc-centerpanel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+@media (max-width: 1200px) {
+  body.studio-mode-active .studio-workspace { grid-template-columns: 1fr; height: auto; min-height: 0; }
+}
+
 .launcher-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:16px 22px 0;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,rgba(76,201,255,.09),rgba(255,255,255,.02));box-shadow:0 12px 30px rgba(0,0,0,.2)}
 .launcher-left{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .launcher-title{font-size:12px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#bdeaff}
@@ -2156,14 +2187,96 @@ input[type=range]{accent-color:var(--accent);padding:0;height:38px}
 /* ---- FREEFORM SCENE BUILDER (Director canvas + safe OBS renderer) ---- */
 .sc-builder{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
 .sc-left{min-width:0}
+.sc-builder-3col{display:grid;grid-template-columns:260px minmax(0,1fr) 320px;gap:14px;align-items:start}
+@media (max-width:1200px){.sc-builder-3col{grid-template-columns:1fr;}}
+.sc-leftpanel,.sc-centerpanel{min-width:0}
+.sc-panel-title{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.sc-add-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sc-layer-tree{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto}
+.sc-layer-row{display:grid;grid-template-columns:28px 28px 1fr auto 28px 28px 28px 28px;gap:4px;align-items:center;padding:6px 6px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.03);font-size:12px}
+.sc-layer-row.selected{border-color:rgba(76,201,255,.5);background:rgba(76,201,255,.08)}
+.sc-layer-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.sc-layer-btn,.sc-layer-eye,.sc-layer-lock{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);border-radius:6px;width:28px;height:28px;padding:0;line-height:1}
+.sc-layer-btn.bad{color:#ff9aa5}
+.sc-layer-z{font-size:10px;color:var(--muted);padding:0 4px}
+.sc-canvas-wrap{position:relative;overflow:visible;border-radius:4px;flex:none}
 .sc-viewport{
-  position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--line);
-  border-radius:12px;background:#05070d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.03)
+  position:relative;flex:1;min-height:360px;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px;padding:24px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.03);
+  cursor:default;
+}
+.sc-viewport.panning{cursor:grab;}
+.sc-viewport.panning.active{cursor:grabbing;}
+.sc-viewport.show-grid{
+  background-image: radial-gradient(rgba(255,255,255,.10) 1px, transparent 1px);
+  background-size: 20px 20px;
+  background-position: 0 0;
 }
 .sc-canvas{
-  position:absolute;top:0;left:0;width:1920px;height:1080px;transform-origin:0 0;
-  background:var(--sc-bg,#070b14);overflow:hidden
+  position:relative;top:0;left:0;width:1920px;height:1080px;transform-origin:0 0;
+  background:var(--sc-bg,#070b14);overflow:hidden;
+  box-shadow:0 8px 30px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.12);
 }
+.sc-canvas.is-editor{background-image:linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);background-size:40px 40px;}
+.sc-canvas.hide-grid{background-image:none !important;}
+.sc-el{cursor:move;user-select:none}
+.sc-el.selected{outline:2px solid #4cc9ff; outline-offset:0;}
+.sc-el.locked{cursor:not-allowed}
+.sc-el-label{position:absolute;top:-18px;left:0;font-size:10px;line-height:1;background:#0b1220;color:#9cc7ff;padding:2px 5px;border-radius:4px;pointer-events:none;white-space:nowrap}
+.sc-badge-lock{position:absolute;top:4px;right:4px;font-size:11px;pointer-events:none}
+.sc-ph{opacity:.65;font-size:12px;padding:6px}
+.sc-handle{position:absolute;width:10px;height:10px;background:#4cc9ff;border:1px solid #06101e;border-radius:2px;z-index:5}
+.sc-handle[data-handle="nw"]{left:-5px;top:-5px;cursor:nwse-resize}
+.sc-handle[data-handle="n"]{left:calc(50% - 5px);top:-5px;cursor:ns-resize}
+.sc-handle[data-handle="ne"]{right:-5px;top:-5px;cursor:nesw-resize}
+.sc-handle[data-handle="e"]{right:-5px;top:calc(50% - 5px);cursor:ew-resize}
+.sc-handle[data-handle="se"]{right:-5px;bottom:-5px;cursor:nwse-resize}
+.sc-handle[data-handle="s"]{left:calc(50% - 5px);bottom:-5px;cursor:ns-resize}
+.sc-handle[data-handle="sw"]{left:-5px;bottom:-5px;cursor:nesw-resize}
+.sc-handle[data-handle="w"]{left:-5px;top:calc(50% - 5px);cursor:ew-resize}
+.sc-guide{position:absolute;background:#ff4fd8;opacity:.9;display:none;pointer-events:none;z-index:1000}
+.sc-guide-v{top:0;bottom:0;width:1px}
+.sc-guide-h{left:0;right:0;height:1px}
+.sc-toolbar{display:grid;grid-template-columns:2fr repeat(5,minmax(100px,1fr));gap:10px;align-items:end}
+.sc-toolbar.sc-toolbar-compact{grid-template-columns:2fr 90px 90px 1.2fr 1.2fr 1.4fr;gap:8px;margin-bottom:8px}
+@media (max-width:1100px){.sc-toolbar,.sc-toolbar.sc-toolbar-compact{grid-template-columns:1fr 1fr;}}
+.sc-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:-4px 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025)}
+.sc-topbar-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sc-topbar-title{display:flex;flex-direction:column;line-height:1.1}
+.sc-topbar-title strong{font-size:14px;letter-spacing:.02em}
+.sc-topbar-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sc-divider{width:1px;height:22px;background:var(--line);display:inline-block;margin:0 4px}
+.sc-viewport-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.18)}
+.sc-viewport-bar-left,.sc-viewport-bar-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.btn.icon{min-width:30px;padding:6px 8px;font-weight:900}
+.sc-zoom-pill{position:absolute;left:14px;bottom:14px;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:10px;background:rgba(15,18,24,.92);border:1px solid rgba(255,255,255,.12);box-shadow:0 8px 20px rgba(0,0,0,.35);z-index:5}
+.sc-zoom-readout{min-width:46px;text-align:center;font-size:12px;font-weight:800;color:#dbe7f5;font-variant-numeric:tabular-nums}
+.sc-statusbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.2);font-size:11px;color:var(--muted)}
+.sc-statusbar span{white-space:nowrap}
+.sc-live-pill{margin-left:auto;padding:4px 10px;border-radius:999px;font-weight:900;letter-spacing:.06em;font-size:10px}
+.sc-live-pill.draft{background:rgba(251,191,36,.14);color:#fcd34d;border:1px solid rgba(251,191,36,.35)}
+.sc-live-pill.live{background:rgba(52,211,153,.16);color:#6ee7b7;border:1px solid rgba(52,211,153,.35)}
+.sc-centerpanel{min-width:0;min-height:0;display:flex;flex-direction:column}
+.sc-insp-sec{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;background:rgba(255,255,255,.02)}
+.sc-insp-sec summary{cursor:pointer;font-size:12px;font-weight:800;color:var(--muted);margin-bottom:6px}
+.sc-insp-head{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.sc-hint{font-size:11px;color:var(--muted);line-height:1.5;margin-top:6px}
+.sc-slot-overrides{display:grid;grid-template-columns:1fr;gap:8px}
+.sc-customize{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:rgba(255,255,255,.02)}
+.sc-color-row{display:flex;align-items:center;gap:8px}
+.sc-color-row input[type="color"]{width:34px;height:34px;padding:2px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);cursor:pointer;flex:none}
+.sc-color-row input[type="text"]{flex:1;min-width:0}
+.sc-preset-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.sc-anim-fade{animation:scFade .35s ease both}
+.sc-anim-slide-up{animation:scSlideUp .35s ease both}
+.sc-anim-slide-left{animation:scSlideLeft .35s ease both}
+.sc-anim-pop{animation:scPop .35s ease both}
+@keyframes scFade{from{opacity:0}to{opacity:1}}
+@keyframes scSlideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes scSlideLeft{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+@keyframes scPop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+
 .sc-layer{position:absolute;inset:0}
 .sc-el{
   position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;
@@ -5156,8 +5269,11 @@ function defaultState(){
     penalties:{visible:false,home:[],away:[],turn:'home'},
     visualTemplates:[],
     // Freeform Visual CMS scenes + bindings (football, cricket, podcasts, gaming).
+    sportProfile:'football',
     customVars:{ title:'MATCHDAY LIVE', subtitle:'PitchCast Pro Studio', stadium:'Your Stadium', kickoff:'20:00' },
+    customLabels:{ scorebug:'Scorebug', goal:'Goal', card:'Card', sub:'Sub', lowerThird:'Lower Third' },
     studioScenes:[],
+    slotOverrides:{ scorebug:null, goal:null, card:null, sub:null, lowerThird:null, stats:null },
     activeStudioScene:null,
     lineupFormation:{home:'4-3-3',away:'4-2-3-1'},
     lineups:{home:legacy(hXI),away:legacy(aXI)},
@@ -5219,7 +5335,7 @@ let state = defaultState();
 let remoteInitLoaded = false;
 
 /* ---- Persistent match config: debounced localStorage save + restore ---- */
-const PERSISTENT_KEYS = ['home','away','teamNames','abbreviations','logos','kitColors','standings','ticker','activeTheme','eventLog','stats','penalties','customOverlays','lineupCardStyle','lineupDisplayMode','lineupView','autoStatsOnGoal','sfx','addedTime','aggregate','redCards','clockBaseSec','clockBaseSeconds','clockStartedAt','clockSec','clockSeconds','clockRunning','customVars','studioScenes'];
+const PERSISTENT_KEYS = ['home','away','teamNames','abbreviations','logos','kitColors','standings','ticker','activeTheme','eventLog','stats','penalties','customOverlays','lineupCardStyle','lineupDisplayMode','lineupView','autoStatsOnGoal','sfx','addedTime','aggregate','redCards','clockBaseSec','clockBaseSeconds','clockStartedAt','clockSec','clockSeconds','clockRunning','sportProfile','customLabels','customVars','studioScenes','slotOverrides','activeStudioScene'];
 let localSaveTimer = null;
 function persistentStateSlice(){
   const cfg = {};
@@ -5351,8 +5467,11 @@ function normalizeRemoteState(payload){
   if(hasOwn(payload,'clockSec') || hasOwn(payload,'clockSeconds')) { const sec=Math.max(0, Number(payload.clockSec ?? payload.clockSeconds)||0); patch.clockSec=sec; patch.clockSeconds=sec; }
   if(hasOwn(payload,'clockRunning')) patch.clockRunning = !!payload.clockRunning;
   // Freeform Studio scene state: sanitize coordinates/content before it reaches OBS.
+  if(typeof payload.sportProfile === 'string') patch.sportProfile = payload.sportProfile.slice(0,60) || 'football';
+  if(isObj(payload.customLabels)) patch.customLabels = normalizeCustomLabels(payload.customLabels);
   if(isObj(payload.customVars)) patch.customVars = normalizeCustomVars(payload.customVars);
-  if(Array.isArray(payload.studioScenes)) patch.studioScenes = payload.studioScenes.slice(0,24).map(normalizeStudioScene).filter(Boolean);
+  if(Array.isArray(payload.studioScenes)) patch.studioScenes = payload.studioScenes.slice(0,40).map(normalizeStudioScene).filter(Boolean);
+  if(isObj(payload.slotOverrides)) patch.slotOverrides = normalizeSlotOverrides(payload.slotOverrides);
   if(hasOwn(payload,'activeStudioScene')) patch.activeStudioScene = isObj(payload.activeStudioScene) ? normalizeStudioScene(payload.activeStudioScene) : (payload.activeStudioScene ? String(payload.activeStudioScene).slice(0,80) : null);
   return patch;
 }
@@ -6826,23 +6945,51 @@ function gfxTicker(){
     </div>
   </div>`;
 }
+function activeSlotOverrideScene(slot){ const sc = sceneForSlot(slot); return sc ? normalizeStudioScene(sc) : null; }
 function renderObs(){
   applySkin();
   if(!$('#obs-root')) return;
-  setGfxLayer('scorebug','#layer-scorebug',gfxScorebug());
+  const t = state.activeOverlayTriggers || {};
+  const scorebugScene = activeSlotOverrideScene('scorebug');
+  setGfxLayer('scorebug','#layer-scorebug', scorebugScene ? gfxCustomScene(scorebugScene, {}) : gfxScorebug());
+
   setGfxLayer('channelbug','#layer-channelbug',gfxChannelBugLayer());
-  setGfxLayer('event','#layer-event',gfxEvent());
+
+  // Event slot overrides: goal/card/sub/lowerThird (fall back to built-in)
+  const goalScene = (!overlayExiting('goal') && t.goal) ? activeSlotOverrideScene('goal') : null;
+  const cardScene = (!overlayExiting('card') && t.card) ? activeSlotOverrideScene('card') : null;
+  const subScene  = (!overlayExiting('substitution') && t.substitution) ? activeSlotOverrideScene('sub') : null;
+  let eventHtml = '';
+  if (goalScene && t.goal) eventHtml = gfxCustomScene(goalScene, { ...(t.goal||{}), type:'goal' });
+  else if (cardScene && t.card) eventHtml = gfxCustomScene(cardScene, { ...(t.card||{}), type:'card' });
+  else if (subScene && t.substitution) eventHtml = gfxCustomScene(subScene, { ...(t.substitution||{}), type:'sub' });
+  else eventHtml = gfxEvent();
+  setGfxLayer('event','#layer-event', eventHtml);
+
   setGfxLayer('replay','#layer-replay',gfxReplayLayer());
   setGfxLayer('wipe','#layer-wipe',gfxWipeLayer());
-  setGfxLayer('grid','#layer-grid',gfxGridLayer());
+
+  // activeStudioScene renders in grid layer (ad-hoc), never blocks built-in grid graphic
+  const gridGraphicHtml = gfxGridLayer();
+  const studioHtml = gfxStudioLayer();
+  setGfxLayer('grid','#layer-grid', gridGraphicHtml + studioHtml);
+
   setGfxLayer('pens','#layer-pens',(state.penalties?.visible || state.activeOverlayTriggers?.penalties) ? gfxPenalties() : '');
   const scCfg = state.activeOverlayTriggers?.lineupShowcase;
   const lineupHtml = (state.lineupDisplayMode === 'showcase' && scCfg?.active && lineupViewResolved() !== 'both')
     ? gfxLineupShowcase(scCfg)
     : gfxLineup();
   setGfxLayer('lineup', '#layer-lineup', lineupHtml);
-  setGfxLayer('stats','#layer-stats',gfxStats());
-  setGfxLayer('lowerthird','#layer-lowerthird',gfxLowerThirdLayer());
+
+  const statsScene = activeSlotOverrideScene('stats');
+  const statsActive = !!state.activeOverlayTriggers?.stats;
+  setGfxLayer('stats','#layer-stats', (statsActive && statsScene) ? gfxCustomScene(statsScene, { type:'stats' }) : gfxStats());
+
+  const ltScene = activeSlotOverrideScene('lowerThird');
+  const ltOverlay = state.activeOverlayTriggers?.lowerThird || (isObj(state.activeOverlays?.lowerThird)?state.activeOverlays.lowerThird:null);
+  const ltHtml = (ltOverlay && ltScene) ? gfxCustomScene(ltScene, { ...(ltOverlay||{}), type:'lowerThird' }) : gfxLowerThirdLayer();
+  setGfxLayer('lowerthird','#layer-lowerthird', ltHtml);
+
   setGfxLayer('sponsor','#layer-sponsor',gfxSponsorBug());
   setGfxLayer('sponsorbug','#layer-sponsorbug','');
   setGfxLayer('ticker','#layer-ticker',gfxTicker());
@@ -7249,92 +7396,197 @@ function directorTemplate(){
           <div id="preset-list" class="preset-list"></div>
         </section>
         <section class="tab-pane" data-pane="studio">
-          <h3>Visual CMS — no coding needed</h3>
-          <div class="tiny muted" style="margin:-4px 0 12px">Upload your pictures and logos, build a card or a graphic by clicking, then press <strong>Show on OBS</strong>. Templates are saved with the match and sync to every device.</div>
-
-          <h3>1 · Your asset library</h3>
-          <div class="grid2">
-            <div class="field"><label>Picture / logo / animation from your computer</label><input type="file" id="cms-asset-file" accept="image/png,image/jpeg,image/svg+xml,image/gif,image/webp,video/mp4,video/webm"></div>
-            <div class="field"><label>After choosing a file</label><div class="row"><button class="btn primary" id="cms-asset-upload">Upload to library</button><button class="btn sm" id="cms-asset-refresh">Refresh</button></div></div>
-          </div>
-          <div class="tiny muted" id="cms-asset-status" style="margin-top:6px">PNG / JPG / SVG / GIF / WebP / MP4 / WebM, up to 25 MB. The “Comp logo” button sets your channel logo (used by the wipes).</div>
-          <div id="cms-asset-library" class="asset-library" style="margin-top:10px"></div>
-
-          <div class="sep"></div>
-          <h3>2 · Visual card builder</h3>
-          <div class="tiny muted" style="margin:-4px 0 10px">Type your words, pick a colour, preview it here, then save it as a template or show it live.</div>
-          <div class="grid3">
-            <div class="field"><label>Card name</label><input id="cms-card-name" placeholder="e.g. sponsors"></div>
-            <div class="field"><label>Card style</label><select id="cms-card-style"><option value="lower-third">Lower third</option><option value="title-card">Full-screen title card</option><option value="full-time">Full-time summary</option></select></div>
-            <div class="field"><label>Seconds on screen</label><input id="cms-card-duration" type="number" min="1" max="60" value="7"></div>
-            <div class="field"><label>Small tag</label><input id="cms-card-tag" placeholder="LIVE"></div>
-            <div class="field"><label>Big line</label><input id="cms-card-title" placeholder="Your headline"></div>
-            <div class="field"><label>Small line</label><input id="cms-card-sub" placeholder="Extra detail"></div>
-            <div class="field"><label>Logo from library</label><select id="cms-card-logo"><option value="">No logo</option></select></div>
-            <div class="field"><label>Accent colour</label><input id="cms-card-color" type="color" value="#4cc9ff"></div>
-            <div class="field"><label>Card background</label><input id="cms-card-bg" type="color" value="#0b1120"></div>
-          </div>
-          <div class="cms-preview" id="cms-card-preview" style="margin-top:12px"></div>
-          <div class="row wrap" style="margin-top:10px">
-            <button class="btn primary" id="cms-card-save">Save as template</button>
-            <button class="btn good" id="cms-card-trigger">Show on OBS now</button>
-            <button class="btn sm" id="cms-card-clear">Clear form</button>
-          </div>
-
-          <div class="sep"></div>
-          <h3>3 · Scene Builder — football overlay canvas</h3>
-          <div class="tiny muted" style="margin:-4px 0 10px">Design a 1920×1080 football overlay without code: add widgets, drag or resize them, and use <code>{{...}}</code> fields to pull live match data. Nothing goes live until you press <strong>Show on OBS</strong>.</div>
-          <div class="row wrap">
-            <button class="btn sm" data-gg-add="heading">+ Heading</button>
-            <button class="btn sm" data-gg-add="text">+ Text</button>
-            <button class="btn sm" data-gg-add="score">+ Score / Stat box</button>
-            <button class="btn sm" data-gg-add="image">+ Image / Logo</button>
-            <button class="btn sm" data-gg-add="shape">+ Shape / Divider</button>
-            <button class="btn sm" data-gg-add="ticker">+ Ticker strip</button>
-          </div>
-          <div class="grid4" style="margin-top:10px">
-            <div class="field"><label>Scene name</label><input id="gg-name" placeholder="e.g. Matchday intro"></div>
-            <div class="field"><label>Background colour</label><input id="gg-bg" type="text" value="#070b14" placeholder="transparent or #hex"></div>
-            <div class="field"><label>Scene entry animation</label><select id="gg-anim"><option value="fade">Fade</option><option value="slide-up">Slide up</option><option value="slide-left">Slide left</option><option value="pop">Pop</option><option value="none">None</option></select></div>
-            <div class="field"><label>Animation length (ms)</label><input id="gg-duration" type="number" min="200" max="4000" step="100" value="700"></div>
-          </div>
-          <div class="sc-builder" style="margin-top:10px">
-            <div class="sc-left">
-              <div class="sc-viewport" id="sc-viewport"><div class="sc-canvas" id="sc-canvas"></div></div>
-              <div class="gc-legend"><span>1920 × 1080 canvas</span><span>Percent positions (safe area)</span><span>Drag to move · corner handle to resize</span></div>
+          <div class="sc-topbar">
+            <div class="sc-topbar-left">
+              <button class="btn sm" id="sc-back-match">← Back to Match Controls</button>
+              <div class="sc-topbar-title">
+                <strong>Design Studio</strong>
+                <span class="tiny muted">Figma-style scene editor · draft only</span>
+              </div>
             </div>
+            <div class="sc-topbar-right">
+              <button class="btn sm" id="sc-undo" title="Undo (Ctrl+Z)">↶ Undo</button>
+              <button class="btn sm" id="sc-redo" title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
+              <span class="sc-divider"></span>
+              <button class="btn sm" id="sc-export">Export .json</button>
+              <label class="btn sm" style="position:relative;overflow:hidden;cursor:pointer">Import .json<input type="file" id="sc-import-file" accept=".json,application/json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
+              <button class="btn" id="sc-hide">Hide Scene</button>
+              <button class="btn primary" id="sc-save">Save Scene</button>
+              <button class="btn good" id="sc-show">Show on OBS</button>
+            </div>
+          </div>
+
+          <div class="sc-toolbar sc-toolbar-compact">
+            <div class="field"><label>Scene name</label><input id="sc-name" placeholder="Scene name" value="Studio scene"></div>
+            <div class="field"><label>W</label><input id="sc-cw" type="number" min="100" max="1920" value="1920"></div>
+            <div class="field"><label>H</label><input id="sc-ch" type="number" min="60" max="1080" value="1080"></div>
+            <div class="field"><label>Preset</label>
+              <select id="sc-preset">
+                <option value="">Custom</option>
+                <option value="1920x1080">1920×1080 Full</option>
+                <option value="1280x720">1280×720 HD</option>
+                <option value="800x140">800×140 Lower Third</option>
+                <option value="420x420">420×420 Bug</option>
+              </select>
+            </div>
+            <div class="field"><label>Anchor</label>
+              <select id="sc-anchor">
+                <option value="center">Center</option>
+                <option value="top-left">Top Left</option>
+                <option value="top-center">Top Center</option>
+                <option value="top-right">Top Right</option>
+                <option value="bottom-left">Bottom Left</option>
+                <option value="bottom-center">Bottom Center</option>
+                <option value="bottom-right">Bottom Right</option>
+              </select>
+            </div>
+            <div class="field"><label>Canvas bg</label><input id="sc-bg" value="transparent" placeholder="transparent or #hex"></div>
+          </div>
+
+          <div class="sc-builder sc-builder-3col studio-workspace">
+            <aside class="sc-leftpanel">
+              <div class="sc-panel-title">Elements</div>
+              <div class="sc-add-grid">
+                <button class="btn sm" data-sc-add="rect">+ Rectangle</button>
+                <button class="btn sm" data-sc-add="text">+ Text</button>
+                <button class="btn sm" data-sc-add="title">+ Heading</button>
+                <button class="btn sm" data-sc-add="badge">+ Badge</button>
+                <button class="btn sm" data-sc-add="image">+ Image / Logo</button>
+                <button class="btn sm" data-sc-add="line">+ Line / Divider</button>
+              </div>
+              <div class="sc-panel-title" style="margin-top:10px">Layers</div>
+              <div id="sc-layer-tree" class="sc-layer-tree"></div>
+            </aside>
+
+            <div class="sc-centerpanel">
+              <div class="sc-viewport-bar">
+                <div class="sc-viewport-bar-left">
+                  <span class="tiny muted">Align</span>
+                  <button class="btn sm icon" data-align="left" title="Align left">⟸</button>
+                  <button class="btn sm icon" data-align="centerH" title="Center horizontally">⇔</button>
+                  <button class="btn sm icon" data-align="right" title="Align right">⟹</button>
+                  <span class="sc-divider"></span>
+                  <button class="btn sm icon" data-align="top" title="Align top">⤒</button>
+                  <button class="btn sm icon" data-align="centerV" title="Center vertically">⇕</button>
+                  <button class="btn sm icon" data-align="bottom" title="Align bottom">⤓</button>
+                  <span class="sc-divider"></span>
+                  <button class="btn sm icon" id="sc-dist-h" title="Distribute horizontally">↔</button>
+                  <button class="btn sm icon" id="sc-dist-v" title="Distribute vertically">↕</button>
+                  <span class="sc-divider"></span>
+                  <label class="check tiny" style="margin:0"><input type="checkbox" id="sc-snap" checked> Snap 10px</label>
+                  <label class="check tiny" style="margin:0"><input type="checkbox" id="sc-grid-toggle" checked> Grid / Checker</label>
+                </div>
+                <div class="sc-viewport-bar-right">
+                  <span class="tiny muted" id="sc-canvas-meta">1920 × 1080</span>
+                </div>
+              </div>
+              <div class="sc-viewport" id="sc-viewport">
+                <div id="sc-canvas-wrap" class="sc-canvas-wrap">
+                  <div class="sc-canvas" id="sc-canvas"></div>
+                </div>
+                <div class="sc-zoom-pill">
+                  <button class="btn sm icon" id="sc-zoom-out" title="Zoom out">−</button>
+                  <span id="sc-zoom-readout" class="sc-zoom-readout">Fit</span>
+                  <button class="btn sm icon" id="sc-zoom-in" title="Zoom in">+</button>
+                  <button class="btn sm" id="sc-zoom-fit" title="Fit to viewport">Fit</button>
+                </div>
+              </div>
+              <div class="sc-statusbar">
+                <span id="sc-status-size">1200 × 180</span>
+                <span id="sc-status-zoom">Zoom: Fit</span>
+                <span id="sc-status-sel">No selection</span>
+                <span id="sc-status-live" class="sc-live-pill draft">DRAFT — NOT LIVE</span>
+              </div>
+            </div>
+
             <aside class="sc-inspector" id="sc-inspector"></aside>
           </div>
-          <div class="row wrap" style="margin-top:10px">
-            <button class="btn primary" id="gg-save">Save scene</button>
-            <button class="btn good" id="gg-trigger">Show on OBS</button>
-            <button class="btn" id="sc-hide">Hide / Clear Scene</button>
-            <button class="btn sm" id="gg-sample-football">Football starter scene</button>
-            <button class="btn sm" id="gg-clear">Start blank</button>
-            <button class="btn sm" id="sc-export">Export scene .json</button>
-            <label class="btn sm" style="position:relative;overflow:hidden;cursor:pointer">Import scene .json<input type="file" id="sc-import-file" accept=".json,application/json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
-          </div>
+
+          <div class="sep"></div>
+          <details class="sc-customize">
+            <summary><strong>Full Customization Controls</strong> <span class="tiny muted">(slot overrides, custom variables, labels, pack export/import)</span></summary>
+            <div class="grid2" style="margin-top:10px">
+              <div>
+                <h3>Slot Overrides</h3>
+                <div class="tiny muted" style="margin:-4px 0 8px">Map a saved scene to a football slot. "Built-in Default" keeps the original graphic.</div>
+                <div id="sc-slot-overrides" class="sc-slot-overrides"></div>
+              </div>
+              <div>
+                <h3>Custom Event Labels</h3>
+                <div class="tiny muted" style="margin:-4px 0 8px">Rename UI labels for any sport (display only).</div>
+                <div class="field"><label>Scorebug label</label><input id="lbl-scorebug" placeholder="Scorebug"></div>
+                <div class="field"><label>Goal label</label><input id="lbl-goal" placeholder="Goal / Wicket"></div>
+                <div class="field"><label>Card label</label><input id="lbl-card" placeholder="Card"></div>
+                <div class="field"><label>Sub label</label><input id="lbl-sub" placeholder="Sub / Change"></div>
+                <div class="field"><label>Lower third label</label><input id="lbl-lowerThird" placeholder="Lower Third"></div>
+                <div class="row wrap" style="margin-top:8px"><button class="btn sm primary" id="sc-save-labels">Save Labels</button><span class="tiny muted" id="sc-labels-status"></span></div>
+              </div>
+            </div>
+
+            <div class="sep"></div>
+            <h3>Custom Variables ({{custom.*}})</h3>
+            <div class="tiny muted" style="margin:-4px 0 10px">Add key/value pairs for any sport. Use <code>{{custom.yourKey}}</code> in scene text. Press <strong>Update Live</strong> to sync values.</div>
+            <div id="cv-list" class="cv-list"></div>
+            <div class="row wrap" style="margin-top:10px">
+              <button class="btn sm" id="cv-add">+ Add Variable</button>
+              <button class="btn primary" id="cv-update">Update Live</button>
+              <span class="tiny muted" id="cv-status"></span>
+            </div>
+
+            <div class="sep"></div>
+            <h3>Full Pack Export / Import</h3>
+            <div class="tiny muted" style="margin:-4px 0 10px">Bundles <code>{ sportProfile, customVars, customLabels, studioScenes, slotOverrides }</code>.</div>
+            <div class="row wrap">
+              <button class="btn sm" id="sc-pack-export">Export Full Pack (.json)</button>
+              <label class="btn sm" style="position:relative;overflow:hidden;cursor:pointer">Import Full Pack (.json)<input type="file" id="sc-pack-import" accept=".json,application/json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
+              <span class="tiny muted" id="sc-pack-status"></span>
+            </div>
+          </details>
+
+          <div class="sep"></div>
+          <h3>Saved scenes</h3>
           <div id="sc-saved-list" class="cms-list" style="margin-top:10px"></div>
+          <span class="tiny muted" id="cms-template-status"></span>
 
-          <div class="sep"></div>
-          <h3>4 · Live custom fields (football)</h3>
-          <div class="tiny muted" style="margin:-4px 0 10px">Add any key/value pair (stadium, kickoff, competition, guest name…). Put <code>{{custom.yourKey}}</code> in a widget, then press <strong>Update Live</strong> to push the values to OBS instantly.</div>
-          <div id="cv-list" class="cv-list"></div>
-          <div class="row wrap" style="margin-top:10px">
-            <button class="btn sm" id="cv-add">+ Add field</button>
-            <button class="btn primary" id="cv-update">Update Live</button>
-            <span class="tiny muted" id="cv-status">Bindings: {{home.name}}, {{away.name}}, {{scores.home}}, {{scores.away}}, {{clock}}, {{period}}, {{custom.title}}, {{custom.subtitle}}, {{custom.stadium}}, {{custom.kickoff}}</span>
-          </div>
-
-          <div class="sep"></div>
-          <h3>5 · Saved templates</h3>
-          <div class="row wrap">
-            <button class="btn sm" id="cms-template-sample">Add sample templates</button>
-            <label class="btn sm" style="position:relative;overflow:hidden;cursor:pointer">Upload template JSON<input type="file" id="cms-template-file" accept=".json,application/json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
-            <button class="btn sm" id="cms-template-export">Download all templates</button>
-            <span class="tiny muted" id="cms-template-status">Templates can be shared with another PitchCast computer.</span>
-          </div>
-          <div id="cms-template-list" class="cms-list" style="margin-top:10px"></div>
+          <details style="margin-top:14px">
+            <summary><strong>Legacy card builder / assets / templates</strong> <span class="tiny muted">(kept for compatibility)</span></summary>
+            <div style="margin-top:10px">
+              <h3>Asset library</h3>
+              <div class="grid2">
+                <div class="field"><label>Picture / logo / animation</label><input type="file" id="cms-asset-file" accept="image/png,image/jpeg,image/svg+xml,image/gif,image/webp,video/mp4,video/webm"></div>
+                <div class="field"><label>After choosing a file</label><div class="row"><button class="btn primary" id="cms-asset-upload">Upload to library</button><button class="btn sm" id="cms-asset-refresh">Refresh</button></div></div>
+              </div>
+              <div class="tiny muted" id="cms-asset-status" style="margin-top:6px"></div>
+              <div id="cms-asset-library" class="asset-library" style="margin-top:10px"></div>
+              <div class="sep"></div>
+              <h3>Visual card builder</h3>
+              <div class="grid3">
+                <div class="field"><label>Card name</label><input id="cms-card-name"></div>
+                <div class="field"><label>Card style</label><select id="cms-card-style"><option value="lower-third">Lower third</option><option value="title-card">Full-screen title card</option><option value="full-time">Full-time summary</option></select></div>
+                <div class="field"><label>Seconds on screen</label><input id="cms-card-duration" type="number" min="1" max="60" value="7"></div>
+                <div class="field"><label>Small tag</label><input id="cms-card-tag"></div>
+                <div class="field"><label>Big line</label><input id="cms-card-title"></div>
+                <div class="field"><label>Small line</label><input id="cms-card-sub"></div>
+                <div class="field"><label>Logo from library</label><select id="cms-card-logo"><option value="">No logo</option></select></div>
+                <div class="field"><label>Accent colour</label><input id="cms-card-color" type="color" value="#4cc9ff"></div>
+                <div class="field"><label>Card background</label><input id="cms-card-bg" type="color" value="#0b1120"></div>
+              </div>
+              <div class="cms-preview" id="cms-card-preview" style="margin-top:12px"></div>
+              <div class="row wrap" style="margin-top:10px">
+                <button class="btn primary" id="cms-card-save">Save as template</button>
+                <button class="btn good" id="cms-card-trigger">Show on OBS now</button>
+                <button class="btn sm" id="cms-card-clear">Clear form</button>
+              </div>
+              <div class="sep"></div>
+              <h3>Saved templates</h3>
+              <div class="row wrap">
+                <button class="btn sm" id="cms-template-sample">Add sample templates</button>
+                <label class="btn sm" style="position:relative;overflow:hidden;cursor:pointer">Upload template JSON<input type="file" id="cms-template-file" accept=".json,application/json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
+                <button class="btn sm" id="cms-template-export">Download all templates</button>
+              </div>
+              <div id="cms-template-list" class="cms-list" style="margin-top:10px"></div>
+            </div>
+          </details>
         </section>
         <section class="tab-pane" data-pane="skins">
           <div class="tiny muted" style="margin-bottom:10px">Themes visibly change OBS scorebug style (shape/colors/font/accents). Pick one, then optionally fine-tune custom colors.</div>
@@ -8200,22 +8452,34 @@ function triggerCmsCard(){
 function clearCmsCardForm(){ ['cms-card-name','cms-card-tag','cms-card-title','cms-card-sub'].forEach(id=>{const el=$('#'+id); if(el) el.value='';}); renderCmsCardPreview(); }
 
 /* ============================================================
-   FREEFORM SCENE BUILDER — Director 1920x1080 JSON canvas + OBS
-   renderer. Geometry is always x/y/w/h percentages (0..100).
+   FREEFORM SCENE BUILDER — pixel-locked 1920x1080 JSON canvas.
+   Edits live in local draft (studioDraft) and NEVER go to OBS
+   until "Show on OBS" is clicked. Geometry: absolute pixels.
    ============================================================ */
-const SC_TYPES = ['heading','text','score','image','shape','ticker'];
-const SC_ANIMS = ['fade','slide-up','slide-left','pop','none'];
-let ggDraft = { id:'', name:'', background:'#070b14', animation:'fade', animationMs:700, elements:[] };
+const SC_TYPES = ['heading','text','score','image','shape','ticker','rect','title','badge','logo','line'];
+const SC_ANIMS = ['none','fade','slide-up','slide-left','pop'];
+const SC_ANCHORS = ['center','top-left','top-center','top-right','bottom-left','bottom-center','bottom-right'];
+const SLOT_OVERRIDE_KEYS = ['scorebug','goal','card','sub','lowerThird','stats'];
+let ggDraft = { id:'', name:'Studio scene', canvas:{ width:1920, height:1080, bg:'transparent', anchor:'center' }, elements:[] };
+let studioDraft = ggDraft; // required draft-only scene state (never synced until explicit Show/Save)
 let ggSelected = null;
 let scIsDragging = false;
 let scDrag = null;
+let scSnap = true;
+let scZoom = 1;
+let scZoomMode = 'fit'; // 'fit' | 'manual'
+let scPan = { x: 0, y: 0 };
+let scSpaceDown = false;
+let scPanning = null;
+let studioHistory = [];
+let studioHistoryIndex = -1;
+const STUDIO_HISTORY_MAX = 40;
 let cvDraft = null;
 let cvDraftKey = '';
 
-function scNum(v, def, min, max){
-  const n = Number(v);
-  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
-}
+function scNum(v, def, min, max){ const n = Number(v); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def; }
+function makeSceneId(){ return `sc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`; }
+function studioScenes(){ return Array.isArray(state.studioScenes) ? state.studioScenes : []; }
 function normalizeCustomVars(v){
   const out = {};
   if (isObj(v)) for (const [k, val] of Object.entries(v)) {
@@ -8224,164 +8488,408 @@ function normalizeCustomVars(v){
   }
   return out;
 }
+function normalizeCustomLabels(v){
+  const def = { scorebug:'Scorebug', goal:'Goal', card:'Card', sub:'Sub', lowerThird:'Lower Third' };
+  const out = { ...def };
+  if (isObj(v)) for (const k of Object.keys(def)) if (typeof v[k] === 'string' && v[k].trim()) out[k] = v[k].trim().slice(0,40);
+  return out;
+}
+function normalizeSlotOverrides(v){
+  const out = {};
+  const src = isObj(v) ? v : {};
+  for (const k of SLOT_OVERRIDE_KEYS) out[k] = (typeof src[k] === 'string' && src[k].trim()) ? src[k].trim().slice(0,80) : null;
+  return out;
+}
 function normalizeSceneElement(el, i){
   const raw = isObj(el) ? el : {};
-  const x = scNum(raw.x, 0, 0, 100), y = scNum(raw.y, 0, 0, 100);
+  const num = (v, fb) => Number.isFinite(Number(v)) ? Number(v) : fb;
+  const legacyPct = [raw.x,raw.y,raw.w,raw.h].every(v => num(v,0) >= 0 && num(v,0) <= 100) && num(raw.w,0) > 0 && num(raw.w,0) <= 100;
+  const x = legacyPct ? Math.round(num(raw.x,0) * 19.2) : Math.round(num(raw.x, 100));
+  const y = legacyPct ? Math.round(num(raw.y,0) * 10.8) : Math.round(num(raw.y, 100));
+  const w = legacyPct ? Math.round(num(raw.w,20) * 19.2) : Math.round(num(raw.w, 320));
+  const h = legacyPct ? Math.round(num(raw.h,12) * 10.8) : Math.round(num(raw.h, 80));
+  const opacityRaw = num(raw.opacity, 1);
+  const opacity = opacityRaw > 1 ? Math.max(0, Math.min(1, opacityRaw/100)) : Math.max(0, Math.min(1, opacityRaw));
+  const type = SC_TYPES.includes(raw.type) ? raw.type : 'text';
   return {
-    id: String(raw.id || `el_${i + 1}`).slice(0, 80),
-    type: SC_TYPES.includes(raw.type) ? raw.type : 'text',
-    label: String(raw.label || '').slice(0, 80),
-    content: String(raw.content ?? '').slice(0, 400),
-    x, y,
-    w: scNum(raw.w, 20, 4, 100 - x),
-    h: scNum(raw.h, 12, 3, 100 - y),
-    fontSize: scNum(raw.fontSize, 32, 8, 240),
-    color: String(raw.color || '#ffffff').slice(0, 60),
-    bg: String(raw.bg || 'transparent').slice(0, 60),
-    radius: scNum(raw.radius, 0, 0, 100),
-    opacity: scNum(raw.opacity, 100, 0, 100),
+    id: String(raw.id || `el_${i+1}`).slice(0,80),
+    name: String(raw.name || raw.label || `Layer ${i+1}`).slice(0,60),
+    type,
+    x: Math.max(0, Math.min(1920, x)),
+    y: Math.max(0, Math.min(1080, y)),
+    w: Math.max(4, Math.min(1920, w)),
+    h: Math.max(2, Math.min(1080, h)),
+    z: Math.max(0, Math.min(999, Math.floor(num(raw.z, i+1)))),
+    hidden: !!raw.hidden,
+    locked: !!raw.locked,
+    opacity,
+    text: String(raw.text ?? raw.content ?? raw.label ?? '').slice(0,400),
+    url: String(raw.url || '').slice(0,1000),
+    bg: String(raw.bg || 'transparent').slice(0,60),
+    color: String(raw.color || '#ffffff').slice(0,60),
+    fontSize: Math.max(8, Math.min(240, Math.round(num(raw.fontSize, 32)))),
+    fontWeight: Math.max(100, Math.min(900, Math.round(num(raw.fontWeight, 700)))),
+    textAlign: ['left','center','right'].includes(raw.textAlign) ? raw.textAlign : 'left',
+    radius: Math.max(0, Math.min(200, Math.round(num(raw.radius, 0)))),
+    borderWidth: Math.max(0, Math.min(40, Math.round(num(raw.borderWidth, 0)))),
+    borderColor: String(raw.borderColor || '#38bdf8').slice(0,60),
+    shadow: !!raw.shadow,
     anim: SC_ANIMS.includes(raw.anim) ? raw.anim : 'fade',
-    url: String(raw.url || '').slice(0, 1000),
   };
 }
 function normalizeStudioScene(scene, index = 0){
   if (!isObj(scene)) return null;
+  const rawC = isObj(scene.canvas) ? scene.canvas : {};
+  const cw = Math.max(100, Math.min(1920, Math.round(Number(rawC.width || scene.width || 1920) || 1920)));
+  const ch = Math.max(60, Math.min(1080, Math.round(Number(rawC.height || scene.height || 1080) || 1080)));
+  const elements = (Array.isArray(scene.elements) ? scene.elements : []).slice(0,60).map(normalizeSceneElement).filter(Boolean)
+    .map((el,i)=>({ ...el, z: el.z || (i+1) })).sort((a,b)=>a.z-b.z);
   return {
-    id: String(scene.id || `sc_${index + 1}_${Date.now().toString(36)}`).slice(0, 80),
-    name: String(scene.name || 'Studio scene').slice(0, 60),
-    background: String(scene.background || '#070b14').slice(0, 60),
-    animation: SC_ANIMS.includes(scene.animation) ? scene.animation : 'fade',
-    animationMs: scNum(scene.animationMs, 700, 200, 4000),
-    elements: (Array.isArray(scene.elements) ? scene.elements : []).slice(0, 32).map(normalizeSceneElement),
+    id: String(scene.id || `sc_${index+1}_${Date.now().toString(36)}`).slice(0,80),
+    name: String(scene.name || 'Studio scene').slice(0,60),
+    canvas: { width:cw, height:ch, bg:String(rawC.bg || scene.background || 'transparent').slice(0,60), anchor: SC_ANCHORS.includes(rawC.anchor)?rawC.anchor:'center' },
+    elements,
   };
 }
-function studioScenes(){ return Array.isArray(state.studioScenes) ? state.studioScenes : []; }
-function makeSceneId(){ return `sc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`; }
 
-/* Safe binding resolution: every literal chunk and every value is esc()'d. */
-function bindingValue(key){
-  const k = String(key || '').trim().toLowerCase();
-  const cv = isObj(state.customVars) ? state.customVars : {};
-  const team = side => getTeam(side) || {};
-  if (k === 'clock') return fmtClock(getLiveClockSec());
-  if (k === 'period') return state.period || '';
-  if (k === 'home.name') return team('home').name || state.teamNames?.home || 'HOME';
-  if (k === 'away.name') return team('away').name || state.teamNames?.away || 'AWAY';
-  if (k === 'home.code' || k === 'home.abbr') return team('home').abbr || abbrev('home');
-  if (k === 'away.code' || k === 'away.abbr') return team('away').abbr || abbrev('away');
-  if (k === 'scores.home') return state.scores?.home ?? 0;
-  if (k === 'scores.away') return state.scores?.away ?? 0;
-  if (k.startsWith('custom.')) {
-    const name = k.slice(7);
-    for (const [cvKey, cvVal] of Object.entries(cv)) if (String(cvKey).toLowerCase() === name) return cvVal;
-    return '';
-  }
-  for (const [cvKey, cvVal] of Object.entries(cv)) if (String(cvKey).toLowerCase() === k) return cvVal;
-  return '';
-}
-function resolveBinding(text){
-  const src = String(text ?? '');
+/* ---- Safe {{...}} template resolver (values esc()'d, never raw HTML) ---- */
+function getEventData(){ return (isObj(window.__studioEventData) ? window.__studioEventData : {}); }
+function resolveTemplateVars(str, eventData = {}){
+  const src = String(str ?? '');
   const re = /\{\{\s*([^{}]+?)\s*\}\}/g;
   let out = '', last = 0, m;
   while ((m = re.exec(src)) !== null) {
     out += esc(src.slice(last, m.index));
-    out += esc(bindingValue(m[1]));
+    out += esc(resolveVarToken(m[1], eventData));
     last = m.index + m[0].length;
   }
   return out + esc(src.slice(last));
 }
+function resolveVarToken(key, eventData){
+  const k = String(key || '').trim();
+  const lk = k.toLowerCase();
+  const cv = isObj(state.customVars) ? state.customVars : {};
+  const home = getTeam('home') || {};
+  const away = getTeam('away') || {};
+  const ev = isObj(eventData) ? eventData : {};
+  if (lk === 'clock') return fmtClock(getLiveClockSec());
+  if (lk === 'period') return state.period || '';
+  if (lk === 'home.name') return home.name || state.teamNames?.home || 'HOME';
+  if (lk === 'away.name') return away.name || state.teamNames?.away || 'AWAY';
+  if (lk === 'home.code' || lk === 'home.abbr') return home.abbr || abbrev('home');
+  if (lk === 'away.code' || lk === 'away.abbr') return away.abbr || abbrev('away');
+  if (lk === 'scores.home' || lk === 'score.home') return state.scores?.home ?? 0;
+  if (lk === 'scores.away' || lk === 'score.away') return state.scores?.away ?? 0;
+  if (lk === 'event.player') return ev.player?.name || ev.name || ev.scorer?.name || '';
+  if (lk === 'event.minute') return ev.minute || minuteNow();
+  if (lk === 'event.reason' || lk === 'event.detail') return ev.reason || ev.detail || ev.note || '';
+  if (lk === 'event.type') return ev.type || ev.overlay || '';
+  if (lk.startsWith('custom.')) {
+    const name = lk.slice(7);
+    for (const [ck, cvv] of Object.entries(cv)) if (String(ck).toLowerCase() === name) return cvv;
+    return '';
+  }
+  if (lk.startsWith('event.')) {
+    const name = k.slice(6);
+    const v = ev[name]; return (v == null || isObj(v)) ? '' : v;
+  }
+  for (const [ck, cvv] of Object.entries(cv)) if (String(ck).toLowerCase() === lk) return cvv;
+  return '';
+}
+// Back-compat alias
+function resolveBinding(text, eventData){ return resolveTemplateVars(text, eventData || getEventData()); }
+function bindingValue(key){ return resolveVarToken(key, getEventData()); }
+
+function slotLabel(key){
+  const labels = isObj(state.customLabels) ? state.customLabels : {};
+  const def = { scorebug:'Scorebug', goal:'Goal', card:'Card', sub:'Sub', lowerThird:'Lower Third', stats:'Stats' };
+  return (labels[key] && String(labels[key]).trim()) ? String(labels[key]).trim() : (def[key] || key);
+}
+function findSceneById(id){
+  if (!id) return null;
+  return studioScenes().find(s => s.id === id) || null;
+}
+function sceneForSlot(slot){
+  const ov = isObj(state.slotOverrides) ? state.slotOverrides : {};
+  const id = ov[slot];
+  if (!id) return null;
+  return findSceneById(id);
+}
+
+
+function ggFormToDraft(){
+  const name = $('#sc-name'); if (name) ggDraft.name = name.value.trim() || 'Studio scene';
+  const w = $('#sc-cw'); const h = $('#sc-ch');
+  ggDraft.canvas = ggDraft.canvas || { width:1920, height:1080, bg:'transparent', anchor:'center' };
+  if (w) ggDraft.canvas.width = Math.max(100, Math.min(1920, Math.round(Number(w.value)||1920)));
+  if (h) ggDraft.canvas.height = Math.max(60, Math.min(1080, Math.round(Number(h.value)||1080)));
+  const bg = $('#sc-bg'); if (bg) ggDraft.canvas.bg = bg.value || 'transparent';
+  const anchor = $('#sc-anchor'); if (anchor) ggDraft.canvas.anchor = anchor.value || 'center';
+  ggDraft.canvas.width = Math.max(100, Math.min(1920, Number(ggDraft.canvas.width)||1920));
+  ggDraft.canvas.height = Math.max(60, Math.min(1080, Number(ggDraft.canvas.height)||1080));
+}
+
+function studioCloneDraft(d){
+  return JSON.parse(JSON.stringify(normalizeStudioScene(d || ggDraft)));
+}
+function studioHistorySnapshot(){
+  const snap = studioCloneDraft(ggDraft);
+  // de-dupe identical consecutive states
+  const last = studioHistory[studioHistoryIndex];
+  const s = JSON.stringify(snap);
+  if (last && JSON.stringify(last) === s) return;
+  studioHistory = studioHistory.slice(0, studioHistoryIndex + 1);
+  studioHistory.push(snap);
+  if (studioHistory.length > STUDIO_HISTORY_MAX) studioHistory.shift();
+  studioHistoryIndex = studioHistory.length - 1;
+  updateStudioHistoryButtons();
+}
+function resetStudioHistory(){
+  studioHistory = [studioCloneDraft(ggDraft)];
+  studioHistoryIndex = 0;
+  updateStudioHistoryButtons();
+}
+function updateStudioHistoryButtons(){
+  const u = $('#sc-undo'), r = $('#sc-redo');
+  if (u) u.disabled = studioHistoryIndex <= 0;
+  if (r) r.disabled = studioHistoryIndex >= studioHistory.length - 1;
+}
+function studioUndo(){
+  if (studioHistoryIndex <= 0) return;
+  studioHistoryIndex -= 1;
+  loadSceneDraft(studioCloneDraft(studioHistory[studioHistoryIndex]), false, { keepHistory:true, skipFit:true });
+  updateStudioHistoryButtons();
+}
+function studioRedo(){
+  if (studioHistoryIndex >= studioHistory.length - 1) return;
+  studioHistoryIndex += 1;
+  loadSceneDraft(studioCloneDraft(studioHistory[studioHistoryIndex]), false, { keepHistory:true, skipFit:true });
+  updateStudioHistoryButtons();
+}
+
+function fitScenePreview(forceFit = false){
+  const vp = $('#sc-viewport'), canvas = $('#sc-canvas'), frame = $('#sc-frame');
+  if (!vp || !canvas) return;
+  const cw = (ggDraft.canvas?.width) || 1920;
+  const ch = (ggDraft.canvas?.height) || 1080;
+  if (frame){ frame.style.width = cw+'px'; frame.style.height = ch+'px'; frame.style.background = ggDraft.canvas?.bg || 'transparent'; }
+  canvas.style.width = cw+'px'; canvas.style.height = ch+'px';
+  const pad = 48;
+  const availW = Math.max(200, (vp.clientWidth||800) - pad);
+  const availH = Math.max(160, (vp.clientHeight||420) - pad);
+  const fit = Math.min(availW / cw, availH / ch, 2);
+  if (forceFit || scZoomMode === 'fit') {
+    scZoom = fit;
+    scZoomMode = 'fit';
+    scPan = { x: 0, y: 0 };
+  }
+  const scale = Math.max(0.1, Math.min(4, scZoom));
+  canvas.style.transformOrigin = 'top left';
+  canvas.style.transform = `scale(${scale})`;
+  canvas.dataset.scale = String(scale);
+  const wrap = $('#sc-canvas-wrap');
+  if (wrap){
+    wrap.style.width = (cw*scale)+'px';
+    wrap.style.height = (ch*scale)+'px';
+    wrap.style.transform = `translate(${Math.round(scPan.x)}px, ${Math.round(scPan.y)}px)`;
+  }
+  updateZoomUi();
+  updateStudioStatusBar();
+}
+
+function scCanvasScale(){
+  const canvas = $('#sc-canvas');
+  return Math.max(0.05, Number(canvas?.dataset?.scale || scZoom || 0.5));
+}
+function setStudioZoom(next, opts = {}){
+  const clamped = Math.max(0.1, Math.min(4, next));
+  scZoom = clamped;
+  scZoomMode = 'manual';
+  fitScenePreview(false);
+}
+function zoomStudioBy(factor, anchorEvent){
+  const prev = scCanvasScale();
+  const next = Math.max(0.1, Math.min(4, prev * factor));
+  if (anchorEvent) {
+    const vp = $('#sc-viewport');
+    const wrap = $('#sc-canvas-wrap');
+    if (vp && wrap) {
+      const vr = vp.getBoundingClientRect();
+      const wr = wrap.getBoundingClientRect();
+      const cx = anchorEvent.clientX - wr.left;
+      const cy = anchorEvent.clientY - wr.top;
+      const ratio = next / prev;
+      // adjust pan so zoom centers around pointer
+      scPan.x += cx - cx * ratio;
+      scPan.y += cy - cy * ratio;
+    }
+  }
+  scZoom = next;
+  scZoomMode = 'manual';
+  fitScenePreview(false);
+}
+function updateZoomUi(){
+  const readout = $('#sc-zoom-readout');
+  const pct = Math.round((scCanvasScale() || 1) * 100);
+  if (readout) readout.textContent = scZoomMode === 'fit' ? `Fit ${pct}%` : `${pct}%`;
+  const meta = $('#sc-status-zoom');
+  if (meta) meta.textContent = `Zoom: ${scZoomMode === 'fit' ? 'Fit ' : ''}${pct}%`;
+}
+function updateStudioLiveStatus(){
+  const pill = $('#sc-status-live');
+  if (!pill) return;
+  const live = !!(state.activeStudioScene && (state.activeStudioScene.id ? state.activeStudioScene.id === ggDraft.id : false));
+  // Also treat as live if an activeStudioScene is currently shown at all (ad-hoc) and names match
+  const liveAny = !!state.activeStudioScene && (state.activeStudioScene.id === ggDraft.id || state.activeStudioScene.name === ggDraft.name);
+  const on = live || liveAny;
+  pill.classList.toggle('live', on);
+  pill.classList.toggle('draft', !on);
+  pill.textContent = on ? 'LIVE ON OBS' : 'DRAFT — NOT LIVE';
+}
+function updateStudioStatusBar(){
+  const cw = ggDraft?.canvas?.width || 1920;
+  const ch = ggDraft?.canvas?.height || 1080;
+  const size = $('#sc-status-size'); if (size) size.textContent = `${cw} × ${ch}`;
+  const meta = $('#sc-canvas-meta'); if (meta) meta.textContent = `${cw} × ${ch}`;
+  const legend = $('#sc-legend-size'); if (legend) legend.textContent = `${cw} × ${ch} px`;
+  const sel = $('#sc-status-sel');
+  const el = selectedEl();
+  if (sel) sel.textContent = el ? `Selected: ${el.name || el.type} · X ${el.x} Y ${el.y} · W ${el.w} H ${el.h}` : 'No selection';
+  updateZoomUi();
+  updateStudioLiveStatus();
+}
 
 function sceneNodeHtml(el, i, editor){
   const e = normalizeSceneElement(el, i);
+  const sel = editor && ggSelected === i;
   const style = [
-    `left:${e.x}%`, `top:${e.y}%`, `width:${e.w}%`, `height:${e.h}%`,
-    `z-index:${editor ? (ggSelected === i ? 99 : i + 1) : i + 1}`,
-    `--sc-fs:${e.fontSize}px`, `--sc-color:${esc(e.color)}`, `--sc-bg:${esc(e.bg)}`,
-    `--sc-radius:${e.radius}px`, `--sc-opacity:${e.opacity / 100}`,
-    `--sc-delay:${Math.min(1200, i * 70)}ms`,
-  ].join(';');
-  let body = '';
-  if (e.type === 'image') body = e.url ? `<img src="${esc(e.url)}" alt="">` : '<span>Add an image URL</span>';
-  else if (e.type === 'shape') body = '';
-  else {
-    const raw = e.content || e.label || '';
-    // DOM-only clock updates: no full layer re-render, so entry animations never replay.
-    const clockAttr = /\{\{\s*clock\s*\}\}/i.test(raw) ? ` data-sc-clock="${esc(raw)}"` : '';
-    body = `<span${clockAttr}>${resolveBinding(raw)}</span>`;
-  }
-  const tools = editor ? `<div class="sc-el-tools">
-      <button type="button" data-sc-action="forward" data-sc-idx="${i}" title="Bring forward">▲</button>
-      <button type="button" data-sc-action="back" data-sc-idx="${i}" title="Send back">▼</button>
-      <button type="button" data-sc-action="delete" data-sc-idx="${i}" title="Delete">×</button>
-    </div><div class="sc-resize" data-sc-resize="${i}" title="Resize"></div>` : '';
-  return `<div class="sc-el type-${e.type} anim-${e.anim}${editor && ggSelected === i ? ' selected' : ''}" data-sc-idx="${i}" style="${style}"${editor ? ' title="Drag to move · corner handle to resize"' : ''}><div class="sc-el-body">${body}</div>${tools}</div>`;
+    `position:absolute`,`left:${e.x}px`,`top:${e.y}px`,`width:${e.w}px`,`height:${e.h}px`,
+    `z-index:${sel ? 999 : (e.z||i+1)}`,`opacity:${e.opacity}`,`box-sizing:border-box`,
+    `border-radius:${e.radius}px`,
+    e.borderWidth>0 ? `border:${e.borderWidth}px solid ${esc(e.borderColor)}` : (editor ? 'border:1px dashed rgba(255,255,255,.18)' : ''),
+    e.shadow ? 'box-shadow:0 8px 24px rgba(0,0,0,.35)' : '',
+    `background:${esc(e.bg)}`,
+    `color:${esc(e.color)}`,`font-size:${e.fontSize}px`,`font-weight:${e.fontWeight}`,`text-align:${e.textAlign}`,
+  ].filter(Boolean).join(';');
+  const text = resolveTemplateVars(e.text || '', getEventData());
+  let inner = '';
+  if (e.type === 'image' || e.type === 'logo') inner = e.url ? `<img src="${esc(e.url)}" alt="" style="width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;">` : `<div class="sc-ph">Image / Logo</div>`;
+  else if (e.type === 'rect' || e.type === 'shape' || e.type === 'line') inner = '';
+  else inner = `<div class="sc-text" style="width:100%;height:100%;display:flex;align-items:center;justify-content:${e.textAlign==='center'?'center':(e.textAlign==='right'?'flex-end':'flex-start')};padding:8px 10px;white-space:pre-wrap;line-height:1.1;pointer-events:none;">${text || `<span class="sc-ph">${esc(e.type)}</span>`}</div>`;
+  const lockBadge = e.locked ? '<span class="sc-badge-lock">🔒</span>' : '';
+  const handles = (editor && sel && !e.locked) ? `
+    <div class="sc-handle" data-handle="nw"></div><div class="sc-handle" data-handle="n"></div><div class="sc-handle" data-handle="ne"></div>
+    <div class="sc-handle" data-handle="e"></div><div class="sc-handle" data-handle="se"></div><div class="sc-handle" data-handle="s"></div>
+    <div class="sc-handle" data-handle="sw"></div><div class="sc-handle" data-handle="w"></div>` : '';
+  const label = editor ? `<div class="sc-el-label">${esc(e.name || e.type)}</div>` : '';
+  return `<div class="sc-el${sel?' selected':''}${e.locked?' locked':''}${e.hidden?' is-hidden':''}" data-sc-idx="${i}" style="${style}">${label}${lockBadge}${inner}${handles}</div>`;
 }
 function sceneCanvasHtml(scene, editor){
-  const anim = SC_ANIMS.includes(scene.animation) ? scene.animation : 'fade';
-  const dur = scNum(scene.animationMs, 700, 200, 4000);
-  return `<div class="sc-layer scene-anim-${anim}" style="--sc-dur:${dur}ms">${(scene.elements || []).map((el, i) => sceneNodeHtml(el, i, editor)).join('')}</div>`;
-}
-function gfxStudioScene(scene){
   const s = normalizeStudioScene(scene);
-  if (!s) return '';
-  return `<div class="gfx studio-scene" style="--sc-bg:${esc(s.background)}"><div class="sc-canvas">${sceneCanvasHtml(s, false)}</div></div>`;
-}
-function gfxStudioLayer(){
-  const active = state.activeStudioScene;
-  if (!active) return '';
-  const scene = isObj(active) ? active : studioScenes().find(s => s.id === active);
-  return scene ? gfxStudioScene(scene) : '';
+  const els = [...(s.elements||[])].sort((a,b)=>(a.z||0)-(b.z||0));
+  return els.map((el, i) => sceneNodeHtml(el, i, editor)).join('');
 }
 
-function fitScenePreview(){
-  const vp = $('#sc-viewport'), canvas = $('#sc-canvas');
-  if (!vp || !canvas) return;
-  const zoom = Math.max(0.02, vp.clientWidth / 1920);
-  canvas.style.transform = `scale(${zoom})`;
-}
 function renderSceneCanvas(){
-  // renderDirector() runs on every WS/clock tick — never rebuild a node mid-drag.
+  // never rebuild mid-drag (pointer capture keeps moving)
   if (scIsDragging) return;
   const root = $('#sc-canvas'); if (!root) return;
   ggFormToDraft();
-  root.className = 'sc-canvas is-editor';
-  root.style.setProperty('--sc-bg', ggDraft.background || '#070b14');
-  root.innerHTML = (ggDraft.elements || []).length
-    ? sceneCanvasHtml({ animation: ggDraft.animation, animationMs: ggDraft.animationMs, elements: ggDraft.elements }, true)
-    : '<div class="sc-empty">ADD A WIDGET ABOVE TO START DESIGNING</div>';
+  root.className = 'sc-canvas is-editor' + (($('#sc-grid-toggle')?.checked === false) ? ' hide-grid' : '');
+  root.style.position = 'relative';
+  root.style.overflow = 'hidden';
+  root.style.background = (ggDraft.canvas?.bg || 'transparent');
+  const els = ggDraft.elements || [];
+  root.innerHTML = els.length
+    ? sceneCanvasHtml(ggDraft, true) + `<div class="sc-guide sc-guide-v" id="sc-guide-v"></div><div class="sc-guide sc-guide-h" id="sc-guide-h"></div>`
+    : '<div class="sc-empty">Add an element from the left. Drag to move, use corner handles to resize. Hold Space to pan, Ctrl+wheel to zoom.</div><div class="sc-guide sc-guide-v" id="sc-guide-v"></div><div class="sc-guide sc-guide-h" id="sc-guide-h"></div>';
   fitScenePreview();
+  renderLayerTree();
+  updateStudioStatusBar();
+}
+function selectedEl(){ return (ggSelected!=null && ggDraft.elements) ? ggDraft.elements[ggSelected] : null; }
+function clampElToCanvas(el){
+  const cw = ggDraft.canvas?.width || 1920, ch = ggDraft.canvas?.height || 1080;
+  el.w = Math.max(4, Math.min(cw, Math.round(el.w)));
+  el.h = Math.max(2, Math.min(ch, Math.round(el.h)));
+  el.x = Math.max(0, Math.min(cw - Math.min(el.w,cw), Math.round(el.x)));
+  el.y = Math.max(0, Math.min(ch - Math.min(el.h,ch), Math.round(el.y)));
+}
+function syncInspectorFromSelection(){
+  const el = selectedEl(); if(!el) return;
+  const set=(id,val)=>{ const n=$('#'+id); if(n && document.activeElement!==n) n.value = String(val); };
+  set('sc-el-name', el.name||''); set('sc-el-text', el.text||''); set('sc-el-url', el.url||'');
+  set('sc-el-x', el.x); set('sc-el-y', el.y); set('sc-el-w', el.w); set('sc-el-h', el.h);
+  set('sc-el-opacity', el.opacity); set('sc-el-z', el.z);
+  set('sc-el-bg', el.bg||'transparent'); set('sc-el-color', el.color||'#ffffff');
+  set('sc-el-fs', el.fontSize); set('sc-el-fw', el.fontWeight); set('sc-el-align', el.textAlign||'left');
+  set('sc-el-radius', el.radius); set('sc-el-bw', el.borderWidth); set('sc-el-bc', el.borderColor||'#38bdf8');
+  set('sc-el-anim', el.anim||'fade');
+  const sh=$('#sc-el-shadow'); if(sh) sh.checked = !!el.shadow;
 }
 function renderSceneInspector(){
   const box = $('#sc-inspector'); if (!box) return;
-  if (box.contains(document.activeElement)) return;
-  const el = ggSelected != null ? ggDraft.elements[ggSelected] : null;
-  if (!el) { box.innerHTML = '<div class="tiny muted">Click a widget on the canvas to edit it. Text in {{...}} is filled from live match data.</div>'; return; }
-  const opts = (arr, cur) => arr.map(v => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${v}</option>`).join('');
+  if (box.contains(document.activeElement)) return; // don't rebuild while typing
+  const el = selectedEl();
+  if (!el) { box.innerHTML = '<div class="tiny muted">Select a layer to edit its layout, style, and content. Use <code>{{home.name}}</code>, <code>{{scores.home}}</code>, <code>{{clock}}</code>, <code>{{custom.key}}</code>, <code>{{event.player}}</code>.</div>'; return; }
+  const opts = (arr, cur) => arr.map(v => `<option value="${v}"${String(cur)===String(v)?' selected':''}>${v}</option>`).join('');
+  const hexOr = (v, fb) => (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(v||'').trim()) ? String(v).trim() : fb);
+  const bgHex = hexOr(el.bg, '#1e293b');
+  const colorHex = hexOr(el.color, '#ffffff');
+  const bcHex = hexOr(el.borderColor, '#38bdf8');
   box.innerHTML = `
-    <div class="sc-insp-head">WIDGET ${ggSelected + 1} · ${esc(el.type)}</div>
-    <div class="field"><label>Label / content</label><input id="sc-el-content" value="${esc(el.content || '')}" placeholder="{{home.name}}"></div>
-    <div class="field"><label>Image URL (Image / Logo)</label><input id="sc-el-url" value="${esc(el.url || '')}" placeholder="/assets/logo.png"></div>
-    <div class="grid2">
-      <div class="field"><label>X %</label><input id="sc-el-x" type="number" min="0" max="100" step="0.5" value="${el.x}"></div>
-      <div class="field"><label>Y %</label><input id="sc-el-y" type="number" min="0" max="100" step="0.5" value="${el.y}"></div>
-      <div class="field"><label>W %</label><input id="sc-el-w" type="number" min="4" max="100" step="0.5" value="${el.w}"></div>
-      <div class="field"><label>H %</label><input id="sc-el-h" type="number" min="3" max="100" step="0.5" value="${el.h}"></div>
-    </div>
-    <div class="grid2">
-      <div class="field"><label>Font size</label><input id="sc-el-size" type="number" min="8" max="240" value="${el.fontSize}"></div>
-      <div class="field"><label>Opacity %</label><input id="sc-el-opacity" type="number" min="0" max="100" value="${el.opacity}"></div>
-      <div class="field"><label>Text colour</label><input id="sc-el-color" type="text" value="${esc(el.color)}" placeholder="#hex or rgba()"></div>
-      <div class="field"><label>Background</label><input id="sc-el-bg" type="text" value="${esc(el.bg || 'transparent')}" placeholder="transparent or #hex"></div>
-      <div class="field"><label>Border radius</label><input id="sc-el-radius" type="number" min="0" max="100" value="${el.radius}"></div>
-      <div class="field"><label>Entry animation</label><select id="sc-el-anim">${opts(SC_ANIMS, el.anim)}</select></div>
-    </div>
-    <div class="sc-hint">Bindings: {{home.name}}, {{away.name}}, {{scores.home}}, {{scores.away}}, {{clock}}, {{period}}, {{custom.title}}, {{custom.subtitle}}, {{custom.stadium}}, {{custom.kickoff}}</div>
-    <div class="field"><button class="btn bad" type="button" id="sc-el-delete">Delete widget</button></div>`;
+    <div class="sc-insp-head">Inspector · ${esc(el.type)}</div>
+    <details class="sc-insp-sec" open><summary>Layout</summary>
+      <div class="field"><label>Name</label><input id="sc-el-name" value="${esc(el.name||'')}"></div>
+      <div class="grid2">
+        <div class="field"><label>X (px)</label><input id="sc-el-x" type="number" step="1" value="${el.x}"></div>
+        <div class="field"><label>Y (px)</label><input id="sc-el-y" type="number" step="1" value="${el.y}"></div>
+        <div class="field"><label>W (px)</label><input id="sc-el-w" type="number" min="4" step="1" value="${el.w}"></div>
+        <div class="field"><label>H (px)</label><input id="sc-el-h" type="number" min="2" step="1" value="${el.h}"></div>
+        <div class="field"><label>Opacity (0-1)</label><input id="sc-el-opacity" type="number" min="0" max="1" step="0.05" value="${el.opacity}"></div>
+        <div class="field"><label>Z-Index</label><input id="sc-el-z" type="number" min="0" step="1" value="${el.z}"></div>
+      </div>
+      <div class="row wrap" style="margin-top:6px">
+        <button class="btn sm" data-align="left">Left</button><button class="btn sm" data-align="centerH">Center H</button><button class="btn sm" data-align="right">Right</button>
+        <button class="btn sm" data-align="top">Top</button><button class="btn sm" data-align="centerV">Center V</button><button class="btn sm" data-align="bottom">Bottom</button>
+      </div>
+    </details>
+    <details class="sc-insp-sec" open><summary>Style</summary>
+      <div class="grid2">
+        <div class="field"><label>Background</label><div class="sc-color-row"><input id="sc-el-bg-picker" type="color" value="${esc(bgHex)}"><input id="sc-el-bg" type="text" value="${esc(el.bg||'transparent')}" placeholder="transparent or #hex"></div></div>
+        <div class="field"><label>Text color</label><div class="sc-color-row"><input id="sc-el-color-picker" type="color" value="${esc(colorHex)}"><input id="sc-el-color" type="text" value="${esc(el.color||'#ffffff')}"></div></div>
+        <div class="field"><label>Font size (px)</label><input id="sc-el-fs" type="number" min="8" max="240" value="${el.fontSize}"></div>
+        <div class="field"><label>Font weight</label><input id="sc-el-fw" type="number" min="100" max="900" step="100" value="${el.fontWeight}"></div>
+        <div class="field"><label>Text align</label><select id="sc-el-align">${opts(['left','center','right'], el.textAlign||'left')}</select></div>
+        <div class="field"><label>Radius (px)</label><input id="sc-el-radius" type="number" min="0" max="200" value="${el.radius}"></div>
+        <div class="field"><label>Border width</label><input id="sc-el-bw" type="number" min="0" max="40" value="${el.borderWidth}"></div>
+        <div class="field"><label>Border color</label><div class="sc-color-row"><input id="sc-el-bc-picker" type="color" value="${esc(bcHex)}"><input id="sc-el-bc" type="text" value="${esc(el.borderColor||'#38bdf8')}"></div></div>
+      </div>
+      <div class="row wrap" style="margin-top:6px;gap:10px">
+        <label class="check"><input type="checkbox" id="sc-el-shadow"${el.shadow?' checked':''}> Drop shadow</label>
+        <label class="check"><input type="checkbox" id="sc-el-border-toggle"${el.borderWidth>0?' checked':''}> Border</label>
+      </div>
+      <div class="field" style="margin-top:6px"><label>Entry animation</label><select id="sc-el-anim">${opts(SC_ANIMS, el.anim||'fade')}</select></div>
+    </details>
+    <details class="sc-insp-sec" open><summary>Content / Data binding</summary>
+      <div class="sc-preset-row">
+        <button class="btn sm" data-sc-preset-text="title">Title</button>
+        <button class="btn sm" data-sc-preset-text="subtitle">Subtitle</button>
+        <button class="btn sm" data-sc-preset-text="score">Score</button>
+        <button class="btn sm" data-sc-preset-text="badge">Badge</button>
+      </div>
+      <div class="field"><label>Text (supports {{...}})</label><textarea id="sc-el-text" rows="3" placeholder="{{home.name}} vs {{away.name}}">${esc(el.text||'')}</textarea></div>
+      <div class="field"><label>Image / Logo URL</label><input id="sc-el-url" value="${esc(el.url||'')}" placeholder="/assets/logo.png"></div>
+      <div class="sc-hint">Tokens: <code>{{home.name}}</code> <code>{{away.name}}</code> <code>{{home.abbr}}</code> <code>{{away.abbr}}</code> <code>{{scores.home}}</code> <code>{{scores.away}}</code> <code>{{clock}}</code> <code>{{period}}</code> <code>{{custom.key}}</code> <code>{{event.player}}</code> <code>{{event.minute}}</code> <code>{{event.reason}}</code></div>
+    </details>
+    <div class="row wrap" style="margin-top:8px">
+      <button class="btn sm" id="sc-el-dup">Duplicate</button>
+      <button class="btn sm bad" id="sc-el-delete">Delete</button>
+    </div>`;
 }
 function renderCmsCustomVars(){
   const box = $('#cv-list'); if (!box) return;
   const stateKey = JSON.stringify(state.customVars || {});
-  // Mirror remote/Update Live changes, but never overwrite fields being edited.
   if (cvDraftKey !== stateKey && !box.contains(document.activeElement)) {
     cvDraft = normalizeCustomVars(state.customVars || defaultState().customVars);
     cvDraftKey = stateKey;
@@ -8390,59 +8898,113 @@ function renderCmsCustomVars(){
   if (box.contains(document.activeElement)) return;
   const entries = Object.entries(cvDraft);
   box.innerHTML = entries.length ? entries.map(([k, v], i) => `<div class="cv-row" data-cv-row="${i}">
-      <input class="cv-key" data-cv-key="${i}" value="${esc(k)}" placeholder="key (e.g. stadium)" aria-label="Field name">
+      <input class="cv-key" data-cv-key="${i}" value="${esc(k)}" placeholder="key (e.g. runs)" aria-label="Field name">
       <input class="cv-val" data-cv-val="${i}" value="${esc(v)}" placeholder="value" aria-label="Field value">
       <button type="button" class="btn sm bad" data-cv-remove="${i}" title="Remove field">×</button>
-    </div>`).join('') : '<div class="tiny muted">No custom fields yet — add one, for example stadium = Wembley.</div>';
+    </div>`).join('') : '<div class="tiny muted">No custom fields yet — add one (e.g. runs = 142).</div>';
 }
+
 function renderSceneList(){
   const box = $('#sc-saved-list'); if (!box) return;
   const list = studioScenes();
   box.innerHTML = list.length ? list.map((s, i) => `<div class="cms-tpl">
-      <div class="cms-preview"><b>${esc(s.name || 'Scene')}</b><em>${(s.elements || []).length} widgets · ${esc(s.animation || 'fade')}</em></div>
+      <div class="cms-preview"><b>${esc(s.name || 'Scene')}</b><em>${(s.elements || []).length} layers · ${esc((s.canvas?.width)||1920)}×${esc((s.canvas?.height)||1080)}</em></div>
       <strong>${esc(s.name || 'Scene')}</strong><small>Saved scene</small>
       <div class="row wrap">
         <button class="btn sm primary" data-sc-show="${esc(s.id)}">Show on OBS</button>
         <button class="btn sm" data-sc-load="${i}">Load</button>
         <button class="btn sm bad" data-sc-delete="${esc(s.id)}">×</button>
       </div>
-    </div>`).join('') : '<div class="tiny muted">No saved scenes yet. Design one above and press “Save scene”.</div>';
+    </div>`).join('') : '<div class="tiny muted">No saved scenes yet. Design one above and press “Save Scene”.</div>';
+}
+
+function renderLayerTree(){
+  const box = $('#sc-layer-tree'); if (!box) return;
+  const els = (ggDraft.elements || []).slice().sort((a,b)=>(b.z||0)-(a.z||0)); // top to bottom
+  if (!els.length){ box.innerHTML = '<div class="tiny muted">No layers yet.</div>'; return; }
+  box.innerHTML = els.map((el)=>{
+    const i = (ggDraft.elements||[]).findIndex(x=>x.id===el.id);
+    const sel = i===ggSelected;
+    return `<div class="sc-layer-row${sel?' selected':''}" data-layer-idx="${i}">
+      <button class="sc-layer-eye" data-layer-toggle="hidden" data-layer-idx="${i}" title="Show/Hide">${el.hidden?'🙈':'👁'}</button>
+      <button class="sc-layer-lock" data-layer-toggle="locked" data-layer-idx="${i}" title="Lock/Unlock">${el.locked?'🔒':'🔓'}</button>
+      <span class="sc-layer-name" data-layer-select="${i}" title="Select">${esc(el.name || el.type || 'Layer')}</span>
+      <span class="sc-layer-z">${esc(el.z??i+1)}</span>
+      <button class="sc-layer-btn" data-layer-move="up" data-layer-idx="${i}" title="Bring forward">▲</button>
+      <button class="sc-layer-btn" data-layer-move="down" data-layer-idx="${i}" title="Send back">▼</button>
+      <button class="sc-layer-btn" data-layer-dup="${i}" title="Duplicate">⎘</button>
+      <button class="sc-layer-btn bad" data-layer-del="${i}" title="Delete">×</button>
+    </div>`;
+  }).join('');
+}
+
+function renderSlotOverrides(){
+  const box = $('#sc-slot-overrides'); if (!box) return;
+  const scenes = studioScenes();
+  const ov = normalizeSlotOverrides(state.slotOverrides);
+  const slots = [
+    {k:'scorebug', label: slotLabel('scorebug') || 'Scorebug'},
+    {k:'goal', label: slotLabel('goal') || 'Goal'},
+    {k:'card', label: slotLabel('card') || 'Card'},
+    {k:'sub', label: slotLabel('sub') || 'Sub'},
+    {k:'lowerThird', label: slotLabel('lowerThird') || 'Lower Third'},
+    {k:'stats', label: 'Stats'},
+  ];
+  box.innerHTML = slots.map(s=>{
+    const opts = `<option value="">Built-in Default</option>` + scenes.map(sc=>`<option value="${esc(sc.id)}"${ov[s.k]===sc.id?' selected':''}>${esc(sc.name||sc.id)}</option>`).join('');
+    return `<div class="field"><label>${esc(s.label)} slot</label><select data-slot-override="${esc(s.k)}">${opts}</select></div>`;
+  }).join('');
+}
+
+function renderCustomLabels(){
+  const labels = normalizeCustomLabels(state.customLabels);
+  const set=(id,v)=>{ const el=$('#'+id); if(el && document.activeElement!==el) el.value=v; };
+  set('lbl-scorebug', labels.scorebug); set('lbl-goal', labels.goal); set('lbl-card', labels.card); set('lbl-sub', labels.sub); set('lbl-lowerThird', labels.lowerThird);
 }
 
 function footballStarterScene(){
-  return { name:'Matchday Pre-Match Intro', background:'rgba(7,11,20,.96)', animation:'fade', animationMs:700, elements:[
-    { id:'el1', type:'shape', label:'Backdrop', content:'', x:0, y:0, w:100, h:100, fontSize:24, color:'#ffffff', bg:'linear-gradient(135deg, rgba(8,14,28,.98), rgba(15,23,42,.92))', radius:0, opacity:100, anim:'fade', url:'' },
-    { id:'el2', type:'heading', label:'Match', content:'{{home.name}} vs {{away.name}}', x:10, y:34, w:80, h:14, fontSize:84, color:'#f8fafc', bg:'transparent', radius:0, opacity:100, anim:'slide-up', url:'' },
-    { id:'el3', type:'text', label:'Kick-off', content:'Kick-off {{custom.kickoff}} · {{custom.stadium}}', x:10, y:52, w:80, h:8, fontSize:38, color:'#93c5fd', bg:'transparent', radius:0, opacity:100, anim:'fade', url:'' },
-    { id:'el4', type:'ticker', label:'Tag', content:'MATCHDAY LIVE • {{home.name}} vs {{away.name}} • {{custom.title}}', x:0, y:88, w:100, h:12, fontSize:30, color:'#06101e', bg:'#38bdf8', radius:0, opacity:100, anim:'slide-up', url:'' },
-  ]};
+  return {
+    name:'Football Lower Third',
+    canvas:{ width:1200, height:180, bg:'transparent', anchor:'bottom-center' },
+    elements:[
+      { id:makeSceneId(), name:'Bar', type:'rect', x:0,y:40,w:1200,h:120,z:1, bg:'#0b1220', color:'#fff', radius:10, opacity:0.96, borderWidth:0, borderColor:'#38bdf8', shadow:true, anim:'slide-up', text:'', url:'', fontSize:32,fontWeight:700,textAlign:'left' },
+      { id:makeSceneId(), name:'Accent', type:'rect', x:0,y:40,w:18,h:120,z:2, bg:'#38bdf8', color:'#fff', radius:10, opacity:1, anim:'slide-up', text:'', url:'', fontSize:32,fontWeight:700,textAlign:'left' },
+      { id:makeSceneId(), name:'Title', type:'title', x:40,y:58,w:800,h:54,z:3, bg:'transparent', color:'#ffffff', radius:0, opacity:1, anim:'fade', text:'{{event.player}}', url:'', fontSize:44,fontWeight:800,textAlign:'left' },
+      { id:makeSceneId(), name:'Sub', type:'text', x:40,y:112,w:800,h:36,z:4, bg:'transparent', color:'#93c5fd', radius:0, opacity:1, anim:'fade', text:'{{home.name}} vs {{away.name}} · {{clock}}', url:'', fontSize:24,fontWeight:600,textAlign:'left' },
+      { id:makeSceneId(), name:'Badge', type:'badge', x:980,y:70,w:180,h:60,z:5, bg:'#38bdf8', color:'#06101e', radius:8, opacity:1, anim:'pop', text:'{{period}}', url:'', fontSize:28,fontWeight:900,textAlign:'center' }
+    ]
+  };
 }
 
-function ggFormToDraft(){
-  ggDraft.name = $('#gg-name')?.value?.trim() || ggDraft.name || 'Studio scene';
-  ggDraft.background = $('#gg-bg')?.value || '#070b14';
-  ggDraft.animation = $('#gg-anim')?.value || 'fade';
-  ggDraft.animationMs = scNum($('#gg-duration')?.value, 700, 200, 4000);
-}
-function loadSceneDraft(d, selectFirst){
+function loadSceneDraft(d, selectFirst, opts = {}){
   d = d || {};
-  ggDraft = normalizeStudioScene(d) || { id:makeSceneId(), name:'Studio scene', background:'#070b14', animation:'fade', animationMs:700, elements:[] };
-  ggSelected = (selectFirst && ggDraft.elements.length) ? 0 : null;
-  const set = (id, val) => { const el = $('#' + id); if (el) el.value = val; };
-  set('gg-name', ggDraft.name); set('gg-bg', ggDraft.background); set('gg-anim', ggDraft.animation); set('gg-duration', ggDraft.animationMs);
-  renderSceneCanvas(); renderSceneInspector(); renderSceneList();
+  ggDraft = normalizeStudioScene(d) || normalizeStudioScene({ id:makeSceneId(), name:'Studio scene', canvas:{width:1920,height:1080,bg:'transparent',anchor:'center'}, elements:[] });
+  studioDraft = ggDraft;
+  ggSelected = (selectFirst && ggDraft.elements.length) ? (ggDraft.elements.length - 1) : (opts.keepSelection ? ggSelected : null);
+  if (ggSelected != null && !ggDraft.elements[ggSelected]) ggSelected = null;
+  const set = (id, val) => { const el = $('#' + id); if (el && document.activeElement !== el) el.value = String(val); };
+  set('sc-name', ggDraft.name);
+  set('sc-cw', ggDraft.canvas.width); set('sc-ch', ggDraft.canvas.height);
+  set('sc-bg', ggDraft.canvas.bg || 'transparent'); set('sc-anchor', ggDraft.canvas.anchor || 'center');
+  renderSceneCanvas(); renderSceneInspector(); renderSceneList(); renderLayerTree();
+  if (!opts.keepHistory) resetStudioHistory();
+  if (opts.forceFit) fitScenePreview(true);
+  else fitScenePreview(false);
+  updateStudioStatusBar();
 }
 function triggerStudioScene(){
   ggFormToDraft();
   if (!ggDraft.id) ggDraft.id = makeSceneId();
   const scene = normalizeStudioScene(ggDraft);
+  // Explicit operator action: publish to OBS as ad-hoc active scene
   sync.update({ activeStudioScene: scene });
   const s = $('#cms-template-status'); if (s) s.textContent = `“${scene.name}” is live on OBS.`;
+  setTimeout(updateStudioStatusBar, 0);
 }
 function hideStudioScene(){
   sync.update({ activeStudioScene:null });
-  const g=$('#layer-grid'); if(g) g.innerHTML='';
   const s=$('#cms-template-status'); if(s) s.textContent='Scene hidden from OBS.';
+  setTimeout(updateStudioStatusBar, 0);
 }
 function saveStudioScene(){
   ggFormToDraft();
@@ -8450,18 +9012,18 @@ function saveStudioScene(){
   const scene = normalizeStudioScene(ggDraft);
   sync.update({ studioScenes:[...studioScenes().filter(s => s.id !== scene.id), scene] });
   const s = $('#cms-template-status'); if (s) s.textContent = `Saved “${scene.name}”.`;
-  renderSceneList();
+  renderSceneList(); renderSlotOverrides();
 }
 function exportScene(){
   ggFormToDraft();
   const scene = normalizeStudioScene(ggDraft);
-  const data = JSON.stringify({ kind:'studioScene', version:1, scene }, null, 2);
+  const data = JSON.stringify({ kind:'studioScene', version:2, scene }, null, 2);
   try {
     const blob = new Blob([data], { type:'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'pitchcast-scene.json'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    const s = $('#cms-template-status'); if (s) s.textContent = 'Scene layout downloaded.';
-  } catch (err) { const s = $('#cms-template-status'); if (s) s.textContent = `Download failed: ${err.message}`; }
+    const s = $('#cms-template-status'); if (s) s.textContent = 'Scene exported.';
+  } catch (err) { const s = $('#cms-template-status'); if (s) s.textContent = `Export failed: ${err.message}`; }
 }
 async function importSceneFile(file){
   if (!file) return;
@@ -8469,9 +9031,9 @@ async function importSceneFile(file){
   try {
     const parsed = JSON.parse(await file.text());
     const scene = parsed && parsed.kind === 'studioScene' && isObj(parsed.scene) ? parsed.scene : parsed;
-    if (!isObj(scene)) throw new Error('Not a scene layout');
+    if (!isObj(scene)) throw new Error('Not a scene file');
     loadSceneDraft(normalizeStudioScene(scene), true);
-    if (status) status.textContent = 'Scene imported — press Show on OBS when ready.';
+    if (status) status.textContent = 'Scene imported into draft — press Save Scene or Show on OBS.';
   } catch (err) { if (status) status.textContent = `Import failed: ${err.message}`; }
 }
 
@@ -8574,7 +9136,171 @@ async function uploadCmsAsset(){
     if(status) status.textContent=`Uploaded ${data.name||file.name}. Assign it to a card, graphic or channel logo below.`;
   }catch(err){ if(status) status.textContent=`Upload failed: ${err.message}`; }
 }
+function addSceneElement(type, opts = {}){
+  ggFormToDraft();
+  const els = ggDraft.elements || (ggDraft.elements = []);
+  const z = (els.reduce((m,e)=>Math.max(m, Number(e.z)||0), 0) || 0) + 1;
+  const base = { id: makeSceneId(), name: `${type} ${z}`, type, x: 80 + (els.length*20)%200, y: 80 + (els.length*20)%120, w: 320, h: 100, z, hidden:false, locked:false, opacity:1, text:'', url:'', bg:'transparent', color:'#ffffff', fontSize:32, fontWeight:700, textAlign:'left', radius:0, borderWidth:0, borderColor:'#38bdf8', shadow:false, anim:'fade' };
+  if (type==='rect' || type==='shape'){ base.bg='#1e293b'; base.text=''; base.w=400; base.h=160; base.radius=8; }
+  if (type==='title' || type==='heading'){ base.text='{{home.name}} vs {{away.name}}'; base.fontSize=64; base.fontWeight=800; base.w=900; base.h=90; }
+  if (type==='text'){ base.text='Sample text'; base.fontSize=32; base.w=500; base.h=70; }
+  if (type==='badge'){ base.text='LIVE'; base.bg='#38bdf8'; base.color='#06101e'; base.fontWeight=900; base.textAlign='center'; base.w=180; base.h=64; base.radius=8; }
+  if (type==='image' || type==='logo'){ base.bg='transparent'; base.w=180; base.h=180; base.url=''; base.text=''; }
+  if (type==='line'){ base.bg='#38bdf8'; base.w=600; base.h=6; base.radius=0; }
+  Object.assign(base, opts);
+  const el = normalizeSceneElement(base, els.length);
+  els.push(el);
+  ggSelected = els.length - 1;
+  renderSceneCanvas(); renderSceneInspector();
+  updateStudioStatusBar();
+  studioHistorySnapshot();
+}
+
+function updateSelectedFromInspector(){
+  const el = selectedEl(); if (!el) return;
+  const get=(id)=>$('#'+id);
+  const val=(id)=>get(id)?.value;
+  if (get('sc-el-name')) el.name = String(val('sc-el-name')||el.name).slice(0,60);
+  if (get('sc-el-text')) el.text = String(val('sc-el-text')||'').slice(0,400);
+  if (get('sc-el-url')) el.url = String(val('sc-el-url')||'').slice(0,1000);
+  if (get('sc-el-x')) el.x = Number(val('sc-el-x'))||0;
+  if (get('sc-el-y')) el.y = Number(val('sc-el-y'))||0;
+  if (get('sc-el-w')) el.w = Number(val('sc-el-w'))||el.w;
+  if (get('sc-el-h')) el.h = Number(val('sc-el-h'))||el.h;
+  if (get('sc-el-opacity')) el.opacity = Math.max(0, Math.min(1, Number(val('sc-el-opacity'))));
+  if (get('sc-el-z')) el.z = Math.max(0, Math.floor(Number(val('sc-el-z'))||0));
+  if (get('sc-el-bg')) el.bg = String(val('sc-el-bg')||'transparent').slice(0,60);
+  if (get('sc-el-color')) el.color = String(val('sc-el-color')||'#ffffff').slice(0,60);
+  if (get('sc-el-fs')) el.fontSize = Math.max(8, Math.min(240, Number(val('sc-el-fs'))||32));
+  if (get('sc-el-fw')) el.fontWeight = Math.max(100, Math.min(900, Number(val('sc-el-fw'))||700));
+  if (get('sc-el-align')) el.textAlign = val('sc-el-align')||'left';
+  if (get('sc-el-radius')) el.radius = Math.max(0, Math.min(200, Number(val('sc-el-radius'))||0));
+  if (get('sc-el-bw')) el.borderWidth = Math.max(0, Math.min(40, Number(val('sc-el-bw'))||0));
+  if (get('sc-el-bc')) el.borderColor = String(val('sc-el-bc')||'#38bdf8').slice(0,60);
+  if (get('sc-el-shadow')) el.shadow = !!get('sc-el-shadow').checked;
+  if (get('sc-el-anim')) el.anim = val('sc-el-anim')||'fade';
+  clampElToCanvas(el);
+}
+
+function alignSelected(mode){
+  const el = selectedEl(); if (!el || el.locked) return;
+  const cw = ggDraft.canvas?.width || 1920; const ch = ggDraft.canvas?.height || 1080;
+  if (mode==='left') el.x = 0;
+  if (mode==='centerH') el.x = Math.round((cw - el.w)/2);
+  if (mode==='right') el.x = Math.round(cw - el.w);
+  if (mode==='top') el.y = 0;
+  if (mode==='centerV') el.y = Math.round((ch - el.h)/2);
+  if (mode==='bottom') el.y = Math.round(ch - el.h);
+  clampElToCanvas(el);
+  renderSceneCanvas(); renderSceneInspector();
+  updateStudioStatusBar();
+  studioHistorySnapshot();
+}
+function distributeSelected(axis){
+  // Distribute selected + all unlocked? If only one selected, distribute all visible unlocked layers.
+  const els = (ggDraft.elements||[]).filter(e=>!e.hidden && !e.locked);
+  if (els.length < 3) return;
+  const sorted = els.slice().sort((a,b)=> axis==='h' ? (a.x - b.x) : (a.y - b.y));
+  if (axis === 'h') {
+    const left = sorted[0].x;
+    const right = sorted[sorted.length-1].x + sorted[sorted.length-1].w;
+    const totalW = sorted.reduce((s,e)=>s+e.w,0);
+    const gap = (right - left - totalW) / (sorted.length - 1);
+    let x = left;
+    for (const el of sorted){ el.x = Math.round(x); x += el.w + gap; clampElToCanvas(el); }
+  } else {
+    const top = sorted[0].y;
+    const bottom = sorted[sorted.length-1].y + sorted[sorted.length-1].h;
+    const totalH = sorted.reduce((s,e)=>s+e.h,0);
+    const gap = (bottom - top - totalH) / (sorted.length - 1);
+    let y = top;
+    for (const el of sorted){ el.y = Math.round(y); y += el.h + gap; clampElToCanvas(el); }
+  }
+  renderSceneCanvas(); renderSceneInspector(); updateStudioStatusBar(); studioHistorySnapshot();
+}
+
+function nudgeZ(dir){
+  const el = selectedEl(); if(!el) return;
+  const els = ggDraft.elements || [];
+  const sorted = els.slice().sort((a,b)=>(a.z||0)-(b.z||0));
+  const pos = sorted.findIndex(x=>x.id===el.id);
+  const swapWith = dir>0 ? pos+1 : pos-1;
+  if (swapWith < 0 || swapWith >= sorted.length) { el.z = (el.z||0) + dir; }
+  else { const tmp = sorted[pos].z; sorted[pos].z = sorted[swapWith].z; sorted[swapWith].z = tmp; }
+  sorted.sort((a,b)=>(a.z||0)-(b.z||0)).forEach((x,i)=>x.z=i+1);
+  renderSceneCanvas(); renderSceneInspector();
+  studioHistorySnapshot();
+}
+
+function duplicateSelected(){
+  const el = selectedEl(); if(!el) return;
+  const copy = normalizeSceneElement({ ...el, id: makeSceneId(), name: (el.name||'Layer')+' copy', x: (el.x||0)+16, y: (el.y||0)+16, z: (ggDraft.elements.length||0)+1 }, ggDraft.elements.length);
+  ggDraft.elements.push(copy);
+  ggSelected = ggDraft.elements.length-1;
+  renderSceneCanvas(); renderSceneInspector();
+  updateStudioStatusBar();
+  studioHistorySnapshot();
+}
+function deleteSelected(){
+  if (ggSelected==null) return;
+  const el = ggDraft.elements[ggSelected];
+  if (el && el.locked) return;
+  ggDraft.elements.splice(ggSelected,1);
+  ggSelected = null;
+  renderSceneCanvas(); renderSceneInspector();
+  updateStudioStatusBar();
+  studioHistorySnapshot();
+}
+
+function exportFullPack(){
+  ggFormToDraft();
+  const pack = {
+    kind:'pitchcastStudioPack', version:1,
+    sportProfile: String(state.sportProfile||'football'),
+    customVars: normalizeCustomVars(state.customVars||{}),
+    customLabels: normalizeCustomLabels(state.customLabels||{}),
+    studioScenes: studioScenes().map(s=>normalizeStudioScene(s)).filter(Boolean),
+    slotOverrides: normalizeSlotOverrides(state.slotOverrides||{}),
+  };
+  try {
+    const blob = new Blob([JSON.stringify(pack,null,2)], {type:'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'pitchcast-studio-pack.json'; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+    const s=$('#sc-pack-status'); if(s) s.textContent='Pack exported.';
+  } catch(err){ const s=$('#sc-pack-status'); if(s) s.textContent=`Export failed: ${err.message}`; }
+}
+async function importFullPack(file){
+  if(!file) return;
+  const status=$('#sc-pack-status');
+  try{
+    const parsed = JSON.parse(await file.text());
+    const pack = isObj(parsed) ? parsed : null;
+    if(!pack) throw new Error('Invalid pack file');
+    const patch = {};
+    if (typeof pack.sportProfile==='string') patch.sportProfile = pack.sportProfile.slice(0,60) || 'football';
+    if (isObj(pack.customVars)) patch.customVars = normalizeCustomVars(pack.customVars);
+    if (isObj(pack.customLabels)) patch.customLabels = normalizeCustomLabels(pack.customLabels);
+    if (Array.isArray(pack.studioScenes)) patch.studioScenes = pack.studioScenes.map(normalizeStudioScene).filter(Boolean).slice(0,40);
+    if (isObj(pack.slotOverrides)) patch.slotOverrides = normalizeSlotOverrides(pack.slotOverrides);
+    if (!Object.keys(patch).length) throw new Error('No pack fields found');
+    sync.update(patch);
+    if(status) status.textContent='Pack imported and synced.';
+    // refresh local UI
+    setTimeout(()=>{ renderSlotOverrides(); renderCustomLabels(); renderCmsCustomVars(); renderSceneList(); }, 50);
+  }catch(err){ if(status) status.textContent=`Import failed: ${err.message}`; }
+}
+
+function setActiveTab(tabName){
+  $$('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab === tabName));
+  $$('.tab-pane').forEach(p=>p.classList.toggle('active', p.dataset.pane === tabName));
+  document.body.classList.toggle('studio-mode-active', tabName === 'studio');
+  if (tabName === 'studio') {
+    setTimeout(()=>{ fitScenePreview(true); renderSlotOverrides(); renderCustomLabels(); updateStudioStatusBar(); }, 0);
+  }
+}
+
 function wireVisualCms(){
+  // keep existing asset/card/template wiring
   $('#cms-asset-upload')?.addEventListener('click',uploadCmsAsset);
   $('#cms-asset-refresh')?.addEventListener('click',refreshAssetUrls);
   $('#cms-asset-library')?.addEventListener('click',e=>{
@@ -8582,14 +9308,11 @@ function wireVisualCms(){
     const url=b.dataset.cmsUrl||'';
     if(b.dataset.cmsAssign==='channel'){
       assignAssetUrl('competitionLogo',url);
-      const s=$('#cms-asset-status'); if(s) s.textContent='Channel logo set. It now appears in the Live and Highlight wipes.';
+      const s=$('#cms-asset-status'); if(s) s.textContent='Channel logo set.';
     } else if(b.dataset.cmsAssign==='card'){
       const sel=$('#cms-card-logo'); if(sel) sel.value=url; renderCmsCardPreview();
     } else if(b.dataset.cmsAssign==='grid'){
-      ggFormToDraft();
-      const el=gridDefault('image',ggDraft.elements.length);
-      el.url=url; ggDraft.elements.push(el); ggSelected=ggDraft.elements.length-1;
-      renderGcEditor(); renderGgElementEditor();
+      addSceneElement('image'); const el=selectedEl(); if(el){ el.url=url; renderSceneCanvas(); renderSceneInspector(); }
     }
   });
   ['cms-card-tag','cms-card-title','cms-card-sub','cms-card-logo','cms-card-color','cms-card-bg','cms-card-style'].forEach(id=>{
@@ -8600,147 +9323,307 @@ function wireVisualCms(){
   $('#cms-card-trigger')?.addEventListener('click',triggerCmsCard);
   $('#cms-card-clear')?.addEventListener('click',clearCmsCardForm);
 
-  /* ---- Freeform Scene Builder wiring ---- */
-  $$('[data-gg-add]').forEach(b=>b.onclick=()=>{
-    ggFormToDraft();
-    const el=gridDefault(b.dataset.ggAdd,ggDraft.elements.length);
-    ggDraft.elements.push(el); ggSelected=ggDraft.elements.length-1;
-    renderSceneCanvas(); renderSceneInspector();
-  });
-  $('#gg-sample-football')?.addEventListener('click',()=>loadSceneDraft(footballStarterScene(),true));
-  $('#gg-clear')?.addEventListener('click',()=>loadSceneDraft({name:$('#gg-name')?.value||'',background:$('#gg-bg')?.value||'#070b14',animation:$('#gg-anim')?.value||'fade',animationMs:Number($('#gg-duration')?.value)||700,elements:[]}));
-  $('#gg-save')?.addEventListener('click',saveStudioScene);
-  $('#gg-trigger')?.addEventListener('click',triggerStudioScene);
+  /* ---- Scene Builder wiring ---- */
+  $$('#'+ 'sc-add-dummy').forEach(()=>{}); // no-op
+  $$('[data-sc-add]').forEach(b=>b.addEventListener('click',()=>addSceneElement(b.dataset.scAdd)));
+  $('#sc-save')?.addEventListener('click',saveStudioScene);
+  $('#sc-show')?.addEventListener('click',triggerStudioScene);
   $('#sc-hide')?.addEventListener('click',hideStudioScene);
   $('#sc-export')?.addEventListener('click',exportScene);
   $('#sc-import-file')?.addEventListener('change',e=>{ importSceneFile(e.target.files?.[0]); e.target.value=''; });
+  $('#sc-preset')?.addEventListener('change',e=>{
+    const v=e.target.value; if(!v) return;
+    const [w,h]=v.split('x').map(Number);
+    if($('#sc-cw')) $('#sc-cw').value=String(w); if($('#sc-ch')) $('#sc-ch').value=String(h);
+    ggFormToDraft(); renderSceneCanvas();
+  });
+  ['sc-name','sc-cw','sc-ch','sc-bg','sc-anchor'].forEach(id=>{
+    $('#'+id)?.addEventListener('change',()=>{ ggFormToDraft(); renderSceneCanvas(); });
+  });
+  $('#sc-snap')?.addEventListener('change',e=>{ scSnap = !!e.target.checked; });
 
+  // top bar actions
+  $('#sc-back-match')?.addEventListener('click', ()=> setActiveTab('match'));
+  $('#sc-undo')?.addEventListener('click', studioUndo);
+  $('#sc-redo')?.addEventListener('click', studioRedo);
+  $('#sc-zoom-in')?.addEventListener('click', ()=> zoomStudioBy(1.15));
+  $('#sc-zoom-out')?.addEventListener('click', ()=> zoomStudioBy(1/1.15));
+  $('#sc-zoom-fit')?.addEventListener('click', ()=> fitScenePreview(true));
+  $('#sc-dist-h')?.addEventListener('click', ()=> distributeSelected('h'));
+  $('#sc-dist-v')?.addEventListener('click', ()=> distributeSelected('v'));
+  $('#sc-grid-toggle')?.addEventListener('change', e=>{
+    const vp = $('#sc-viewport'); const cv = $('#sc-canvas');
+    if (vp) vp.classList.toggle('show-grid', !!e.target.checked);
+    if (cv) cv.classList.toggle('hide-grid', !e.target.checked);
+  });
+  // default grid on
+  { const vp=$('#sc-viewport'); const cv=$('#sc-canvas'); const tog=$('#sc-grid-toggle'); if(tog) tog.checked = true; if(vp) vp.classList.add('show-grid'); if(cv) cv.classList.remove('hide-grid'); }
+
+  // Studio keyboard shortcuts (only when Visual CMS is active)
+  document.addEventListener('keydown', (e)=>{
+    if (IS_OBS || IS_PHONE) return;
+    const inStudio = document.body.classList.contains('studio-mode-active');
+    if (!inStudio) return;
+    if (e.target && e.target.closest && e.target.closest(HOTKEY_GUARD)) return;
+
+    const k = String(e.key || '').toLowerCase();
+    const meta = e.ctrlKey || e.metaKey;
+
+    // Space = pan mode
+    if (e.code === 'Space') {
+      e.preventDefault();
+      scSpaceDown = true;
+      $('#sc-viewport')?.classList.add('panning');
+      return;
+    }
+
+    // Undo / Redo
+    if (meta && k === 'z' && !e.shiftKey) { e.preventDefault(); studioUndo(); return; }
+    if (meta && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); studioRedo(); return; }
+
+    const el = selectedEl();
+    // Duplicate
+    if (meta && k === 'd') { e.preventDefault(); if (el) duplicateSelected(); return; }
+
+    // Delete
+    if ((e.key === 'Delete' || e.key === 'Backspace') && el) {
+      e.preventDefault(); deleteSelected(); return;
+    }
+
+    // Nudge / z-order
+    const step = e.shiftKey ? 10 : 1;
+    if (e.key === 'ArrowLeft' && el && !el.locked) { e.preventDefault(); el.x -= step; clampElToCanvas(el); renderSceneCanvas(); syncInspectorFromSelection(); updateStudioStatusBar(); studioHistorySnapshot(); return; }
+    if (e.key === 'ArrowRight' && el && !el.locked) { e.preventDefault(); el.x += step; clampElToCanvas(el); renderSceneCanvas(); syncInspectorFromSelection(); updateStudioStatusBar(); studioHistorySnapshot(); return; }
+    if (e.key === 'ArrowUp' && el && !el.locked) { e.preventDefault(); el.y -= step; clampElToCanvas(el); renderSceneCanvas(); syncInspectorFromSelection(); updateStudioStatusBar(); studioHistorySnapshot(); return; }
+    if (e.key === 'ArrowDown' && el && !el.locked) { e.preventDefault(); el.y += step; clampElToCanvas(el); renderSceneCanvas(); syncInspectorFromSelection(); updateStudioStatusBar(); studioHistorySnapshot(); return; }
+
+    // Z-order
+    if (e.key === ']' && el) { e.preventDefault(); nudgeZ(1); return; }
+    if (e.key === '[' && el) { e.preventDefault(); nudgeZ(-1); return; }
+
+    if (e.key === 'Escape') { ggSelected = null; renderSceneCanvas(); renderSceneInspector(); return; }
+  });
+  document.addEventListener('keyup', (e)=>{
+    if (e.code === 'Space') { scSpaceDown = false; if (!scPanning) $('#sc-viewport')?.classList.remove('panning'); }
+  });
+
+  // alignment toolbar
+  $$('[data-align]').forEach(btn=>btn.addEventListener('click',()=> alignSelected(btn.dataset.align)));
+  // inspector align buttons handled via event delegation below
+
+  // viewport zoom (Ctrl/Cmd + wheel) and pan (Space+drag / middle mouse)
+  const viewport = $('#sc-viewport');
+  viewport?.addEventListener('wheel', (e)=>{
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.1 : (1/1.1);
+    zoomStudioBy(factor, e);
+  }, { passive:false });
+
+  viewport?.addEventListener('pointerdown', (e)=>{
+    const isMiddle = e.button === 1;
+    const isSpacePan = scSpaceDown && e.button === 0;
+    if (!isMiddle && !isSpacePan) return;
+    // allow middle-mouse pan even over elements
+    e.preventDefault();
+    scPanning = { startX:e.clientX, startY:e.clientY, panX:scPan.x, panY:scPan.y };
+    viewport.classList.add('panning','active');
+    viewport.setPointerCapture?.(e.pointerId);
+  });
+  viewport?.addEventListener('pointermove', (e)=>{
+    if (!scPanning) return;
+    scPan.x = scPanning.panX + (e.clientX - scPanning.startX);
+    scPan.y = scPanning.panY + (e.clientY - scPanning.startY);
+    fitScenePreview(false);
+  });
+  const endPan = ()=>{ if(!scPanning) return; scPanning=null; viewport?.classList.remove('active'); if(!scSpaceDown) viewport?.classList.remove('panning'); };
+  viewport?.addEventListener('pointerup', endPan);
+  viewport?.addEventListener('pointercancel', endPan);
+  viewport?.addEventListener('lostpointercapture', endPan);
+
+  // canvas drag / resize
   const canvas=$('#sc-canvas');
   canvas?.addEventListener('pointerdown',e=>{
-    if(e.target.closest('[data-sc-action]')) return;
-    const node=e.target.closest('.sc-el'); if(!node) return;
-    const idx=Number(node.dataset.scIdx);
-    if(!Number.isFinite(idx)||!ggDraft.elements?.[idx]) return;
-    ggSelected=idx;
-    const handle=e.target.closest('[data-sc-resize]');
-    scDrag={idx,mode:handle?'resize':'move'};
-    scIsDragging=true;
-    e.preventDefault();
+    const handle = e.target.closest('.sc-handle');
+    const node = e.target.closest('.sc-el');
+    if(!node) { ggSelected=null; renderSceneCanvas(); renderSceneInspector(); return; }
+    const idx = Number(node.dataset.scIdx);
+    if(!Number.isFinite(idx) || !ggDraft.elements?.[idx]) return;
+    ggSelected = idx; renderSceneInspector(); renderLayerTree();
+    const el = ggDraft.elements[idx];
+    if (el.locked) return;
+    scIsDragging = true;
+    const scale = scCanvasScale();
+    const startX = e.clientX, startY = e.clientY;
+    const orig = { x:el.x, y:el.y, w:el.w, h:el.h };
+    const mode = handle ? handle.dataset.handle : 'move';
+    scDrag = { idx, mode, startX, startY, orig, scale };
     node.setPointerCapture?.(e.pointerId);
-    canvas.querySelectorAll('.sc-el').forEach((n,j)=>n.classList.toggle('selected',j===idx));
-    renderSceneInspector();
+    e.preventDefault();
   });
   canvas?.addEventListener('pointermove',e=>{
     if(!scDrag) return;
-    const el=ggDraft.elements?.[scDrag.idx]; if(!el) return;
-    const rect=canvas.getBoundingClientRect(); if(!rect.width||!rect.height) return;
-    const px=((e.clientX-rect.left)/rect.width)*100;
-    const py=((e.clientY-rect.top)/rect.height)*100;
-    if(scDrag.mode==='move'){
-      el.x=Math.max(0,Math.min(100-el.w,px-el.w/2));
-      el.y=Math.max(0,Math.min(100-el.h,py-el.h/2));
-    } else {
-      el.w=Math.max(4,Math.min(100-el.x,px-el.x));
-      el.h=Math.max(3,Math.min(100-el.y,py-el.y));
-    }
-    const node=canvas.querySelector(`.sc-el[data-sc-idx="${scDrag.idx}"]`);
-    if(node){ node.style.left=el.x+'%'; node.style.top=el.y+'%'; node.style.width=el.w+'%'; node.style.height=el.h+'%'; }
+    const el = ggDraft.elements?.[scDrag.idx]; if(!el) return;
+    const dx = (e.clientX - scDrag.startX) / scDrag.scale;
+    const dy = (e.clientY - scDrag.startY) / scDrag.scale;
+    const snap = (v)=> scSnap ? Math.round(v/10)*10 : Math.round(v);
+    const m = scDrag.mode;
+    let {x,y,w,h} = scDrag.orig;
+    if (m==='move'){ x = snap(scDrag.orig.x + dx); y = snap(scDrag.orig.y + dy); }
+    if (m.includes('e')) w = snap(scDrag.orig.w + dx);
+    if (m.includes('s')) h = snap(scDrag.orig.h + dy);
+    if (m.includes('w')) { x = snap(scDrag.orig.x + dx); w = snap(scDrag.orig.w - dx); }
+    if (m.includes('n')) { y = snap(scDrag.orig.y + dy); h = snap(scDrag.orig.h - dy); }
+    el.x=x; el.y=y; el.w=Math.max(4,w); el.h=Math.max(2,h);
+    clampElToCanvas(el);
+    // live DOM update (no re-render)
+    const node = canvas.querySelector(`.sc-el[data-sc-idx="${scDrag.idx}"]`);
+    if (node){ node.style.left=el.x+'px'; node.style.top=el.y+'px'; node.style.width=el.w+'px'; node.style.height=el.h+'px'; }
+    // center guides
+    const cw = ggDraft.canvas?.width||1920, ch = ggDraft.canvas?.height||1080;
+    const gv = $('#sc-guide-v'), gh = $('#sc-guide-h');
+    const cx = el.x + el.w/2, cy = el.y + el.h/2;
+    if (gv) gv.style.display = Math.abs(cx - cw/2) < 8 ? 'block':'none';
+    if (gh) gh.style.display = Math.abs(cy - ch/2) < 8 ? 'block':'none';
+    if (gv) gv.style.left = (cw/2)+'px';
+    if (gh) gh.style.top = (ch/2)+'px';
+    syncInspectorFromSelection();
   });
-  const endSceneDrag=()=>{ if(!scDrag) return; scDrag=null; scIsDragging=false; renderSceneInspector(); };
-  canvas?.addEventListener('pointerup',endSceneDrag);
-  canvas?.addEventListener('pointercancel',endSceneDrag);
-  canvas?.addEventListener('click',e=>{
-    const btn=e.target.closest?.('[data-sc-action]'); if(!btn||scDrag) return;
-    e.stopPropagation();
-    const idx=Number(btn.dataset.scIdx), action=btn.dataset.scAction;
-    const els=ggDraft.elements||[];
-    if(idx<0||idx>=els.length) return;
-    if(action==='delete'){ els.splice(idx,1); ggSelected=null; }
-    else if(action==='forward'&&idx<els.length-1){ [els[idx],els[idx+1]]=[els[idx+1],els[idx]]; ggSelected=idx+1; }
-    else if(action==='back'&&idx>0){ [els[idx],els[idx-1]]=[els[idx-1],els[idx]]; ggSelected=idx-1; }
-    renderSceneCanvas(); renderSceneInspector();
-  });
+  const endDrag = ()=>{ if(!scDrag) return; scDrag=null; scIsDragging=false; const gv=$('#sc-guide-v'), gh=$('#sc-guide-h'); if(gv) gv.style.display='none'; if(gh) gh.style.display='none'; renderLayerTree(); updateStudioStatusBar(); studioHistorySnapshot(); };
+  canvas?.addEventListener('pointerup',endDrag);
+  canvas?.addEventListener('pointercancel',endDrag);
+  canvas?.addEventListener('lostpointercapture',endDrag);
 
+  // inspector events
+  $('#sc-inspector')?.addEventListener('input',e=>{
+    if(!selectedEl()) return;
+    // color pickers mirror into text inputs
+    if (e.target.id === 'sc-el-bg-picker') { const t=$('#sc-el-bg'); if(t) t.value = e.target.value; }
+    if (e.target.id === 'sc-el-color-picker') { const t=$('#sc-el-color'); if(t) t.value = e.target.value; }
+    if (e.target.id === 'sc-el-bc-picker') { const t=$('#sc-el-bc'); if(t) t.value = e.target.value; }
+    updateSelectedFromInspector();
+    // lightweight live update for selected node
+    const node = canvas?.querySelector(`.sc-el[data-sc-idx="${ggSelected}"]`);
+    const el = selectedEl();
+    if (node && el && !['sc-el-text','sc-el-name'].includes(e.target.id)){
+      node.style.left=el.x+'px'; node.style.top=el.y+'px'; node.style.width=el.w+'px'; node.style.height=el.h+'px';
+      node.style.opacity=String(el.opacity); node.style.background=el.bg; node.style.color=el.color;
+      node.style.fontSize=el.fontSize+'px'; node.style.fontWeight=String(el.fontWeight);
+      node.style.borderRadius=el.radius+'px'; node.style.textAlign=el.textAlign;
+      node.style.border = (el.borderWidth>0) ? `${el.borderWidth}px solid ${el.borderColor}` : '1px dashed rgba(255,255,255,.18)';
+    }
+    updateStudioStatusBar();
+  });
   $('#sc-inspector')?.addEventListener('change',e=>{
-    if(ggSelected==null||!ggDraft.elements?.[ggSelected]) return;
-    const el=ggDraft.elements[ggSelected];
-    const map={'sc-el-content':'content','sc-el-url':'url','sc-el-x':'x','sc-el-y':'y','sc-el-w':'w','sc-el-h':'h','sc-el-size':'fontSize','sc-el-opacity':'opacity','sc-el-color':'color','sc-el-bg':'bg','sc-el-radius':'radius','sc-el-anim':'anim'};
-    const key=map[e.target.id]; if(!key) return;
-    el[key]=['x','y','w','h','fontSize','opacity','radius'].includes(key)?Number(e.target.value)||0:e.target.value;
-    el.x=Math.max(0,Math.min(100,el.x)); el.y=Math.max(0,Math.min(100,el.y));
-    el.w=Math.max(4,Math.min(100-el.x,el.w)); el.h=Math.max(3,Math.min(100-el.y,el.h));
-    document.activeElement?.blur?.();
+    if(!selectedEl()) return;
+    if (e.target.id === 'sc-el-bg-picker') { const t=$('#sc-el-bg'); if(t) t.value = e.target.value; }
+    if (e.target.id === 'sc-el-color-picker') { const t=$('#sc-el-color'); if(t) t.value = e.target.value; }
+    if (e.target.id === 'sc-el-bc-picker') { const t=$('#sc-el-bc'); if(t) t.value = e.target.value; }
+    if (e.target.id === 'sc-el-border-toggle') {
+      const el = selectedEl(); if (el) { el.borderWidth = e.target.checked ? Math.max(1, el.borderWidth||2) : 0; }
+    }
+    updateSelectedFromInspector();
     renderSceneCanvas(); renderSceneInspector();
+    updateStudioStatusBar();
+    studioHistorySnapshot();
   });
   $('#sc-inspector')?.addEventListener('click',e=>{
-    if(!e.target.closest?.('#sc-el-delete')||ggSelected==null) return;
-    document.activeElement?.blur?.();
-    ggDraft.elements.splice(ggSelected,1); ggSelected=null;
-    renderSceneCanvas(); renderSceneInspector();
+    const alignBtn = e.target.closest('[data-align]');
+    if (alignBtn){ alignSelected(alignBtn.dataset.align); return; }
+    if (e.target.closest('#sc-el-delete')){ deleteSelected(); return; }
+    if (e.target.closest('#sc-el-dup')){ duplicateSelected(); return; }
+    const preset = e.target.closest('[data-sc-preset-text]');
+    if (preset && selectedEl()){
+      const el = selectedEl();
+      const p = preset.dataset.scPresetText;
+      if (p==='title'){ el.text='{{home.name}} vs {{away.name}}'; el.fontSize=64; el.fontWeight=800; el.name='Title'; }
+      if (p==='subtitle'){ el.text='{{competition}} · {{period}}'; el.fontSize=28; el.fontWeight=600; el.name='Subtitle'; el.color='#cbd5e1'; }
+      if (p==='score'){ el.text='{{scores.home}} - {{scores.away}}'; el.fontSize=96; el.fontWeight=900; el.name='Score'; el.textAlign='center'; }
+      if (p==='badge'){ el.text='LIVE'; el.fontSize=28; el.fontWeight=900; el.name='Badge'; el.bg='#38bdf8'; el.color='#06101e'; el.textAlign='center'; el.radius=8; }
+      renderSceneCanvas(); renderSceneInspector(); updateStudioStatusBar(); studioHistorySnapshot();
+      return;
+    }
   });
 
+  // layer tree actions
+  $('#sc-layer-tree')?.addEventListener('click',e=>{
+    const sel = e.target.closest('[data-layer-select]');
+    if(sel){ ggSelected = Number(sel.dataset.layerSelect); renderSceneCanvas(); renderSceneInspector(); return; }
+    const tog = e.target.closest('[data-layer-toggle]');
+    if(tog){ const i=Number(tog.dataset.layerIdx); const el=ggDraft.elements[i]; if(!el) return; const k=tog.dataset.layerToggle; el[k]=!el[k]; renderSceneCanvas(); renderSceneInspector(); return; }
+    const mv = e.target.closest('[data-layer-move]');
+    if(mv){ ggSelected = Number(mv.dataset.layerIdx); nudgeZ(mv.dataset.layerMove==='up'?1:-1); return; }
+    const dup = e.target.closest('[data-layer-dup]');
+    if(dup){ ggSelected = Number(dup.dataset.layerDup); duplicateSelected(); return; }
+    const del = e.target.closest('[data-layer-del]');
+    if(del){ ggSelected = Number(del.dataset.layerDel); deleteSelected(); return; }
+  });
+
+  // saved scenes
   $('#sc-saved-list')?.addEventListener('click',e=>{
     const show=e.target.closest?.('[data-sc-show]');
-    if(show){ sync.update({activeStudioScene:show.dataset.scShow}); return; }
+    if(show){ sync.update({activeStudioScene:show.dataset.scShow}); const s=$('#cms-template-status'); if(s) s.textContent='Scene sent to OBS.'; return; }
     const load=e.target.closest?.('[data-sc-load]');
     if(load){ loadSceneDraft(studioScenes()[Number(load.dataset.scLoad)],true); return; }
     const del=e.target.closest?.('[data-sc-delete]');
     if(del){
       const id=del.dataset.scDelete;
       sync.update({studioScenes:studioScenes().filter(s=>s.id!==id),...(state.activeStudioScene===id?{activeStudioScene:null}:{})});
-      renderSceneList();
+      renderSceneList(); renderSlotOverrides();
     }
   });
 
+  // slot overrides
+  $('#sc-slot-overrides')?.addEventListener('change',e=>{
+    const sel=e.target.closest('[data-slot-override]'); if(!sel) return;
+    const key = sel.dataset.slotOverride;
+    const next = normalizeSlotOverrides(state.slotOverrides);
+    next[key] = sel.value || null;
+    sync.update({ slotOverrides: next });
+  });
+
+  // custom labels
+  $('#sc-save-labels')?.addEventListener('click',()=>{
+    const labels = normalizeCustomLabels({
+      scorebug: $('#lbl-scorebug')?.value, goal: $('#lbl-goal')?.value, card: $('#lbl-card')?.value, sub: $('#lbl-sub')?.value, lowerThird: $('#lbl-lowerThird')?.value
+    });
+    sync.update({ customLabels: labels });
+    const s=$('#sc-labels-status'); if(s) s.textContent='Labels saved.';
+    renderSlotOverrides();
+  });
+
+  // custom vars
   $('#cv-list')?.addEventListener('change',e=>{
     const keyIdx=e.target.dataset.cvKey, valIdx=e.target.dataset.cvVal;
     if(keyIdx===undefined&&valIdx===undefined) return;
     const entries=Object.entries(cvDraft||{});
     if(keyIdx!==undefined&&entries[Number(keyIdx)]){
       const newKey=e.target.value.trim().slice(0,40)||entries[Number(keyIdx)][0];
-      const next={};
-      entries.forEach(([k,v],i)=>{ next[i===Number(keyIdx)?newKey:k]=v; });
-      cvDraft=next;
+      const next={}; entries.forEach(([k,v],i)=>{ next[i===Number(keyIdx)?newKey:k]=v; }); cvDraft=next;
     } else if(valIdx!==undefined&&entries[Number(valIdx)]){
-      const key=entries[Number(valIdx)][0];
-      cvDraft={...cvDraft,[key]:e.target.value.slice(0,200)};
+      const key=entries[Number(valIdx)][0]; cvDraft={...cvDraft,[key]:e.target.value.slice(0,200)};
     }
-    document.activeElement?.blur?.();
     renderCmsCustomVars();
   });
-  $('#cv-list')?.addEventListener('click',e=>{
-    const idx=e.target.dataset.cvRemove;
-    if(idx===undefined) return;
-    cvDraft=Object.fromEntries(Object.entries(cvDraft||{}).filter((_,i)=>i!==Number(idx)));
-    document.activeElement?.blur?.();
-    renderCmsCustomVars();
-  });
-  $('#cv-add')?.addEventListener('click',()=>{
-    let n=1; while(hasOwn(cvDraft||{},`newKey${n}`)) n++;
-    cvDraft={...(cvDraft||{}),[`newKey${n}`]:''};
-    document.activeElement?.blur?.();
-    renderCmsCustomVars();
-  });
-  $('#cv-update')?.addEventListener('click',()=>{
-    const clean={};
-    for(const [k,v] of Object.entries(cvDraft||{})){ const key=String(k||'').trim().slice(0,40); if(key) clean[key]=String(v??'').slice(0,200); }
-    cvDraft = clean; cvDraftKey = JSON.stringify(clean);
-    sync.update({customVars:clean});
-    const s=$('#cv-status'); if(s) s.textContent=`Updated live: ${Object.keys(clean).length} custom field(s).`;
-  });
+  $('#cv-list')?.addEventListener('click',e=>{ const idx=e.target.dataset.cvRemove; if(idx===undefined) return; cvDraft=Object.fromEntries(Object.entries(cvDraft||{}).filter((_,i)=>i!==Number(idx))); renderCmsCustomVars(); });
+  $('#cv-add')?.addEventListener('click',()=>{ let n=1; while(hasOwn(cvDraft||{},`key${n}`)) n++; cvDraft={...(cvDraft||{}),[`key${n}`]:''}; renderCmsCustomVars(); });
+  $('#cv-update')?.addEventListener('click',()=>{ const clean=normalizeCustomVars(cvDraft||{}); cvDraft=clean; cvDraftKey=JSON.stringify(clean); sync.update({customVars:clean}); const s=$('#cv-status'); if(s) s.textContent=`Updated live: ${Object.keys(clean).length} variable(s).`; });
 
-  $$('.tab').forEach(tab=>tab.addEventListener('click',()=>{ if(tab.dataset.tab==='studio') setTimeout(fitScenePreview,0); }));
+  // full pack
+  $('#sc-pack-export')?.addEventListener('click', exportFullPack);
+  $('#sc-pack-import')?.addEventListener('change', e=>{ importFullPack(e.target.files?.[0]); e.target.value=''; });
 
+  $$('.tab').forEach(tab=>tab.addEventListener('click',()=> setActiveTab(tab.dataset.tab)));
+
+  // templates section (existing)
   $('#cms-template-list')?.addEventListener('click',e=>{
     const show=e.target.closest?.('[data-cms-trigger]');
     if(show){ triggerVisualTemplate(visualTemplates().find(t=>t.id===show.dataset.cmsTrigger)); return; }
     const load=e.target.closest?.('[data-cms-load]');
     if(load){
       const tpl=visualTemplates().find(t=>t.id===load.dataset.cmsLoad); if(!tpl) return;
-      if(tpl.kind==='grid') loadGridDraft(tpl.data,true);
-      else loadCmsCard({...tpl.data,name:tpl.name});
-      const s=$('#cms-template-status'); if(s) s.textContent=`Loaded “${tpl.name}”. Changes here make a new template when saved.`;
-      return;
+      if(tpl.kind==='grid') loadGridDraft(tpl.data,true); else loadCmsCard({...tpl.data,name:tpl.name});
+      const s=$('#cms-template-status'); if(s) s.textContent=`Loaded “${tpl.name}”.`; return;
     }
     const del=e.target.closest?.('[data-cms-delete]');
     if(del) deleteVisualTemplate(del.dataset.cmsDelete);
@@ -8750,9 +9633,9 @@ function wireVisualCms(){
   $('#cms-template-file')?.addEventListener('change',e=>{ importTemplateFile(e.target.files?.[0]); e.target.value=''; });
 
   renderCmsAssetLibrary(); renderCmsTemplates(); renderCmsCardPreview();
-  renderSceneCanvas(); renderSceneInspector(); renderCmsCustomVars(); renderSceneList();
+  loadSceneDraft(footballStarterScene(), false); // local draft only
+  renderCmsCustomVars(); renderSceneList(); renderSlotOverrides(); renderCustomLabels();
 }
-
 /* ============================================================
    QUICK ROSTER EVENT MODALS
    ============================================================ */
@@ -9099,16 +9982,17 @@ async function refreshServerStatus(){
 }
 
 function wireDirector(){
-  $$('.tab').forEach(tab=>tab.onclick=()=>{
-    $$('.tab').forEach(t=>t.classList.toggle('active',t===tab));
-    $$('.tab-pane').forEach(p=>p.classList.toggle('active',p.dataset.pane===tab.dataset.tab));
-  });
+  $$('.tab').forEach(tab=>tab.onclick=()=> setActiveTab(tab.dataset.tab));
+  // ensure correct initial mode (match is default active)
+  setActiveTab(($('.tab.active')?.dataset.tab) || 'match');
 
   /* ===== P2: Director Hotkeys (only in Director mode) ===== */
   const HOTKEY_GUARD = 'input, textarea, select, [contenteditable="true"]';
   document.addEventListener('keydown', e => {
     if (IS_OBS || IS_PHONE) return;
     if (e.target && e.target.closest && e.target.closest(HOTKEY_GUARD)) return;
+    // Studio mode has its own shortcuts (and Space is used for pan)
+    if (document.body.classList.contains('studio-mode-active')) return;
     const side = e.shiftKey ? 'away' : ($('#bc-side')?.value === 'away' ? 'away' : 'home');
     const k = String(e.key || '').toLowerCase();
     if(k === ' '){
