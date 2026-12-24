@@ -5,11 +5,18 @@ const { app, BrowserWindow, Menu, Tray, shell, ipcMain, clipboard, nativeImage, 
 const { startServer, launchObs } = require('./server');
 
 const PORT = Number(process.env.PORT) || 3000;
+const APP_ID = 'com.pitchcast.pro';
 let mainWindow = null;
 let tray = null;
 let serverHandle = null;
 let quitConfirmed = false;
 let shutdownPromise = null;
+
+// Helps Linux desktop environments match the running window to the .desktop icon.
+if (process.platform === 'linux') {
+  app.setName('PitchCast Pro');
+}
+try { app.setAppUserModelId(APP_ID); } catch (_) {}
 
 function obsUrl() {
   return `http://localhost:${PORT}/?obs=1`;
