@@ -1,6 +1,6 @@
 {
   "name": "pitchcast-pro",
-  "version": "1.4.0",
+  "version": "1.4.4",
   "description": "PitchCast Pro broadcast graphics and control suite",
   "main": "electron-main.js",
   "scripts": {
@@ -63,9 +63,19 @@
         "deb"
       ],
       "category": "Video",
-      "icon": "build/icon.png",
+      "icon": "build/icons",
       "maintainer": "dev-oryktos <dev-oryktos@users.noreply.github.com>",
-      "vendor": "PitchCast Pro"
+      "vendor": "PitchCast Pro",
+      "executableName": "pitchcast-pro",
+      "desktop": {
+        "entry": {
+          "Name": "PitchCast Pro",
+          "Comment": "PitchCast Pro broadcast graphics and control suite",
+          "Categories": "Video;AudioVideo;",
+          "StartupWMClass": "pitchcast-pro",
+          "Keywords": "broadcast;football;obs;overlay;graphics;"
+        }
+      }
     },
     "win": {
       "target": [
@@ -85,5 +95,6 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/dev-oryktos/pitchcast-pro.git"
-  }
+  },
+  "desktopName": "PitchCast Pro"
 }
