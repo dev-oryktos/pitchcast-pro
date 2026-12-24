@@ -1,6 +1,6 @@
 {
   "name": "pitchcast-pro",
-  "version": "1.4.4",
+  "version": "1.4.5",
   "description": "PitchCast Pro broadcast graphics and control suite",
   "main": "electron-main.js",
   "scripts": {
@@ -42,6 +42,9 @@
   "build": {
     "appId": "com.pitchcast.pro",
     "productName": "PitchCast Pro",
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
     "files": [
       "electron-main.js",
       "preload.js",
@@ -62,7 +65,7 @@
         "AppImage",
         "deb"
       ],
-      "category": "Video",
+      "category": "Video;AudioVideo",
       "icon": "build/icons",
       "maintainer": "dev-oryktos <dev-oryktos@users.noreply.github.com>",
       "vendor": "PitchCast Pro",
@@ -76,6 +79,9 @@
           "Keywords": "broadcast;football;obs;overlay;graphics;"
         }
       }
+    },
+    "deb": {
+      "afterInstall": "scripts/deb-postinstall.sh"
     },
     "win": {
       "target": [
