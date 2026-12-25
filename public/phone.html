@@ -1,0 +1,1058 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f19">
+<title>PitchCast Pro — Phone Remote</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/shared.css">
+<style>
+.btn.active,.phone-big.active{border-color:var(--accent);background:rgba(76,201,255,.18);box-shadow:0 0 0 2px rgba(76,201,255,.16);color:#dff3ff}
+.modal-backdrop{position:fixed;inset:0;z-index:100;background:rgba(2,5,10,.78);backdrop-filter:blur(10px);display:grid;place-items:center;padding:18px}
+.modal{width:min(520px,100%);max-height:90vh;overflow:auto;border-radius:20px;border:1px solid var(--line);background:#0d1423;box-shadow:0 30px 90px rgba(0,0,0,.6);padding:20px}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.modal h2{margin:0;font-size:18px}
+.install-tip{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 13px;margin-bottom:14px;border-radius:14px;border:1px solid rgba(76,201,255,.28);background:rgba(76,201,255,.1)}
+.roster-modal{width:min(880px,100%)}
+.roster-modal .modal-head{margin-bottom:10px}
+.roster-note{font-size:12px;color:var(--muted);margin-bottom:12px}
+.roster-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.roster-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:280px;overflow:auto;padding-right:3px}
+.roster-tile{min-height:62px;padding:9px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.055);color:var(--ink);text-align:left;font-weight:800;line-height:1.15}
+.roster-tile:hover{background:rgba(255,255,255,.12)}
+.roster-tile.selected{border-color:var(--good);background:rgba(34,211,138,.18);box-shadow:0 0 0 2px rgba(34,211,138,.18)}
+.roster-tile b{display:block;font-size:11px;color:var(--skin-accent);letter-spacing:.08em}
+.roster-tile span{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.roster-custom{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
+.roster-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;flex-wrap:wrap}
+.phone-shell{min-height:100%;max-width:560px;margin:0 auto;padding-bottom:30px}
+.phone-header{position:sticky;top:0;z-index:20;padding:14px 16px;background:rgba(7,11,20,.9);backdrop-filter:blur(16px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.phone-body{padding:14px 16px}
+.phone-score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:14px;border-radius:16px;background:rgba(255,255,255,.045);border:1px solid var(--line);margin-bottom:14px}
+.phone-team{text-align:center;font-weight:900;font-size:18px}
+.phone-score-num{font-size:34px;font-weight:1000;text-align:center;min-width:70px}
+.phone-clock{font-size:12px;color:var(--warn);font-weight:900;letter-spacing:.08em;text-align:center}
+.phone-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.phone-stepper{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border-radius:13px;background:rgba(255,255,255,.045);border:1px solid var(--line)}
+.phone-stepper strong{font-size:20px}
+.phone-big{width:100%;padding:16px;border-radius:14px;font-weight:950;font-size:16px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink)}
+.phone-big.accent{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#06101e;border-color:transparent}
+.phone-big.good{background:rgba(34,211,138,.17);border-color:rgba(34,211,138,.4);color:#9dffcf}
+.phone-big.bad{background:rgba(255,77,94,.15);border-color:rgba(255,77,94,.4);color:#ff9da7}
+.phone-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.phone-grid .phone-big{padding:13px;font-size:14px}
+.phone-section{margin-top:16px}
+.phone-section h3{margin:0 0 9px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.quick-events{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.quick-events button{padding:12px 5px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-size:16px}
+@media (max-width:700px){
+  .roster-modal{width:100%;padding:15px}
+  .roster-cols{grid-template-columns:1fr}
+  .roster-grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:220px}
+}
+</style>
+</head>
+<body data-skin="pl">
+<div id="app"></div>
+<script src="/shared.js"></script>
+<script>
+/* PitchCast Pro — Phone spotter remote page, extracted from index.html.
+ * Uses window.PitchCast from /shared.js for state, WS/BroadcastChannel sync and clock.
+ */
+(function () {
+  'use strict';
+  const PC = window.PitchCast;
+  const { $, $$, esc, fmtClock, abbrev, isObj, hasOwn, clamp, getTeam, kit,
+    applySkin, normalizePenalties, computePenaltyStatus, getLiveClockSec,
+    sync, toast, setRender, hydrateForPage, startClockLoop, registerServiceWorker,
+    IS_PHONE } = PC;
+  Object.defineProperty(globalThis, 'state', { configurable: true, get: () => PC.state, set: (v) => { PC.state = v; } });
+
+  const EVENT_LOG_TYPES = ['goal','yellow','red','doubleYellow','sub','offside'];
+  const minuteNow = ()=>`${Math.floor((Number(state.clockSeconds)||0)/60)+1}'`;
+  const refreshAssetUrls = ()=>{}; // Director-only asset form hydration.
+  let lineupHideTimer = null;
+  let showcaseTimer = null;
+  let rosterPicker = null;
+
+const ROLE_COORDS = {
+  // Goalkeeper
+  GK:  [50, 89],
+
+  // Defense
+  LB:  [15, 72],
+  LWB: [13, 62],
+  LCB: [37, 76],
+  CB:  [50, 76],
+  RCB: [63, 76],
+  RB:  [85, 72],
+  RWB: [87, 62],
+
+  // Defensive & Central Midfield
+  LDM: [36, 58],
+  DM:  [50, 58],
+  CDM: [50, 58],
+  RDM: [64, 58],
+  LCM: [32, 46],
+  CM:  [50, 46],
+  RCM: [68, 46],
+
+  // Wide & Attacking Midfield
+  LM:  [15, 44],
+  RM:  [85, 44],
+  LAM: [32, 33],
+  AM:  [50, 33],
+  CAM: [50, 33],
+  RAM: [68, 33],
+
+  // Forwards & Wingers
+  LW:  [17, 22],
+  LF:  [34, 20],
+  CF:  [50, 21],
+  ST:  [50, 15],
+  RF:  [66, 20],
+  RW:  [83, 22],
+};
+
+// Spread duplicate generic roles horizontally (e.g., 2 CBs, 3 CBs, 2 CMs, 2 STs)
+const MULTI_X = {
+  2: [37, 63],
+  3: [26, 50, 74],
+  4: [16, 39, 61, 84],
+  5: [12, 31, 50, 69, 88],
+};
+
+function normalizePos(pos) {
+  const p = String(pos || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
+  if (p === 'DF' || p === 'DEF') return 'CB';
+  if (p === 'MF' || p === 'MID') return 'CM';
+  if (p === 'FW' || p === 'FWD' || p === 'ATT') return 'ST';
+  if (p === 'SS') return 'CF';
+  return ROLE_COORDS[p] ? p : 'CM';
+}
+
+function resolveLineupPositions(players) {
+  const list = Array.isArray(players) ? players : [];
+  // Count occurrences of each normalized role
+  const counts = {};
+  const seen = {};
+  list.forEach((p) => {
+    const r = normalizePos(p.pos);
+    counts[r] = (counts[r] || 0) + 1;
+  });
+
+  return list.map((p, i) => {
+    // Allow explicit manual override for custom formations if provided
+    if (typeof p.customX === 'number' && typeof p.customY === 'number') {
+      return { ...p, x: Math.max(8, Math.min(92, p.customX)), y: Math.max(10, Math.min(92, p.customY)) };
+    }
+    const r = normalizePos(p.pos);
+    const base = ROLE_COORDS[r] || [50, 46];
+    let x = base[0];
+    let y = base[1];
+
+    const total = counts[r] || 1;
+    const idx = seen[r] || 0;
+    seen[r] = idx + 1;
+
+    // Auto-spread duplicate central roles (e.g., CB+CB, DM+DM, CM+CM, ST+ST)
+    if (total > 1 && ['CB', 'DM', 'CDM', 'CM', 'AM', 'CAM', 'CF', 'ST'].includes(r)) {
+      const spread = MULTI_X[Math.min(5, total)];
+      if (spread && spread[idx] !== undefined) x = spread[idx];
+    }
+
+    // Keep slight depth curve for wide back-4 / back-5 symmetry
+    if (r === 'CB' && total === 3 && idx === 1) y = 79;
+
+    return { ...p, x, y, pos: r };
+  });
+}
+
+const FORMATIONS = {
+  '4-3-3':   [[50,89],[15,72],[37,76],[63,76],[85,72],[32,46],[50,46],[68,46],[17,22],[50,15],[83,22]],
+  '4-2-3-1': [[50,89],[15,72],[37,76],[63,76],[85,72],[36,58],[64,58],[17,33],[50,33],[83,33],[50,15]],
+  '4-4-2':   [[50,89],[15,72],[37,76],[63,76],[85,72],[15,44],[37,46],[63,46],[85,44],[37,18],[63,18]],
+  '3-5-2':   [[50,89],[26,76],[50,79],[74,76],[13,46],[36,52],[50,41],[64,52],[87,46],[37,18],[63,18]],
+  '3-4-2-1': [[50,89],[26,76],[50,79],[74,76],[15,46],[37,52],[63,52],[85,46],[36,31],[64,31],[50,15]],
+  '4-1-4-1': [[50,89],[15,72],[37,76],[63,76],[85,72],[50,58],[15,42],[37,44],[63,44],[85,42],[50,15]],
+  '5-3-2':   [[50,89],[13,62],[26,76],[50,79],[74,76],[87,62],[32,46],[50,43],[68,46],[37,18],[63,18]]
+};
+
+/* ---------------- Roster + graphics helpers ---------------- */
+const KIT_PATTERNS = new Set(['solid','stripes','hoops','halves']);
+let jerseySeq = 0;
+const layerHtml = {};
+function normPlayer(p={},i=0,side='home'){
+  const num=p.num ?? p.number ?? '';
+  const customX = Number(p.customX);
+  const customY = Number(p.customY);
+  return {
+    id:p.id,
+    num:num===''||num==null?'':String(num),
+    name:String(p.name??''),
+    pos:normalizePos(p.pos??p.position??''),
+    photo:String(p.photo || p.img || p.image || ''),
+    // Role-based engine provides canonical positions; customX/customY allow manual overrides.
+    x:clamp(Number(p.x) || 50, 8, 92),
+    y:clamp(Number(p.y) || 50, 10, 92),
+    ...(Number.isFinite(customX) ? {customX:clamp(customX,8,92)} : {}),
+    ...(Number.isFinite(customY) ? {customY:clamp(customY,10,92)} : {}),
+    captain:!!p.captain,
+    yellow:Math.max(0,Number(p.yellow)||0),
+    red:Math.max(0,Number(p.red)||0),
+  };
+}
+function roster(side){
+  const raw=(state[side]?.xi?.length?state[side].xi:(state.lineups?.[side]||[]));
+  const base=raw.slice(0,11).map((p,i)=>normPlayer(p,i,side));
+  return resolveLineupPositions(base);
+}
+function benchRoster(side){
+  const raw=(state[side]?.bench?.length?state[side].bench:(state.bench?.[side]||[]));
+  return raw.map((p,i)=>normPlayer(p,i,side));
+}
+function legacyPlayer(p){ return {number:p.num,name:p.name,position:p.pos}; }
+function rosterPatch(side,xi,bench){
+  const cleanXi=xi.slice(0,11).map(p=>({...p}));
+  const cleanBench=bench.map(p=>({...p}));
+  return {
+    [side]:{xi:cleanXi,bench:cleanBench,formation:formationFor(side),kitPattern:patternFor(side)},
+    lineups:{[side]:cleanXi.map(legacyPlayer)},
+    bench:{[side]:cleanBench.map(legacyPlayer)},
+  };
+}
+function commitRoster(side,xi,bench){
+  sync.update(rosterPatch(side,xi,bench));
+}
+function findRosterIndex(list,ref={}){
+  const num=String(ref?.num ?? ref?.number ?? '').trim();
+  const name=String(ref?.name ?? ref ?? '').trim().toLowerCase();
+  return list.findIndex(p=>(num&&String(p.num).trim()===num)||(name&&String(p.name).trim().toLowerCase()===name));
+}
+function substitutionPatch(side,changes){
+  const xi=roster(side).map(p=>({...p}));
+  const bench=benchRoster(side).map(p=>({...p}));
+  let touched=false;
+  for(const change of (changes||[]).slice(0,3)){
+    const outIndex=findRosterIndex(xi,change.out);
+    const inIndex=findRosterIndex(bench,change.in);
+    if(outIndex<0||inIndex<0) continue;
+    const outgoing=xi[outIndex], incoming=bench[inIndex];
+    xi[outIndex]={
+      ...outgoing,
+      id: outgoing.id,
+      num:incoming.num||outgoing.num,
+      name:incoming.name||outgoing.name,
+      pos:incoming.pos||outgoing.pos,
+      photo:incoming.photo||outgoing.photo||'',
+      captain:!!incoming.captain,
+      yellow:Number(incoming.yellow)||0,
+      red:Number(incoming.red)||0,
+    };
+    bench[inIndex]={...outgoing, id: incoming.id || outgoing.id, captain:false};
+    touched=true;
+  }
+  return touched?rosterPatch(side,xi,bench):{};
+}
+function applySubstitution(side,changes){
+  const patch=substitutionPatch(side,changes);
+  if(Object.keys(patch).length) sync.update(patch);
+  return patch;
+}
+function formationFor(side){
+  return String(state[side]?.formation || state.lineupFormation?.[side] || '4-3-3');
+}
+function patternFor(side){
+  const p=state[side]?.kitPattern || state.kitPattern?.[side] || 'solid';
+  return KIT_PATTERNS.has(p)?p:'solid';
+}
+function managerName(side){
+  return String(state[side]?.manager || state.manager?.[side] || '');
+}
+
+function phoneTemplate(){
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isAndroid = /android/i.test(navigator.userAgent);
+  const dismissed = (()=>{ try { return localStorage.getItem('pitchcast-install-tip-dismissed')==='1'; } catch { return false; } })();
+  const showTip = !dismissed && (isIOS || isAndroid) && !window.matchMedia('(display-mode: standalone)').matches && !window.navigator.standalone;
+  const tipText = isIOS
+    ? 'For full-screen app behavior: tap Share, then “Add to Home Screen”.'
+    : 'For full-screen app behavior: tap the browser menu, then “Install App” / “Add to Home screen”.';
+  return `<div class="phone-shell">
+    <header class="phone-header"><div class="brand"><div class="brand-mark">P</div><div><div>PitchCast</div><div class="brand-sub">Spotter remote</div></div></div><span data-sync-badge="" class="sync-badge"></span></header>
+    <div class="phone-body">
+      ${showTip?`<div class="install-tip" id="install-tip"><div><strong>Install PitchCast Remote</strong><div class="tiny muted" style="margin-top:4px">${tipText}</div></div><button class="btn sm" id="dismiss-install-tip">Got it</button></div>`:''}
+      <div class="phone-score">
+        <div><div class="phone-team">${esc(abbrev('home'))}</div><div class="tiny muted">${esc(state.teamNames?.home)}</div></div>
+        <div><div class="phone-score-num" id="phone-score">0 - 0</div><div class="phone-clock" id="phone-clock">00:00 · 1ST</div></div>
+        <div><div class="phone-team">${esc(abbrev('away'))}</div><div class="tiny muted">${esc(state.teamNames?.away)}</div></div>
+      </div>
+      <div class="phone-controls">
+        <div class="phone-stepper"><button class="btn sm" data-score="home" data-delta="-1">−</button><strong id="phone-home">0</strong><button class="btn sm" data-score="home" data-delta="1">+</button></div>
+        <div class="phone-stepper"><button class="btn sm" data-score="away" data-delta="-1">−</button><strong id="phone-away">0</strong><button class="btn sm" data-score="away" data-delta="1">+</button></div>
+      </div>
+      <div class="phone-grid" style="margin-top:10px">
+        <button class="phone-big accent" id="phone-clock-toggle">Start clock</button>
+        <button class="phone-big" id="phone-period">Period: 1ST</button>
+      </div>
+      <div class="phone-section"><h3>Goal</h3><div class="phone-grid"><button class="phone-big good" data-phone-event="goal-home">⚽ ${esc(abbrev('home'))} goal</button><button class="phone-big good" data-phone-event="goal-away">⚽ ${esc(abbrev('away'))} goal</button></div></div>
+      <div class="phone-section"><h3>Cards</h3><div class="phone-grid"><button class="phone-big" data-phone-event="yellow-home">🟨 ${esc(abbrev('home'))}</button><button class="phone-big" data-phone-event="yellow-away">🟨 ${esc(abbrev('away'))}</button><button class="phone-big bad" data-phone-event="red-home">🟥 ${esc(abbrev('home'))}</button><button class="phone-big bad" data-phone-event="red-away">🟥 ${esc(abbrev('away'))}</button></div></div>
+      <div class="phone-section"><h3>Subs & review</h3><div class="phone-grid"><button class="phone-big" data-phone-event="sub-home">🔁 ${esc(abbrev('home'))} sub</button><button class="phone-big" data-phone-event="sub-away">🔁 ${esc(abbrev('away'))} sub</button><button class="phone-big" data-phone-event="var">📺 VAR check</button><button class="phone-big" data-phone-event="clear">✕ Clear graphics</button></div></div>
+      <div class="phone-section"><h3>Broadcast graphics</h3><div class="phone-grid"><button class="phone-big" data-phone-event="double-yellow-home">🟨🟥 ${esc(abbrev('home'))} 2nd yellow</button><button class="phone-big" data-phone-event="double-yellow-away">🟨🟥 ${esc(abbrev('away'))} 2nd yellow</button><button class="phone-big" data-phone-event="offside-home">🚩 ${esc(abbrev('home'))} offside</button><button class="phone-big" data-phone-event="offside-away">🚩 ${esc(abbrev('away'))} offside</button><button class="phone-big" data-phone-event="replay">⏪ Replay wipe</button><button class="phone-big" data-phone-event="live-wipe">🔴 Live wipe</button><button class="phone-big" data-phone-event="highlight-wipe">✨ Highlight wipe</button><button class="phone-big" data-phone-event="matchday">🏟️ Intro</button><button class="phone-big" data-phone-event="referee">📋 Officials</button><button class="phone-big" data-phone-event="fixtures">📅 Fixtures</button><button class="phone-big" data-phone-event="form">📈 Form</button><button class="phone-big" data-phone-event="standings">🏆 Table</button><button class="phone-big" data-phone-event="channelbug">🔴 Channel bug</button></div></div>
+      <div class="phone-section"><h3>Extra time &amp; penalties</h3><div class="phone-grid"><button class="phone-big" data-match-phase="ET1">1st extra time</button><button class="phone-big" data-match-phase="ET2">2nd extra time</button><button class="phone-big" data-match-phase="PENS">Shootout</button><button class="phone-big" id="phone-penalties-toggle">🎯 Toggle penalty board</button></div><div class="phone-grid" style="margin-top:8px"><button class="phone-big good" data-pen-step="home">+ ${esc(abbrev('home'))} ✓</button><button class="phone-big bad" data-pen-step="home-miss">${esc(abbrev('home'))} ✕</button><button class="phone-big good" data-pen-step="away">+ ${esc(abbrev('away'))} ✓</button><button class="phone-big bad" data-pen-step="away-miss">${esc(abbrev('away'))} ✕</button><button class="phone-big" data-pen-step="undo">Undo kick</button><button class="phone-big" data-pen-step="reset">Reset pens</button></div></div>
+      <div class="phone-section"><h3>3-Row Bottom Strip</h3><div class="phone-grid"><button class="phone-big good" id="phone-ticker-show">Show ticker</button><button class="phone-big bad" id="phone-ticker-hide">Hide ticker</button></div></div>
+      <div class="phone-section"><h3>Lineup output</h3><div class="phone-grid"><button class="phone-big" id="phone-lineup-mode">Mode: ${state.lineupDisplayMode==='showcase'?'PL Showcase':'Wave Pitch'}</button><button class="phone-big" data-lineup-view="home">Home XI</button><button class="phone-big" data-lineup-view="away">Away XI</button><button class="phone-big bad" data-lineup-view="hide">Hide</button></div></div>
+      <div class="phone-section"><h3>Overlay switches</h3><div class="phone-grid"><button class="phone-big" id="phone-lineup">Tactical pitch</button><button class="phone-big" id="phone-stats">Stats card</button></div></div>
+    </div>
+  </div>`;
+}
+
+function renderPhone(){
+  applySkin();
+  const set=(sel,val)=>{const el=$(sel); if(el) el.textContent=val;};
+  set('#phone-score',`${state.scores?.home??0} - ${state.scores?.away??0}`);
+  set('#phone-home',`${state.scores?.home??0}`);
+  set('#phone-away',`${state.scores?.away??0}`);
+  set('#phone-clock',`${fmtClock(state.clockSeconds)} · ${state.period||'1ST'}${state.stoppageTime?` +${state.stoppageTime}'`:''}`);
+  const ct=$('#phone-clock-toggle'); if(ct) ct.textContent=state.clockRunning?'Pause clock':'Start clock';
+  set('#phone-period',`Period: ${state.period||'1ST'}`);
+  $$('[data-lineup-view]').forEach(b=>b.classList.toggle('active',b.dataset.lineupView===(state.lineupView||'home')));
+  const lcs=$('#lineup-card-style'); if(lcs && document.activeElement!==lcs) lcs.value=state.lineupCardStyle==='jerseys'?'jerseys':'cards';
+  const ldm=$('#lineup-display-mode'); if(ldm && document.activeElement!==ldm) ldm.value=state.lineupDisplayMode==='showcase'?'showcase':'wave';
+  const ls = state.lineupDisplayMode==='showcase' ? 'showcase' : 'pitch';
+  $$('[data-lineup-style]').forEach(b=>b.classList.toggle('active', b.dataset.lineupStyle===ls));
+}
+
+/* ============================================================
+   MATCH EVENT LOG + ONE-CLICK UNDO
+   ============================================================ */
+
+function eventLogPlayer(p){
+  if(!p) return null;
+  if(typeof p === 'string') return { num:'', name:p };
+  return { num:String(p.num ?? p.number ?? ''), name:String(p.name ?? ''), pos:String(p.pos ?? p.position ?? '') };
+}
+
+function captureEventSnapshot(type,s){
+  const snap = { at:Date.now() };
+  if(type === 'goal'){
+    snap.scores = { ...(state.scores || {home:0,away:0}) };
+    snap.stats = {
+      shots: { ...(state.stats?.shots || {home:0,away:0}) },
+      shotsOnTarget: { ...(state.stats?.shotsOnTarget || {home:0,away:0}) },
+      sot: { ...(state.stats?.sot || state.stats?.shotsOnTarget || {home:0,away:0}) },
+    };
+  }
+  if(['yellow','red','doubleYellow','sub'].includes(type)){
+    snap.xi = roster(s).map(p=>({...p}));
+    snap.bench = benchRoster(s).map(p=>({...p}));
+    snap.redCards = { ...(state.redCards || {home:0,away:0}) };
+    snap.stats = {
+      yellowCards: { ...(state.stats?.yellowCards || {home:0,away:0}) },
+      redCards: { ...(state.stats?.redCards || {home:0,away:0}) },
+    };
+  }
+  return snap;
+}
+
+function logMatchEvent(type,side,player,detail,snapshot){
+  const kind = EVENT_LOG_TYPES.includes(type) ? type : 'offside';
+  const s = side === 'away' ? 'away' : 'home';
+  const entry = {
+    id:`ev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,7)}`,
+    type:kind,
+    side:s,
+    minute:minuteNow(),
+    player:eventLogPlayer(player),
+    detail:String(detail ?? ''),
+    snapshot:snapshot || {},
+  };
+  const eventLog = [entry, ...(Array.isArray(state.eventLog) ? state.eventLog : [])].slice(0,40);
+  sync.update({ eventLog });
+  return entry;
+}
+
+function triggerGoal(side,player={num:'',name:'Goal scorer'},assist=''){
+  const s = side === 'away' ? 'away' : 'home';
+  const snapshot = captureEventSnapshot('goal', s);
+  const patch = {};
+  if(state.autoStatsOnGoal !== false){
+    const curShots = Number(state.stats?.shots?.[s]||0);
+    const curSot = Number(state.stats?.shotsOnTarget?.[s]||state.stats?.sot?.[s]||0);
+    snapshot.stats = {
+      shots: { ...(state.stats?.shots || {home:0,away:0}) },
+      shotsOnTarget: { ...(state.stats?.shotsOnTarget || {home:0,away:0}) },
+      sot: { ...(state.stats?.sot || state.stats?.shotsOnTarget || {home:0,away:0}) },
+    };
+    patch.stats = {
+      shots: { [s]: curShots + 1 },
+      shotsOnTarget: { [s]: curSot + 1 },
+      sot: { [s]: curSot + 1 }
+    };
+  }
+  // Score is operator-controlled only; the goal graphic never mutates it.
+  sync.trigger({type:'goal',overlay:'goal',side:s,player,assist,minute:minuteNow(), ...patch});
+  if(Object.keys(patch).length) sync.update(patch);
+  logMatchEvent('goal', s, player, assist ? `Assist: ${assist}` : `Goal · ${s==='home'?'Home':'Away'}`, snapshot);
+}
+
+function triggerCard(side,type,player={num:'',name:'Player'},reason){
+  const s = side === 'away' ? 'away' : 'home';
+  const why=reason||(type==='red'?'Sending off':'Caution');
+  const secondYellow=/2nd\s*yellow|second\s*yellow/i.test(why);
+  const logType = secondYellow ? 'doubleYellow' : (type === 'red' ? 'red' : 'yellow');
+  const snapshot = captureEventSnapshot(logType, s);
+  sync.trigger({type:'card',overlay:'card',side:s,type,player,reason:why,secondYellow,minute:minuteNow()});
+  const statsPatch = {stats:{[type==='red'?'redCards':'yellowCards']:{[s]:Number(state.stats?.[type==='red'?'redCards':'yellowCards']?.[s]||0)+1}}};
+  if(type==='red' || secondYellow){
+    statsPatch.redCards = { ...(state.redCards||{home:0,away:0}), [s]: Math.max(0, Number(state.redCards?.[s]||0) + 1) };
+  }
+  sync.update(statsPatch);
+  logMatchEvent(logType, s, player, why, snapshot);
+}
+
+function triggerSub(side,change={out:{num:'',name:'Tired legs'},in:{num:'',name:'Fresh legs'}}, autoSwap=state.autoUpdateLineup!==false){
+  triggerSubs(side,[change],autoSwap);
+}
+
+function triggerSubs(side,changes, autoSwap=state.autoUpdateLineup!==false){
+  const s = side === 'away' ? 'away' : 'home';
+  const minute=minuteNow();
+  const snapshot = captureEventSnapshot('sub', s);
+  const clean=(changes||[]).slice(0,3).map(ch=>({
+    out:{num:ch.out?.num??ch.out?.number??'', name:ch.out?.name??String(ch.out??'') , pos:ch.out?.pos||''},
+    in:{num:ch.in?.num??ch.in?.number??'', name:ch.in?.name??String(ch.in??''), pos:ch.in?.pos||''}
+  }));
+  const roster = autoSwap ? substitutionPatch(side,clean) : {};
+  const payload={type:'substitution',overlay:'substitution',side:s,ins:clean.map(c=>c.in),outs:clean.map(c=>c.out),changes:clean,minute,...roster};
+  sync.trigger(payload);
+  const detail = clean.map(c=>`${c.out?.name||'Out'} → ${c.in?.name||'In'}`).join(', ');
+  logMatchEvent('sub', s, clean[0]?.in, detail || `${clean.length} change(s)`, snapshot);
+}
+
+function triggerOffside(side){
+  const s = side === 'away' ? 'away' : 'home';
+  const snapshot = captureEventSnapshot('offside', s);
+  sync.trigger({type:'offside',overlay:'offside',side:s,duration:5000});
+  logMatchEvent('offside', s, null, 'Offside flag', snapshot);
+}
+
+function triggerVar(){ sync.trigger({type:'var',overlay:'var',text:'CHECK IN PROGRESS'}); }
+
+function triggerLowerThird(){ sync.trigger({type:'lowerThird',overlay:'lowerThird',tag:'MATCHDAY',title:'Live from the touchline',sub:'PitchCast Pro broadcast' }); }
+
+function bcVal(id){ return $(`#${id}`)?.value?.trim() || ''; }
+
+function standingsRows(){
+  const rows = Array.isArray(state.standings?.rows) ? state.standings.rows : [];
+  if(!rows.length) return [
+    {team:'Metro Rovers',p:'0',gd:'0',pts:'0'},
+    {team:'Harbor United',p:'0',gd:'0',pts:'0'},
+  ];
+  return rows;
+}
+
+function bcLines(id){
+  const raw=bcVal(id);
+  if(raw) return raw.split('\n').map(s=>s.trim()).filter(Boolean);
+  // Phone/OBS quick triggers have no editable fields, so use sensible defaults.
+  if(id==='bc-fixtures') return ['Home vs Away | Sat 20:00'];
+  if(id==='bc-standings') return ['Home FC | 5 | +7 | 13','Away FC | 5 | +4 | 10'];
+  return [];
+}
+
+function toggleChannelBug(){
+  const on=state.activeOverlayTriggers?.channelBug!==false;
+  sync.update({activeOverlayTriggers:{channelBug:!on}});
+}
+
+function triggerBroadcastOverlay(kind){
+  if(kind==='standings'){
+    const rows=standingsRows();
+    sync.trigger({type:'standings',overlay:'standings',rows,duration:7000});
+    return;
+  }
+  const side=bcVal('bc-side')==='away'?'away':'home';
+  if(kind==='double-yellow'){ openRosterEventModal('card',side,'yellow','2nd Yellow'); return; }
+  if(kind==='offside'){ triggerOffside(side); return; }
+  if(kind==='replay'){ sync.trigger({type:'replay',overlay:'replay',label:bcVal('bc-replay-label')||'REPLAY',duration:1400}); return; }
+  if(kind==='live-wipe'){
+    sync.trigger({type:'liveWipe',overlay:'liveWipe',label:'LIVE',sub:bcVal('bc-live-sub')||'ON AIR NOW',duration:1800});
+    return;
+  }
+  if(kind==='highlight-wipe'){
+    sync.trigger({type:'highlightWipe',overlay:'highlightWipe',label:bcVal('bc-highlight-label')||'HIGHLIGHTS',sub:`${state.teamNames?.home||'HOME'} vs ${state.teamNames?.away||'AWAY'}`,duration:1800});
+    return;
+  }
+  if(kind==='penalties'){ showPenaltyBoard(); return; }
+  if(kind==='matchday'){
+    sync.trigger({type:'matchday',overlay:'matchday',sub:bcVal('bc-competition')||'CHAMPIONS LEAGUE',venue:bcVal('bc-venue')||'STADIUM',kickoff:bcVal('bc-kickoff'),duration:8000});
+    return;
+  }
+  if(kind==='referee'){
+    const extra=bcVal('bc-officials').split(',').map(s=>s.trim()).filter(Boolean);
+    sync.trigger({type:'referee',overlay:'referee',name:bcVal('bc-referee')||'TBD',asst1:extra[0]||'',asst2:extra[1]||'',var:extra[2]||'',duration:7000});
+    return;
+  }
+  if(kind==='fixtures'){
+    const list=bcLines('bc-fixtures').map(line=>{
+      const [match,date='']=line.split('|').map(s=>s.trim());
+      return {match,date};
+    }).slice(0,5);
+    sync.trigger({type:'fixtures',overlay:'fixtures',list,duration:7000});
+    return;
+  }
+  if(kind==='form'){
+    const forms=(id,fallback)=>{
+      const raw=bcVal(id).toUpperCase().replace(/[^WDL]/g,'').slice(0,5);
+      return (raw||fallback).split('');
+    };
+    sync.trigger({type:'form',overlay:'form',home:forms('bc-form-home','WWDWL'),away:forms('bc-form-away','WDWWW'),duration:7000});
+    return;
+  }
+}
+
+function clearOverlays(){
+  clearTimeout(lineupHideTimer); lineupHideTimer=null;
+  stopLineupShowcase();
+  sync.update({
+    activeOverlay:null,
+    activeOverlayTriggers:{
+      goal:null,card:null,substitution:null,lowerThird:null,var:null,
+      offside:null,replay:null,liveWipe:null,highlightWipe:null,
+      gridGraphic:null,penalties:null,matchday:null,referee:null,
+      fixtures:null,form:null,standings:null,lineup:false,
+      lineupShowcase:null,stats:false,
+      scoreboard:state.activeOverlayTriggers?.scoreboard!==false,
+    },
+    activeOverlays:{
+      scoreboard:state.activeOverlayTriggers?.scoreboard!==false,
+      lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:false,
+      offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,
+      lineupShowcase:null
+    },
+    activeStudioScene:null,
+    ticker:{...(state.ticker||{}),visible:false},
+    lineupView: state.lineupView || 'home'
+  });
+  const grid=$('#layer-grid'); if(grid) grid.innerHTML='';
+}
+
+function handleEventName(name){
+  if(['double-yellow-home','double-yellow-away','offside-home','offside-away'].includes(name)){
+    const side = name.endsWith('away') ? 'away' : 'home';
+    if(name.startsWith('double-yellow')) openRosterEventModal('card', side, 'yellow', '2nd Yellow');
+    else triggerOffside(side);
+    return;
+  }
+  if(['double-yellow','offside','replay','live-wipe','highlight-wipe','penalties','matchday','referee','fixtures','form','standings','channelbug','channel-bug'].includes(name)){
+    if(name==='channelbug'||name==='channel-bug') toggleChannelBug();
+    else triggerBroadcastOverlay(name);
+    return;
+  }
+  const [kind,side]=name.split('-');
+  if(kind==='goal') openRosterEventModal('goal',side);
+  else if(kind==='yellow') openRosterEventModal('card',side,'yellow');
+  else if(kind==='red') openRosterEventModal('card',side,'red');
+  else if(kind==='sub') openRosterEventModal('sub',side);
+  else if(kind==='var') triggerVar();
+  else if(kind==='lower') triggerLowerThird();
+}
+
+/* ============================================================
+   AUDIO / SFX STINGERS (OBS BROWSER SOURCE ONLY)
+   ============================================================ */
+
+function setMatchPhase(phase){
+  const next=['ET1','ET2','PENS','FT'].includes(phase)?phase:'FT';
+  const patch={period:next,clockSeconds:0,clockSec:0,clockBaseSec:0,clockBaseSeconds:0,clockStartedAt:null,clockRunning:false};
+  if(next==='PENS'){ patch.penalties=freshPenalties(); patch.activeOverlayTriggers={penalties:null}; }
+  sync.update(patch);
+}
+
+function freshPenalties(){
+  return {visible:false,home:[],away:[],turn:'home'};
+}
+// Legacy helper kept for callers that still ask for phase/winner from kick arrays.
+
+function penaltyOutcome(homeKicks,awayKicks){
+  const st=computePenaltyStatus({home:homeKicks,away:awayKicks});
+  return {phase:st.winner?'complete':(st.isSudden?'suddenDeath':'bestOf5'),winner:st.winner};
+}
+
+function penaltiesState(){ return normalizePenalties(state.penalties||{}); }
+
+function setPenStatus(msg){ const el=$('#pen-status'); if(el) el.textContent=msg; }
+// Compatibility patch writer: legacy homeKicks/awayKicks inputs map onto the array board.
+
+function updatePenalties(patch){
+  const cur=penaltiesState();
+  const next={...cur};
+  if(Array.isArray(patch.home)) next.home=[...patch.home];
+  else if(Array.isArray(patch.homeKicks)) next.home=[...patch.homeKicks];
+  if(Array.isArray(patch.away)) next.away=[...patch.away];
+  else if(Array.isArray(patch.awayKicks)) next.away=[...patch.awayKicks];
+  if(patch.turn) next.turn=patch.turn==='away'?'away':'home';
+  if(patch.visible!==undefined) next.visible=!!patch.visible;
+  if(patch.round!==undefined) next.round=Math.max(1,Math.floor(Number(patch.round)||1));
+  const normalized=normalizePenalties(next);
+  const payload={penalties:normalized};
+  if(state.activeOverlayTriggers?.penalties){
+    payload.activeOverlayTriggers={penalties:{...state.activeOverlayTriggers.penalties,active:true}};
+  }
+  sync.update(payload);
+}
+// Director/Phone step buttons keep their existing data-pen-step values.
+
+function penaltyStep(which){
+  const v=String(which||'');
+  if(v==='reset'){
+    if(!confirm('Reset the penalty shootout? All kicks will be cleared.')) return;
+    resetPenalties(); setPenStatus('Shootout reset — home to kick first.'); return;
+  }
+  if(v==='undo'){ undoLastPenalty(); setPenStatus('Last kick removed.'); return; }
+  const side=v.startsWith('home')?'home':(v.startsWith('away')?'away':'');
+  if(!side) return;
+  const curState=penaltiesState();
+  const cur=computePenaltyStatus(curState);
+  if(cur.winner){ setPenStatus('Shootout complete — reset to start again.'); return; }
+  if(curState.turn && side !== curState.turn){ setPenStatus(`${abbrev(curState.turn)} to kick next.`); return; }
+  recordPenalty(side,v.includes('miss')?'missed':'scored');
+  const pen=penaltiesState();
+  const next=computePenaltyStatus(pen);
+  if(next.winner) setPenStatus(`${abbrev(next.winner)} wins the shootout ${next.hScore}–${next.aScore}.`);
+  else if(next.isSudden) setPenStatus(`Sudden death · round ${next.round} — ${abbrev(pen.turn)} to kick.`);
+  else setPenStatus(`Best of 5 · round ${next.round} — ${abbrev(pen.turn)} to kick.`);
+}
+
+function showPenaltyBoard(){
+  sync.update({
+    penalties:{...(state.penalties||{home:[],away:[],turn:'home'}),visible:true},
+    activeOverlayTriggers:{penalties:{active:true}},
+  });
+}
+
+function togglePenaltyBoard(){
+  const pen=state.penalties||{visible:false,home:[],away:[],turn:'home'};
+  const visible=!pen.visible;
+  const patch={penalties:{...pen,visible}};
+  if(!visible) patch.activeOverlayTriggers={penalties:null};
+  sync.update(patch);
+}
+
+function recordPenalty(side, result) {
+  const pen = state.penalties || { visible: true, home: [], away: [], turn: 'home' };
+  const current = computePenaltyStatus(pen);
+
+  // Stop accepting kicks once a winner has been officially declared
+  if (current.winner) return;
+  // Enforce alternating kicks (Best-of-5 / Sudden Death both alternate by round).
+  if (pen.turn && side !== pen.turn) return;
+
+  const list = Array.isArray(pen[side]) ? [...pen[side]] : [];
+  list.push(result); // 'scored' or 'missed'
+  const nextTurn = side === 'home' ? 'away' : 'home';
+
+  sync.update({
+    penalties: { ...pen, visible: true, [side]: list, turn: nextTurn },
+    activeOverlayTriggers: { penalties: { active: true } },
+  });
+}
+
+function undoLastPenalty() {
+  const pen = state.penalties || { visible: true, home: [], away: [], turn: 'home' };
+  const prevSide = pen.turn === 'home' ? 'away' : 'home';
+  const list = Array.isArray(pen[prevSide]) ? [...pen[prevSide]] : [];
+  if (!list.length) return;
+  list.pop();
+  sync.update({ penalties: { ...pen, [prevSide]: list, turn: prevSide } });
+}
+
+function resetPenalties() {
+  sync.update({
+    penalties: { visible: false, home: [], away: [], turn: 'home' },
+    activeOverlayTriggers: { penalties: null },
+  });
+}
+
+// Backwards-compatible render entry points (kept so existing callers do not break).
+
+function overlayExiting(key){
+  const t=state.activeOverlayTriggers||{};
+  return !!((state.activeOverlay?.key===key && state.activeOverlay?.exiting) || t[key]?.exiting);
+}
+
+function lineupViewNow(){
+  const flag=state.activeOverlayTriggers?.lineup;
+  if(isObj(flag)&&['home','away','both','compare'].includes(flag.view)) return flag.view==='compare'?'both':flag.view;
+  const ao=state.activeOverlays?.lineup;
+  if(ao==='compare') return 'both';
+  if(['home','away','both'].includes(ao)) return ao;
+  return ['home','away','both'].includes(state.lineupView)?state.lineupView:'home';
+}
+
+function hideLineup(force=false){
+  const flag=state.activeOverlayTriggers?.lineup;
+  stopLineupShowcase();
+  if(!flag && !force) {
+    // still ensure normalized clear
+    sync.update({activeOverlayTriggers:{lineup:false,lineupShowcase:false},activeOverlays:{lineup:null}});
+    return;
+  }
+  if(overlayExiting('lineup') && !force) {
+    clearTimeout(lineupHideTimer); lineupHideTimer=null;
+    sync.update({activeOverlayTriggers:{lineup:false,lineupShowcase:false},activeOverlays:{lineup:null}});
+    return;
+  }
+  clearTimeout(lineupHideTimer);
+  const view=lineupViewNow();
+  sync.update({lineupView:view,activeOverlayTriggers:{lineup:{exiting:true,view},lineupShowcase:false},activeOverlays:{lineup:view==='both'?'compare':view}});
+  lineupHideTimer=setTimeout(()=>{
+    lineupHideTimer=null;
+    sync.update({activeOverlayTriggers:{lineup:false,lineupShowcase:false},activeOverlays:{lineup:null}});
+  },430);
+}
+
+function toggleLineup(){
+  const flag=state.activeOverlayTriggers?.lineup;
+  if(flag && !overlayExiting('lineup')) hideLineup();
+  else if(flag && overlayExiting('lineup')) hideLineup(true);
+  else setLineupView(lineupViewNow());
+}
+// Replace setLineupView(view)
+
+function setLineupView(view) {
+  clearTimeout(lineupHideTimer);
+  lineupHideTimer = null;
+  if (view === 'hide') {
+    stopLineupShowcase();
+    hideLineup();
+    return;
+  }
+  const lineup = view === 'both' ? 'compare' : view;
+  if (state.lineupDisplayMode === 'showcase' && (view === 'home' || view === 'away')) {
+    sync.update({
+      lineupView: view,
+      activeOverlays: { lineup },
+      activeOverlayTriggers: { lineup: { active: true, view } },
+    });
+    startLineupShowcase(view);
+  } else {
+    stopLineupShowcase();
+    sync.update({
+      lineupView: view,
+      activeOverlays: { lineup },
+      activeOverlayTriggers: { lineup: { active: true, view } },
+    });
+  }
+}
+
+function wireLineupViewButtons(){
+  $$('[data-lineup-view]').forEach(b=>{
+    if(b.dataset.wired) return; b.dataset.wired='1';
+    b.onclick=()=>setLineupView(b.dataset.lineupView);
+  });
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape') closeRosterEventModal();});
+
+/* ============================================================
+   PAIRING MODAL
+   ============================================================ */
+async function openPairModal(){
+  let info=null;
+  try{
+    const r=await fetch('/api/network-info'); if(r.ok) info=await r.json();
+  }catch{}
+  const url=info?.urls?.mobilePhoneRemote||`http://${location.hostname==='localhost'?'192.168.1.1':location.hostname}:3000/?mode=phone`;
+  const overlay=document.createElement('div');
+  overlay.className='modal-backdrop';
+  overlay.innerHTML=`<div class="modal">
+    <div class="modal-head"><h2>📱 Instant phone pairing</h2><button class="btn icon" id="pair-close">×</button></div>
+    <div class="muted tiny">Scan with the sideline spotter's phone camera, or open the URL directly. Both devices must be on the same Wi‑Fi / hotspot.</div>
+    <div class="qr-wrap">${QR.svg(url,{ecc:'M',quiet:4,cell:6})}</div>
+    <span class="pair-url mono">${esc(url)}</span>
+    <div class="row" style="margin-top:14px"><button class="btn primary" id="pair-copy">Copy URL</button><span class="tiny muted" id="pair-status">${info?'Detected LAN address':'Using fallback address — open on laptop if unreachable'}</span></div>
+  </div>`;
+  document.body.appendChild(overlay);
+  const close=()=>overlay.remove();
+  $('#pair-close',overlay).onclick=close;
+  overlay.onclick=(e)=>{ if(e.target===overlay) close(); };
+  $('#pair-copy',overlay).onclick=async()=>{
+    try{ await navigator.clipboard.writeText(url); $('#pair-status',overlay).textContent='Copied!'; }
+    catch{ $('#pair-status',overlay).textContent='Select and copy the URL above.'; }
+  };
+}
+
+/* ============================================================
+   RENDER + WIRING
+   ============================================================ */
+
+function startLineupShowcase(side='home'){
+  clearInterval(showcaseTimer);
+  let step = 0;
+  const push = ()=>sync.update({activeOverlayTriggers:{lineupShowcase:{active:true,side,step}}});
+  push();
+  showcaseTimer = setInterval(()=>{
+    step++;
+    if(step>5){ clearInterval(showcaseTimer); showcaseTimer=null; return; }
+    push();
+  }, 2600);
+}
+
+function stopLineupShowcase(){
+  clearInterval(showcaseTimer);
+  showcaseTimer = null;
+  sync.update({activeOverlayTriggers:{lineupShowcase:null}});
+}
+
+function resetLineupShowcase(){ /* legacy no-op for old calls */ }
+
+function ensureLineupShowcase(){ /* legacy no-op for old calls */ }
+
+function rosterTile(p,i,selected,prefix){
+  const num=p.num||p.number||i+1;
+  const name=p.name||'Player';
+  return `<button class="roster-tile${selected?' selected':''}" data-roster="${prefix}-${i}" aria-pressed="${selected}"><b>#${esc(num)}${p.pos?' · '+esc(p.pos):''}</b><span>${esc(name)}</span></button>`;
+}
+
+function openRosterEventModal(kind,side,type='yellow',presetReason=''){
+  const overlay=document.createElement('div');
+  overlay.className='modal-backdrop';
+  const isSub=kind==='sub', isCard=kind==='card';
+  const heading=kind==='goal'?'Goal scorer':isSub?'Substitution':isCard?'Card recipient':'Player';
+  let activeSide = side === 'away' ? 'away' : 'home';
+  let cardType = type || 'yellow';
+  let reasonVal = presetReason || '';
+  let assistVal = '';
+  let customVal = '';
+  let customNumVal = '';
+  let autoSwapVal = state.autoUpdateLineup !== false;
+  const sel=new Map();
+  const subPairs=[];
+  const close=()=>{overlay.remove();rosterPicker=null;};
+
+  const render=()=>{
+    const teamLabel = state.teamNames?.[activeSide] || abbrev(activeSide);
+    const rosterColumns=`<div class="roster-cols">
+      <div><h4>Starting XI</h4><div class="roster-grid">${roster(activeSide).map((p,i)=>rosterTile(p,i,sel.has(`xi-${i}`),`xi-${i}`)).join('') || '<div class="tiny muted">No XI players yet.</div>'}</div></div>
+      <div><h4>Bench</h4><div class="roster-grid">${benchRoster(activeSide).map((p,i)=>rosterTile(p,i,sel.has(`bench-${i}`),`bench-${i}`)).join('') || '<div class="tiny muted">No bench players yet.</div>'}</div></div>
+    </div>`;
+    let extra='';
+    if(isCard) extra=`<div class="field"><label>Card</label><select id="roster-card-type"><option value="yellow"${cardType==='yellow'?' selected':''}>Yellow</option><option value="red"${cardType==='red'?' selected':''}>Red</option></select></div>
+      <div class="field"><label>Reason</label><select id="roster-card-reason"><option${reasonVal==='Foul'?' selected':''}>Foul</option><option${reasonVal==='Dissent'?' selected':''}>Dissent</option><option${reasonVal==='2nd Yellow'?' selected':''}>2nd Yellow</option><option${reasonVal==='Handball'?' selected':''}>Handball</option><option${reasonVal==='Offside'?' selected':''}>Offside</option></select></div>`;
+    else if(isSub) extra=`<div class="row" style="margin-top:10px;align-items:center;justify-content:space-between"><label class="check"><input type="checkbox" id="roster-auto-swap"${autoSwapVal?' checked':''}> Auto-swap XI &amp; Bench</label><button class="btn sm" id="roster-add-sub">+ Add another sub</button></div><div id="roster-sub-rows" class="tiny muted" style="margin-top:8px"></div>`;
+    else extra=`<div class="field"><label>Assist (optional)</label><input id="roster-assist" placeholder="Player name" value="${esc(assistVal)}"></div>`;
+
+    overlay.innerHTML=`<div class="modal roster-modal">
+      <div class="modal-head">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 style="margin:0">${esc(heading)} · ${esc(teamLabel)}</h2>
+          <div style="display:inline-flex;gap:4px;padding:3px;border:1px solid var(--line);border-radius:999px;background:rgba(0,0,0,.2)">
+            <button type="button" class="btn sm${activeSide==='home'?' primary':''}" data-roster-side="home" style="min-width:64px;padding:4px 10px">Home</button>
+            <button type="button" class="btn sm${activeSide==='away'?' primary':''}" data-roster-side="away" style="min-width:64px;padding:4px 10px">Away</button>
+          </div>
+        </div>
+        <button class="btn icon" id="roster-close">×</button>
+      </div>
+      <div class="roster-note">${isSub?'Build 1–3 substitution pairs. Pick an OUT player (XI) then an IN player (Bench), then add the row.':'Tap a player from the XI or bench. A custom name takes priority over the grid.'}</div>
+      ${rosterColumns}
+      <div class="roster-custom"><input id="roster-custom" placeholder="Or type a custom player name" value="${esc(customVal)}"><input id="roster-custom-num" placeholder="#" maxlength="3" value="${esc(customNumVal)}"></div>
+      ${extra?`<div style="margin-top:12px">${extra}</div>`:''}
+      <div class="roster-actions"><span class="tiny muted" id="roster-status">${isSub?'Select an OUT (XI) and IN (Bench).':'Tap one player to continue.'}</span><button class="btn primary" id="roster-confirm" disabled>${isSub?'Push Sub Card':'Trigger graphic'}</button></div>
+    </div>`;
+
+    bind();
+  };
+
+  const bind=()=>{
+    // Home/Away toggle (re-renders XI/Bench for chosen team without closing)
+    overlay.querySelectorAll('[data-roster-side]').forEach(btn=>{
+      btn.onclick=()=>{
+        const next = btn.dataset.rosterSide === 'away' ? 'away' : 'home';
+        if(next === activeSide) return;
+        const custom=$('#roster-custom',overlay); if(custom) customVal=custom.value;
+        const num=$('#roster-custom-num',overlay); if(num) customNumVal=num.value;
+        const assist=$('#roster-assist',overlay); if(assist) assistVal=assist.value;
+        const ctype=$('#roster-card-type',overlay); if(ctype) cardType=ctype.value;
+        const reason=$('#roster-card-reason',overlay); if(reason) reasonVal=reason.value;
+        const as=$('#roster-auto-swap',overlay); if(as) autoSwapVal=as.checked;
+        activeSide = next;
+        sel.clear(); // selections belong to the chosen team
+        render();
+      };
+    });
+
+    const tiles=$$('[data-roster]',overlay);
+    const custom=$('#roster-custom',overlay);
+    const resolve=(key)=>{
+      const [group,idx]=key.split('-');
+      const list=group==='xi'?roster(activeSide):benchRoster(activeSide);
+      return list[Number(idx)];
+    };
+    const renderSubRows=()=>{
+      const host=$('#roster-sub-rows',overlay); if(!host) return;
+      host.innerHTML = subPairs.length ? subPairs.map((p,i)=>`<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span class="pill">OUT</span> ${esc(p.out.num?('#'+p.out.num+' '):'')}${esc(p.out.name)} <span class="pill">IN</span> ${esc(p.in.num?('#'+p.in.num+' '):'')}${esc(p.in.name)} <button class="btn sm bad" data-rm-sub="${i}" style="margin-left:auto">×</button></div>`).join('') : '<span class="muted">No substitution rows added yet.</span>';
+      host.querySelectorAll('[data-rm-sub]').forEach(b=>b.onclick=()=>{ subPairs.splice(Number(b.dataset.rmSub),1); renderSubRows(); refresh(); });
+    };
+    const refresh=()=>{
+      tiles.forEach(t=>t.classList.toggle('selected', sel.has(t.dataset.roster)));
+      const confirm=$('#roster-confirm',overlay);
+      const hasCustom=!!(custom && custom.value.trim());
+      if(isSub){
+        const outKey=[...sel.keys()].find(k=>k.startsWith('xi-'));
+        const inKey=[...sel.keys()].find(k=>k.startsWith('bench-'));
+        const readyPair = !!(outKey && (inKey || hasCustom));
+        confirm.disabled = !(subPairs.length>0 || readyPair);
+        $('#roster-status',overlay).textContent = subPairs.length?`${subPairs.length} sub row(s) ready. Add another or apply.`:(readyPair?'Pair selected. Add row or apply.':'Select an OUT (XI) and IN (Bench).');
+        const addBtn=$('#roster-add-sub',overlay); if(addBtn) addBtn.disabled = !(readyPair && subPairs.length < 3);
+      } else {
+        const ready=hasCustom||sel.size>=1;
+        confirm.disabled=!ready;
+        $('#roster-status',overlay).textContent = hasCustom?'Custom player ready':(sel.size?'Player selected':'Tap one player to continue.');
+      }
+    };
+
+    tiles.forEach(t=>t.onclick=()=>{
+      const key=t.dataset.roster;
+      if(sel.has(key)) { sel.delete(key); refresh(); return; }
+      if(isSub){
+        const group=key.split('-')[0];
+        for(const k of [...sel.keys()]) if(k.startsWith(group+'-')) sel.delete(k);
+        sel.set(key, resolve(key));
+        if(custom) custom.value=''; customVal=''; const n=$('#roster-custom-num',overlay); if(n) n.value=''; customNumVal='';
+      } else {
+        sel.clear(); sel.set(key,resolve(key));
+        if(custom) custom.value=''; customVal=''; const n=$('#roster-custom-num',overlay); if(n) n.value=''; customNumVal='';
+      }
+      refresh();
+    });
+
+    if(custom) custom.addEventListener('input',()=>{ customVal=custom.value; refresh(); });
+    const numInput=$('#roster-custom-num',overlay); if(numInput) numInput.addEventListener('input',()=>{ customNumVal=numInput.value; });
+    const assistEl=$('#roster-assist',overlay); if(assistEl) assistEl.addEventListener('input',()=>{ assistVal=assistEl.value; });
+    const typeEl=$('#roster-card-type',overlay); if(typeEl) typeEl.addEventListener('change',()=>{ cardType=typeEl.value; });
+    const reasonEl2=$('#roster-card-reason',overlay); if(reasonEl2) reasonEl2.addEventListener('change',()=>{ reasonVal=reasonEl2.value; });
+    const autoSwapEl=$('#roster-auto-swap',overlay); if(autoSwapEl) autoSwapEl.addEventListener('change',()=>{ autoSwapVal=autoSwapEl.checked; });
+
+    rosterPicker={overlay,close};
+    $('#roster-close',overlay).onclick=close;
+    overlay.onclick=(e)=>{if(e.target===overlay) close();};
+
+    if(isSub){
+      renderSubRows();
+      const addBtn=$('#roster-add-sub',overlay);
+      if(addBtn) addBtn.onclick=()=>{
+        const outKey=[...sel.keys()].find(k=>k.startsWith('xi-'));
+        const inKey=[...sel.keys()].find(k=>k.startsWith('bench-'));
+        const cEl=$('#roster-custom',overlay); const nEl=$('#roster-custom-num',overlay);
+        if(!outKey || (!inKey && !(cEl && cEl.value.trim())) || subPairs.length>=3) return;
+        const ref=(p)=>({num:p.num||p.number,name:p.name,pos:p.pos||p.position});
+        const outP=resolve(outKey);
+        let inP = inKey ? resolve(inKey) : null;
+        if(!inP && cEl?.value.trim()) inP={num:nEl?.value||'',name:cEl.value.trim()};
+        if(outP && inP){
+          subPairs.push({out:ref(outP), in:ref(inP)});
+          sel.clear(); if(cEl) cEl.value=''; if(nEl) nEl.value=''; customVal=''; customNumVal='';
+          renderSubRows(); refresh();
+        }
+      };
+    }
+
+    $('#roster-confirm',overlay).onclick=()=>{
+      const customEl=$('#roster-custom',overlay);
+      const numEl=$('#roster-custom-num',overlay);
+      const customName=(customEl?.value||'').trim();
+      const numInput=(numEl?.value||'').trim();
+      const ref=(p)=>({num:p?.num||p?.number||'',name:p?.name||'',pos:p?.pos||p?.position||''});
+      const customRef=()=>({num:numInput,name:customName});
+      if(isSub){
+        const autoSwap = $('#roster-auto-swap',overlay)?.checked !== false;
+        const changes=[...subPairs];
+        const outKey=[...sel.keys()].find(k=>k.startsWith('xi-'));
+        const inKey=[...sel.keys()].find(k=>k.startsWith('bench-'));
+        if(outKey && inKey) changes.push({out:ref(resolve(outKey)), in:ref(resolve(inKey))});
+        else if(outKey && customName) changes.push({out:ref(resolve(outKey)), in:customRef()});
+        if(!changes.length) return;
+        triggerSubs(activeSide, changes.slice(0,3), autoSwap);
+      } else {
+        const picked=[...sel.values()];
+        const player=customName?customRef():(picked[0]?ref(picked[0]):null);
+        if(!player || !player.name) return;
+        if(isCard) triggerCard(activeSide,$('#roster-card-type',overlay)?.value||cardType,player,$('#roster-card-reason',overlay)?.value||reasonVal||'');
+        else triggerGoal(activeSide,player,$('#roster-assist',overlay)?.value.trim()||'');
+      }
+      close();
+    };
+
+    refresh();
+  };
+
+  render();
+  document.body.appendChild(overlay);
+}
+
+function closeRosterEventModal(){ if(rosterPicker) rosterPicker.close(); }
+
+function wirePhone(){
+  $$('[data-score]').forEach(b=>b.onclick=()=>{
+    const side=b.dataset.score,delta=Number(b.dataset.delta);
+    sync.update({scores:{[side]:Math.max(0,Number(state.scores?.[side]||0)+delta)}});
+  });
+  $('#dismiss-install-tip')?.addEventListener('click',()=>{
+    $('#install-tip')?.remove();
+    try{ localStorage.setItem('pitchcast-install-tip-dismissed','1'); }catch{}
+  });
+  $('#phone-clock-toggle')?.addEventListener('click',()=>{
+    if(state.clockRunning){
+      const elapsed = state.clockStartedAt ? Math.floor((Date.now() - Number(state.clockStartedAt)) / 1000) : 0;
+      const base = (Number(state.clockBaseSec ?? state.clockBaseSeconds) || 0) + elapsed;
+      sync.update({ clockRunning:false, clockStartedAt:null, clockBaseSec:base, clockBaseSeconds:base, clockSec:base, clockSeconds:base });
+    } else {
+      sync.update({ clockRunning:true, clockStartedAt:Date.now(), clockBaseSec:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0, clockBaseSeconds:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0 });
+    }
+  });
+  $('#phone-period')?.addEventListener('click',()=>{
+    const order=['1ST','HT','2ND','FT','ET1','ET2','PENS'];
+    const i=order.indexOf(state.period||'1ST'); sync.update({period:order[(i+1)%order.length]});
+  });
+  // Delegated only: a direct onclick plus this listener made phone events fire twice.
+  document.addEventListener('click',e=>{
+    const pe=e.target.closest?.('[data-phone-event]'); if(pe && IS_PHONE){ const name=pe.dataset.phoneEvent; if(name==='clear') clearOverlays(); else handleEventName(name); }
+    const phase=e.target.closest?.('[data-match-phase]'); if(phase && IS_PHONE) setMatchPhase(phase.dataset.matchPhase);
+    const pen=e.target.closest?.('[data-pen-step]'); if(pen && IS_PHONE) penaltyStep(pen.dataset.penStep);
+  });
+  wireLineupViewButtons();
+  $('#phone-lineup')?.addEventListener('click',toggleLineup);
+  $('#phone-stats')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{stats:!state.activeOverlayTriggers?.stats}}));
+  $('#phone-penalties-toggle')?.addEventListener('click',()=>togglePenaltyBoard());
+  $('#phone-ticker-show')?.addEventListener('click',()=>sync.update({ticker:{...(state.ticker||{}),visible:true},activeOverlays:{ticker:true}}));
+  $('#phone-ticker-hide')?.addEventListener('click',()=>sync.update({ticker:{...(state.ticker||{}),visible:false},activeOverlays:{ticker:false}}));
+  $('#phone-lineup-mode')?.addEventListener('click',()=>{
+    const next = state.lineupDisplayMode==='showcase' ? 'wave' : 'showcase';
+    sync.update({lineupDisplayMode:next});
+    const btn=$('#phone-lineup-mode'); if(btn) btn.textContent = `Mode: ${next==='showcase'?'PL Showcase':'Wave Pitch'}`;
+  });
+  refreshAssetUrls();
+}
+/* ============================================================
+   DIRECTOR-ONLY VISUAL LINEUP GRID BUILDER (NEVER IN OBS)
+   ============================================================ */
+
+  function render() {
+    if (!document.querySelector('.phone-shell')) {
+      document.getElementById('app').innerHTML = phoneTemplate();
+      wirePhone();
+    }
+    renderPhone();
+  }
+
+  setRender(render);
+  hydrateForPage();
+  startClockLoop();
+  registerServiceWorker();
+})();
+
+</script>
+</body>
+</html>

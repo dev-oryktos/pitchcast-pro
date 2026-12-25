@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e1e1e">
+<title>PitchCast Pro — Studio</title>
+<link rel="stylesheet" href="/shared.css">
+<link rel="stylesheet" href="/studio.css">
+</head>
+<body data-skin="pl" class="studio-mode-active">
+<div id="app">
+  <div class="studio-app" id="studio-app">
+    <!-- 48px Figma-style top toolbar -->
+    <div class="fg-toolbar">
+      <div class="fg-tb-left">
+        <a class="fg-back" id="sc-back-match" href="/" title="Return to Match Deck">← Match Deck</a>
+        <span class="fg-tb-sep"></span>
+        <div id="fg-tools">
+          <button type="button" class="fg-tool active" data-tool="v" title="Select / Move (V)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 2.5l11.5 7.2-5.3.9-2.2 5.1z" fill="currentColor" stroke="none"/></svg>
+            <span class="fg-key">V</span>
+          </button>
+          <button type="button" class="fg-tool" data-tool="r" title="Rectangle (R)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="14" height="12" rx="1.5"/></svg>
+            <span class="fg-key">R</span>
+          </button>
+          <button type="button" class="fg-tool" data-tool="t" title="Text (T)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 5h12M10 5v10M7.5 15h5"/></svg>
+            <span class="fg-key">T</span>
+          </button>
+          <button type="button" class="fg-tool" data-tool="i" title="Image / Logo (I)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><circle cx="7" cy="7.5" r="1.4"/><path d="M3.5 14.5l4.2-4 3.1 2.8 2.4-2.2 3.3 3.4"/></svg>
+            <span class="fg-key">I</span>
+          </button>
+          <button type="button" class="fg-tool" data-tool="l" title="Line (L)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 16.5L16.5 3.5"/><circle cx="3.5" cy="16.5" r="1.2" fill="currentColor"/><circle cx="16.5" cy="3.5" r="1.2" fill="currentColor"/></svg>
+            <span class="fg-key">L</span>
+          </button>
+          <button type="button" class="fg-tool" data-tool="b" title="Badge (B)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.5" y="5" width="15" height="10" rx="4"/><path d="M6.5 10h7"/></svg>
+            <span class="fg-key">B</span>
+          </button>
+          <button type="button" class="fg-tool" data-tool="h" title="Hand / Pan (H)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V4.5a1.2 1.2 0 012.4 0V9m0-4.5a1.2 1.2 0 012.4 0V9m0-3.5a1.2 1.2 0 012.4 0V10m0-2.5a1.2 1.2 0 012.4 0v4.8c0 3-1.9 5.2-4.8 5.2h-1.4c-2 0-3.3-.9-4.3-2.6L3.8 12a1.2 1.2 0 012-1.3L7 12"/></svg>
+            <span class="fg-key">H</span>
+          </button>
+        </div>
+        <button type="button" class="fg-btn" id="fg-add-html" title="Add HTML / CSS embed layer">+ HTML</button>
+      </div>
+      <div class="fg-tb-center">
+        <label class="fg-badge-sr" for="sc-name" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Scene name</label>
+        <input type="text" id="sc-name" class="fg-scene-name" value="Studio scene" placeholder="Scene name" maxlength="60" autocomplete="off">
+        <span class="fg-artboard-badge" id="fg-artboard-badge">1920 × 1080</span>
+      </div>
+      <div class="fg-tb-right">
+        <button type="button" class="fg-icon-btn" id="sc-undo" title="Undo (Ctrl+Z)">↶</button>
+        <button type="button" class="fg-icon-btn" id="sc-redo" title="Redo (Ctrl+Shift+Z)">↷</button>
+        <span class="fg-tb-sep"></span>
+        <button type="button" class="fg-btn fg-zoom-top" id="sc-zoom-top" title="Fit canvas to viewport">Fit 100%</button>
+        <span class="fg-tb-sep"></span>
+        <button type="button" class="fg-btn" id="sc-export" title="Export this scene as JSON">Export .json</button>
+        <label class="fg-btn fg-import-label" title="Import a scene JSON">Import .json<input type="file" id="sc-import-file" accept=".json,application/json"></label>
+        <button type="button" class="fg-btn fg-btn-primary" id="sc-save" title="Save scene locally to the server">Save Scene</button>
+        <button type="button" class="fg-btn fg-btn-live" id="sc-show" title="Publish current scene to OBS">Show on OBS</button>
+        <button type="button" class="fg-btn" id="sc-hide" title="Clear live custom scene from OBS">Hide Live</button>
+        <span class="fg-tb-sep"></span>
+        <span data-sync-badge class="sync-badge" title="Sync status"></span>
+      </div>
+    </div>
+
+    <!-- 3-part desktop body: 240px sidebar | infinite canvas | 270px inspector -->
+    <div class="studio-body">
+      <aside class="fg-sidebar">
+        <div class="fg-side-tabs">
+          <button type="button" class="fg-side-tab active" data-side-tab="layers">Layers</button>
+          <button type="button" class="fg-side-tab" data-side-tab="pages">Pages / Saved</button>
+        </div>
+        <div class="fg-side-content" data-side-pane="layers">
+          <div class="fg-side-head"><span>Layers</span><span class="fg-count" id="fg-layer-count">0</span></div>
+          <div id="sc-layer-tree" class="fg-layer-tree"></div>
+          <div id="sc-status-live" class="fg-side-foot draft">DRAFT — NOT LIVE</div>
+        </div>
+        <div class="fg-side-content hidden" data-side-pane="pages">
+          <div class="fg-side-head"><span>Saved Scenes</span><button type="button" class="fg-mini-btn" id="fg-new-scene">+ New</button></div>
+          <div id="sc-saved-list" class="fg-saved-list"></div>
+          <div class="fg-side-head" style="margin-top:12px"><span>Slot Overrides</span></div>
+          <div id="sc-slot-overrides" class="fg-slot-overrides"></div>
+          <details class="fg-advanced">
+            <summary>Custom Fields &amp; Labels</summary>
+            <div id="cv-list" class="fg-cv-list"></div>
+            <div class="fg-adv-row"><button type="button" class="fg-btn" id="cv-add">+ Add Variable</button><button type="button" class="fg-btn" id="cv-update">Update Live</button></div>
+            <div class="fg-adv-row"><input id="lbl-scorebug" class="fg-input" placeholder="Scorebug label"><input id="lbl-goal" class="fg-input" placeholder="Goal label"></div>
+            <div class="fg-adv-row"><input id="lbl-card" class="fg-input" placeholder="Card label"><input id="lbl-sub" class="fg-input" placeholder="Sub label"></div>
+            <div class="fg-adv-row"><input id="lbl-lowerThird" class="fg-input" placeholder="Lower Third label"><button type="button" class="fg-btn" id="sc-save-labels">Save Labels</button></div>
+            <div class="fg-adv-row"><button type="button" class="fg-btn" id="sc-pack-export">Export Full Pack</button><label class="fg-btn fg-import-label">Import Pack<input type="file" id="sc-pack-import" accept=".json,application/json"></label></div>
+            <div class="fg-adv-note" id="cv-status"></div>
+            <div class="fg-adv-note" id="sc-labels-status"></div>
+            <div class="fg-adv-note" id="sc-pack-status"></div>
+            <div class="fg-adv-note" id="cms-template-status"></div>
+          </details>
+        </div>
+      </aside>
+
+      <main class="fg-canvas-wrap" id="sc-viewport">
+        <div id="sc-canvas-wrap" class="sc-canvas-wrap">
+          <div class="sc-canvas" id="sc-canvas"></div>
+        </div>
+        <div class="sc-empty-overlay" id="sc-empty-overlay">Choose a tool (R, T, I, L, B), + HTML, or paste a Figma SVG / image · Space + Drag to pan</div>
+        <div class="fg-zoom-pill">
+          <button type="button" class="fg-zoom-btn" id="sc-zoom-out" title="Zoom out">−</button>
+          <span id="sc-zoom-readout" class="fg-zoom-readout">Fit 100%</span>
+          <button type="button" class="fg-zoom-btn" id="sc-zoom-in" title="Zoom in">+</button>
+          <button type="button" class="fg-zoom-btn" id="sc-zoom-fit" title="Fit to viewport" style="font-size:11px;padding:0 6px">Fit</button>
+        </div>
+      </main>
+
+      <aside class="fg-inspector" id="sc-inspector"></aside>
+    </div>
+  </div>
+</div>
+<script src="/shared.js"></script>
+<script src="/studio.js"></script>
+</body>
+</html>

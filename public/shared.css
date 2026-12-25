@@ -1,0 +1,72 @@
+/* PitchCast Pro — shared design tokens and base styles for public/ pages. */
+:root{
+  --bg:#070b14; --panel:#101726; --panel-2:#172033; --line:rgba(255,255,255,.11);
+  --ink:#f6f8fb; --muted:#93a0b5; --accent:#4cc9ff; --accent-2:#7c5cff;
+  --good:#22d38a; --bad:#ff4d5e; --warn:#ffc247;
+  --home:#0b1f3a; --home2:#ffffff; --away:#c8102e; --away2:#ffffff;
+  --skin-bg:#0a1a33; --skin-fg:#ffffff; --skin-accent:#37b7ff; --skin-accent2:#ffcf5a;
+  --safe-top:48px; --safe-x:48px; --safe-bottom:54px;
+  --skin-radius:14px; --skin-radius-lg:22px; --skin-border-w:1px;
+  --skin-skew:0deg; --skin-counter-skew:0deg;
+  --skin-ease:cubic-bezier(0.16, 0.9, 0.22, 1); --skin-dur:0.45s;
+  --skin-shadow:0 18px 42px rgba(0, 0, 0, 0.55);
+  --skin-heading-track:0.04em; --skin-heading-style:normal;
+  --skin-card-bg:linear-gradient(155deg, rgba(10, 16, 30, .96), rgba(4, 7, 16, .98));
+  --skin-anim-in:skinSlideUp;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;width:100%;height:100%}
+html{background:var(--bg);overflow-x:hidden}
+body{
+  background:radial-gradient(1200px 700px at 15% -10%,rgba(76,201,255,.13),transparent 55%),
+             radial-gradient(900px 600px at 100% 100%,rgba(124,92,255,.12),transparent 55%),var(--bg);
+  color:var(--ink); font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  overflow:auto;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent)}
+.hidden{display:none !important}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+
+/* Sync badge */
+.sync-badge{
+  display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border-radius:999px;
+  border:1px solid var(--line);background:rgba(255,255,255,.045);font-size:11px;font-weight:800;
+  letter-spacing:.09em;text-transform:uppercase;white-space:nowrap;
+}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 3px rgba(255,77,94,.14)}
+.sync-badge.is-live .sync-dot{background:var(--good);box-shadow:0 0 0 3px rgba(34,211,138,.14);animation:pulse 1.8s infinite}
+.sync-badge.is-local .sync-dot{background:var(--warn);box-shadow:0 0 0 3px rgba(255,194,71,.14)}
+.sync-count{color:var(--muted);font-weight:700}
+@keyframes pulse{50%{opacity:.45;transform:scale(.85)}}
+
+/* Shared buttons & header primitives */
+.btn{
+  border:1px solid var(--line);background:rgba(255,255,255,.055);color:var(--ink);
+  border-radius:11px;padding:9px 13px;font-weight:750;transition:.16s ease;text-decoration:none;
+}
+.btn:hover{background:rgba(255,255,255,.11);transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent;color:#06101e;font-weight:900}
+.btn.good{background:rgba(34,211,138,.14);border-color:rgba(34,211,138,.35);color:#8effc8}
+.btn.bad{background:rgba(255,77,94,.14);border-color:rgba(255,77,94,.35);color:#ff9aa5}
+.btn.sm{padding:7px 10px;border-radius:9px;font-size:12px}
+.btn.icon{width:36px;height:36px;display:grid;place-items:center;padding:0;font-size:17px}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn.active,.phone-big.active{border-color:var(--accent);background:rgba(76,201,255,.18);box-shadow:0 0 0 2px rgba(76,201,255,.16);color:#dff3ff}
+.header-spacer{flex:1}
+.brand{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:.02em}
+.brand-mark{
+  width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#06101e;font-weight:1000;
+  box-shadow:0 8px 24px rgba(76,201,255,.22)
+}
+.brand-sub{font-size:10px;font-weight:800;letter-spacing:.18em;color:var(--muted);text-transform:uppercase;margin-top:-2px}
+
+/* Toasts (created by PitchCast.toast) */
+.pc-toast{
+  padding:10px 15px;border-radius:10px;border:1px solid rgba(76,201,255,.35);
+  background:rgba(16,23,38,.96);color:var(--ink);font-size:13px;font-weight:700;
+  box-shadow:0 12px 32px rgba(0,0,0,.45);transition:opacity .25s ease,transform .25s ease;
+}
+.pc-toast.out{opacity:0;transform:translateY(8px)}

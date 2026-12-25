@@ -47,6 +47,7 @@ for (const [mime, exts] of ASSET_TYPES) {
 let PORT = DEFAULT_PORT;
 let STATE_FILE = path.join(__dirname, 'match_state.json');
 let ASSET_DIR = path.join(__dirname, 'assets');
+const PUBLIC_DIR = path.join(__dirname, 'public');
 
 function hasOwn(obj, key) {
   return Object.prototype.hasOwnProperty.call(obj, key);
@@ -1651,6 +1652,27 @@ function createAppServer() {
     });
   });
 
+  // Multi-page public/ assets take precedence over legacy root-level files.
+  // /?obs=1 serves public/obs.html, /?mode=phone serves public/phone.html, and
+  // /studio serves public/studio.html; remaining query routes fall through to
+  // index.html until extracted.
+  app.get(['/studio', '/studio.html'], (_req, res, next) => {
+    const pagePath = path.join(PUBLIC_DIR, 'studio.html');
+    if (fs.existsSync(pagePath)) return res.sendFile(pagePath);
+    return next();
+  });
+  app.get('/', (req, res, next) => {
+    const query = new URL(req.url, 'http://localhost').searchParams;
+    const page = query.get('obs') === '1' ? 'obs.html'
+      : query.get('mode') === 'phone' ? 'phone.html'
+      : null;
+    if (page) {
+      const pagePath = path.join(PUBLIC_DIR, page);
+      if (fs.existsSync(pagePath)) return res.sendFile(pagePath);
+    }
+    return next();
+  });
+  app.use(express.static(PUBLIC_DIR, { extensions: ['html'], fallthrough: true, dotfiles: 'deny' }));
   app.use(express.static(__dirname, { extensions: ['html'], fallthrough: true }));
 
   app.get('/api/network-info', (_req, res) => {

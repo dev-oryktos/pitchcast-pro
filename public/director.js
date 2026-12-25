@@ -1,0 +1,4614 @@
+'use strict';
+
+/* ============================================================
+   QR CODE GENERATOR — inline, zero-dependency, byte mode, ECC M/Q
+   Bundled from qrcode-generator (MIT), adapted to emit QR SVGs.
+   ============================================================ */
+//---------------------------------------------------------------------
+//
+// QR Code Generator for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//  http://www.opensource.org/licenses/mit-license.php
+//
+// The word 'QR Code' is registered trademark of
+// DENSO WAVE INCORPORATED
+//  http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+
+var qrcode = function() {
+
+  //---------------------------------------------------------------------
+  // qrcode
+  //---------------------------------------------------------------------
+
+  /**
+   * qrcode
+   * @param typeNumber 1 to 40
+   * @param errorCorrectionLevel 'L','M','Q','H'
+   */
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
+        }
+        return modules;
+      }(_moduleCount);
+
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+
+      if (_typeNumber >= 7) {
+        setupTypeNumber(test);
+      }
+
+      if (_dataCache == null) {
+        _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      }
+
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+
+      for (var r = -1; r <= 7; r += 1) {
+
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+
+        for (var c = -1; c <= 7; c += 1) {
+
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+
+          if ( (0 <= r && r <= 6 && (c == 0 || c == 6) )
+              || (0 <= c && c <= 6 && (r == 0 || r == 6) )
+              || (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var getBestMaskPattern = function() {
+
+      var minLostPoint = 0;
+      var pattern = 0;
+
+      for (var i = 0; i < 8; i += 1) {
+
+        makeImpl(true, i);
+
+        var lostPoint = QRUtil.getLostPoint(_this);
+
+        if (i == 0 || minLostPoint > lostPoint) {
+          minLostPoint = lostPoint;
+          pattern = i;
+        }
+      }
+
+      return pattern;
+    };
+
+    var setupTimingPattern = function() {
+
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) {
+          continue;
+        }
+        _modules[r][6] = (r % 2 == 0);
+      }
+
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) {
+          continue;
+        }
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+
+      for (var i = 0; i < pos.length; i += 1) {
+
+        for (var j = 0; j < pos.length; j += 1) {
+
+          var row = pos[i];
+          var col = pos[j];
+
+          if (_modules[row][col] != null) {
+            continue;
+          }
+
+          for (var r = -2; r <= 2; r += 1) {
+
+            for (var c = -2; c <= 2; c += 1) {
+
+              if (r == -2 || r == 2 || c == -2 || c == 2
+                  || (r == 0 && c == 0) ) {
+                _modules[row + r][col + c] = true;
+              } else {
+                _modules[row + r][col + c] = false;
+              }
+            }
+          }
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+
+      // vertical
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 6) {
+          _modules[i][8] = mod;
+        } else if (i < 8) {
+          _modules[i + 1][8] = mod;
+        } else {
+          _modules[_moduleCount - 15 + i][8] = mod;
+        }
+      }
+
+      // horizontal
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 8) {
+          _modules[8][_moduleCount - i - 1] = mod;
+        } else if (i < 9) {
+          _modules[8][15 - i - 1 + 1] = mod;
+        } else {
+          _modules[8][15 - i - 1] = mod;
+        }
+      }
+
+      // fixed module
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+
+      var inc = -1;
+      var row = _moduleCount - 1;
+      var bitIndex = 7;
+      var byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+
+        if (col == 6) col -= 1;
+
+        while (true) {
+
+          for (var c = 0; c < 2; c += 1) {
+
+            if (_modules[row][col - c] == null) {
+
+              var dark = false;
+
+              if (byteIndex < data.length) {
+                dark = ( ( (data[byteIndex] >>> bitIndex) & 1) == 1);
+              }
+
+              var mask = maskFunc(row, col - c);
+
+              if (mask) {
+                dark = !dark;
+              }
+
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+
+              if (bitIndex == -1) {
+                byteIndex += 1;
+                bitIndex = 7;
+              }
+            }
+          }
+
+          row += inc;
+
+          if (row < 0 || _moduleCount <= row) {
+            row -= inc;
+            inc = -inc;
+            break;
+          }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+
+      var offset = 0;
+
+      var maxDcCount = 0;
+      var maxEcCount = 0;
+
+      var dcdata = new Array(rsBlocks.length);
+      var ecdata = new Array(rsBlocks.length);
+
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+
+        dcdata[r] = new Array(dcCount);
+
+        for (var i = 0; i < dcdata[r].length; i += 1) {
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        }
+        offset += dcCount;
+
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0)? modPoly.getAt(modIndex) : 0;
+        }
+      }
+
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalCodeCount += rsBlocks[i].totalCount;
+      }
+
+      var data = new Array(totalCodeCount);
+      var index = 0;
+
+      for (var i = 0; i < maxDcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < dcdata[r].length) {
+            data[index] = dcdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      for (var i = 0; i < maxEcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < ecdata[r].length) {
+            data[index] = ecdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+
+      var buffer = qrBitBuffer();
+
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+        data.write(buffer);
+      }
+
+      // calc num max data.
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalDataCount += rsBlocks[i].dataCount;
+      }
+
+      if (buffer.getLengthInBits() > totalDataCount * 8) {
+        throw 'code length overflow. ('
+          + buffer.getLengthInBits()
+          + '>'
+          + totalDataCount * 8
+          + ')';
+      }
+
+      // end code
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+        buffer.put(0, 4);
+      }
+
+      // padding
+      while (buffer.getLengthInBits() % 8 != 0) {
+        buffer.putBit(false);
+      }
+
+      // padding
+      while (true) {
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD0, 8);
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD1, 8);
+      }
+
+      return createBytes(buffer, rsBlocks);
+    };
+
+    _this.addData = function(data, mode) {
+
+      mode = mode || 'Byte';
+
+      var newData = null;
+
+      switch(mode) {
+      case 'Numeric' :
+        newData = qrNumber(data);
+        break;
+      case 'Alphanumeric' :
+        newData = qrAlphaNum(data);
+        break;
+      case 'Byte' :
+        newData = qr8BitByte(data);
+        break;
+      case 'Kanji' :
+        newData = qrKanji(data);
+        break;
+      default :
+        throw 'mode:' + mode;
+      }
+
+      _dataList.push(newData);
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
+        throw row + ',' + col;
+      }
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() {
+      return _moduleCount;
+    };
+
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+            data.write(buffer);
+          }
+
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) {
+            totalDataCount += rsBlocks[i].dataCount;
+          }
+
+          if (buffer.getLengthInBits() <= totalDataCount * 8) {
+            break;
+          }
+        }
+
+        _typeNumber = typeNumber;
+      }
+
+      makeImpl(false, getBestMaskPattern() );
+    };
+
+    _this.createTableTag = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var qrHtml = '';
+
+      qrHtml += '<table style="';
+      qrHtml += ' border-width: 0px; border-style: none;';
+      qrHtml += ' border-collapse: collapse;';
+      qrHtml += ' padding: 0px; margin: ' + margin + 'px;';
+      qrHtml += '">';
+      qrHtml += '<tbody>';
+
+      for (var r = 0; r < _this.getModuleCount(); r += 1) {
+
+        qrHtml += '<tr>';
+
+        for (var c = 0; c < _this.getModuleCount(); c += 1) {
+          qrHtml += '<td style="';
+          qrHtml += ' border-width: 0px; border-style: none;';
+          qrHtml += ' border-collapse: collapse;';
+          qrHtml += ' padding: 0px; margin: 0px;';
+          qrHtml += ' width: ' + cellSize + 'px;';
+          qrHtml += ' height: ' + cellSize + 'px;';
+          qrHtml += ' background-color: ';
+          qrHtml += _this.isDark(r, c)? '#000000' : '#ffffff';
+          qrHtml += ';';
+          qrHtml += '"/>';
+        }
+
+        qrHtml += '</tr>';
+      }
+
+      qrHtml += '</tbody>';
+      qrHtml += '</table>';
+
+      return qrHtml;
+    };
+
+    _this.createSvgTag = function(cellSize, margin, alt, title) {
+
+      var opts = {};
+      if (typeof arguments[0] == 'object') {
+        // Called by options.
+        opts = arguments[0];
+        // overwrite cellSize and margin.
+        cellSize = opts.cellSize;
+        margin = opts.margin;
+        alt = opts.alt;
+        title = opts.title;
+      }
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      // Compose alt property surrogate
+      alt = (typeof alt === 'string') ? {text: alt} : alt || {};
+      alt.text = alt.text || null;
+      alt.id = (alt.text) ? alt.id || 'qrcode-description' : null;
+
+      // Compose title property surrogate
+      title = (typeof title === 'string') ? {text: title} : title || {};
+      title.text = title.text || null;
+      title.id = (title.text) ? title.id || 'qrcode-title' : null;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var c, mc, r, mr, qrSvg='', rect;
+
+      rect = 'l' + cellSize + ',0 0,' + cellSize +
+        ' -' + cellSize + ',0 0,-' + cellSize + 'z ';
+
+      qrSvg += '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"';
+      qrSvg += !opts.scalable ? ' width="' + size + 'px" height="' + size + 'px"' : '';
+      qrSvg += ' viewBox="0 0 ' + size + ' ' + size + '" ';
+      qrSvg += ' preserveAspectRatio="xMinYMin meet"';
+      qrSvg += (title.text || alt.text) ? ' role="img" aria-labelledby="' +
+          escapeXml([title.id, alt.id].join(' ').trim() ) + '"' : '';
+      qrSvg += '>';
+      qrSvg += (title.text) ? '<title id="' + escapeXml(title.id) + '">' +
+          escapeXml(title.text) + '</title>' : '';
+      qrSvg += (alt.text) ? '<description id="' + escapeXml(alt.id) + '">' +
+          escapeXml(alt.text) + '</description>' : '';
+      qrSvg += '<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>';
+      qrSvg += '<path d="';
+
+      for (r = 0; r < _this.getModuleCount(); r += 1) {
+        mr = r * cellSize + margin;
+        for (c = 0; c < _this.getModuleCount(); c += 1) {
+          if (_this.isDark(r, c) ) {
+            mc = c*cellSize+margin;
+            qrSvg += 'M' + mc + ',' + mr + rect;
+          }
+        }
+      }
+
+      qrSvg += '" stroke="transparent" fill="black"/>';
+      qrSvg += '</svg>';
+
+      return qrSvg;
+    };
+
+    _this.createDataURL = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      return createDataURL(size, size, function(x, y) {
+        if (min <= x && x < max && min <= y && y < max) {
+          var c = Math.floor( (x - min) / cellSize);
+          var r = Math.floor( (y - min) / cellSize);
+          return _this.isDark(r, c)? 0 : 1;
+        } else {
+          return 1;
+        }
+      } );
+    };
+
+    _this.createImgTag = function(cellSize, margin, alt) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+
+      var img = '';
+      img += '<img';
+      img += '\u0020src="';
+      img += _this.createDataURL(cellSize, margin);
+      img += '"';
+      img += '\u0020width="';
+      img += size;
+      img += '"';
+      img += '\u0020height="';
+      img += size;
+      img += '"';
+      if (alt) {
+        img += '\u0020alt="';
+        img += escapeXml(alt);
+        img += '"';
+      }
+      img += '/>';
+
+      return img;
+    };
+
+    var escapeXml = function(s) {
+      var escaped = '';
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charAt(i);
+        switch(c) {
+        case '<': escaped += '&lt;'; break;
+        case '>': escaped += '&gt;'; break;
+        case '&': escaped += '&amp;'; break;
+        case '"': escaped += '&quot;'; break;
+        default : escaped += c; break;
+        }
+      }
+      return escaped;
+    };
+
+    var _createHalfASCII = function(margin) {
+      var cellSize = 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r1, r2, p;
+
+      var blocks = {
+        '██': '█',
+        '█ ': '▀',
+        ' █': '▄',
+        '  ': ' '
+      };
+
+      var blocksLastLineNoMargin = {
+        '██': '▀',
+        '█ ': '▀',
+        ' █': ' ',
+        '  ': ' '
+      };
+
+      var ascii = '';
+      for (y = 0; y < size; y += 2) {
+        r1 = Math.floor((y - min) / cellSize);
+        r2 = Math.floor((y + 1 - min) / cellSize);
+        for (x = 0; x < size; x += 1) {
+          p = '█';
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r1, Math.floor((x - min) / cellSize))) {
+            p = ' ';
+          }
+
+          if (min <= x && x < max && min <= y+1 && y+1 < max && _this.isDark(r2, Math.floor((x - min) / cellSize))) {
+            p += ' ';
+          }
+          else {
+            p += '█';
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          ascii += (margin < 1 && y+1 >= max) ? blocksLastLineNoMargin[p] : blocks[p];
+        }
+
+        ascii += '\n';
+      }
+
+      if (size % 2 && margin > 0) {
+        return ascii.substring(0, ascii.length - size - 1) + Array(size+1).join('▀');
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.createASCII = function(cellSize, margin) {
+      cellSize = cellSize || 1;
+
+      if (cellSize < 2) {
+        return _createHalfASCII(margin);
+      }
+
+      cellSize -= 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r, p;
+
+      var white = Array(cellSize+1).join('██');
+      var black = Array(cellSize+1).join('  ');
+
+      var ascii = '';
+      var line = '';
+      for (y = 0; y < size; y += 1) {
+        r = Math.floor( (y - min) / cellSize);
+        line = '';
+        for (x = 0; x < size; x += 1) {
+          p = 1;
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r, Math.floor((x - min) / cellSize))) {
+            p = 0;
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          line += p ? white : black;
+        }
+
+        for (r = 0; r < cellSize; r += 1) {
+          ascii += line + '\n';
+        }
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.renderTo2dContext = function(context, cellSize) {
+      cellSize = cellSize || 2;
+      var length = _this.getModuleCount();
+      for (var row = 0; row < length; row++) {
+        for (var col = 0; col < length; col++) {
+          context.fillStyle = _this.isDark(row, col) ? 'black' : 'white';
+          context.fillRect(col * cellSize, row * cellSize, cellSize, cellSize);
+        }
+      }
+    }
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrcode.stringToBytes
+  //---------------------------------------------------------------------
+
+  qrcode.stringToBytesFuncs = {
+    'default' : function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        bytes.push(c & 0xff);
+      }
+      return bytes;
+    }
+  };
+
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+
+  //---------------------------------------------------------------------
+  // qrcode.createStringToBytes
+  //---------------------------------------------------------------------
+
+  /**
+   * @param unicodeData base64 string of byte array.
+   * [16bit Unicode],[16bit Bytes], ...
+   * @param numChars
+   */
+  qrcode.createStringToBytes = function(unicodeData, numChars) {
+
+    // create conversion map.
+
+    var unicodeMap = function() {
+
+      var bin = base64DecodeInputStream(unicodeData);
+      var read = function() {
+        var b = bin.read();
+        if (b == -1) throw 'eof';
+        return b;
+      };
+
+      var count = 0;
+      var unicodeMap = {};
+      while (true) {
+        var b0 = bin.read();
+        if (b0 == -1) break;
+        var b1 = read();
+        var b2 = read();
+        var b3 = read();
+        var k = String.fromCharCode( (b0 << 8) | b1);
+        var v = (b2 << 8) | b3;
+        unicodeMap[k] = v;
+        count += 1;
+      }
+      if (count != numChars) {
+        throw count + ' != ' + numChars;
+      }
+
+      return unicodeMap;
+    }();
+
+    var unknownChar = '?'.charCodeAt(0);
+
+    return function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        if (c < 128) {
+          bytes.push(c);
+        } else {
+          var b = unicodeMap[s.charAt(i)];
+          if (typeof b == 'number') {
+            if ( (b & 0xff) == b) {
+              // 1byte
+              bytes.push(b);
+            } else {
+              // 2bytes
+              bytes.push(b >>> 8);
+              bytes.push(b & 0xff);
+            }
+          } else {
+            bytes.push(unknownChar);
+          }
+        }
+      }
+      return bytes;
+    };
+  };
+
+  //---------------------------------------------------------------------
+  // QRMode
+  //---------------------------------------------------------------------
+
+  var QRMode = {
+    MODE_NUMBER :    1 << 0,
+    MODE_ALPHA_NUM : 1 << 1,
+    MODE_8BIT_BYTE : 1 << 2,
+    MODE_KANJI :     1 << 3
+  };
+
+  //---------------------------------------------------------------------
+  // QRErrorCorrectionLevel
+  //---------------------------------------------------------------------
+
+  var QRErrorCorrectionLevel = {
+    L : 1,
+    M : 0,
+    Q : 3,
+    H : 2
+  };
+
+  //---------------------------------------------------------------------
+  // QRMaskPattern
+  //---------------------------------------------------------------------
+
+  var QRMaskPattern = {
+    PATTERN000 : 0,
+    PATTERN001 : 1,
+    PATTERN010 : 2,
+    PATTERN011 : 3,
+    PATTERN100 : 4,
+    PATTERN101 : 5,
+    PATTERN110 : 6,
+    PATTERN111 : 7
+  };
+
+  //---------------------------------------------------------------------
+  // QRUtil
+  //---------------------------------------------------------------------
+
+  var QRUtil = function() {
+
+    var PATTERN_POSITION_TABLE = [
+      [],
+      [6, 18],
+      [6, 22],
+      [6, 26],
+      [6, 30],
+      [6, 34],
+      [6, 22, 38],
+      [6, 24, 42],
+      [6, 26, 46],
+      [6, 28, 50],
+      [6, 30, 54],
+      [6, 32, 58],
+      [6, 34, 62],
+      [6, 26, 46, 66],
+      [6, 26, 48, 70],
+      [6, 26, 50, 74],
+      [6, 30, 54, 78],
+      [6, 30, 56, 82],
+      [6, 30, 58, 86],
+      [6, 34, 62, 90],
+      [6, 28, 50, 72, 94],
+      [6, 26, 50, 74, 98],
+      [6, 30, 54, 78, 102],
+      [6, 28, 54, 80, 106],
+      [6, 32, 58, 84, 110],
+      [6, 30, 58, 86, 114],
+      [6, 34, 62, 90, 118],
+      [6, 26, 50, 74, 98, 122],
+      [6, 30, 54, 78, 102, 126],
+      [6, 26, 52, 78, 104, 130],
+      [6, 30, 56, 82, 108, 134],
+      [6, 34, 60, 86, 112, 138],
+      [6, 30, 58, 86, 114, 142],
+      [6, 34, 62, 90, 118, 146],
+      [6, 30, 54, 78, 102, 126, 150],
+      [6, 24, 50, 76, 102, 128, 154],
+      [6, 28, 54, 80, 106, 132, 158],
+      [6, 32, 58, 84, 110, 136, 162],
+      [6, 26, 54, 82, 110, 138, 166],
+      [6, 30, 58, 86, 114, 142, 170]
+    ];
+    var G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+    var G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+    var G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+
+    var _this = {};
+
+    var getBCHDigit = function(data) {
+      var digit = 0;
+      while (data != 0) {
+        digit += 1;
+        data >>>= 1;
+      }
+      return digit;
+    };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
+        d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15) ) );
+      }
+      return ( (data << 10) | d) ^ G15_MASK;
+    };
+
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
+        d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18) ) );
+      }
+      return (data << 12) | d;
+    };
+
+    _this.getPatternPosition = function(typeNumber) {
+      return PATTERN_POSITION_TABLE[typeNumber - 1];
+    };
+
+    _this.getMaskFunction = function(maskPattern) {
+
+      switch (maskPattern) {
+
+      case QRMaskPattern.PATTERN000 :
+        return function(i, j) { return (i + j) % 2 == 0; };
+      case QRMaskPattern.PATTERN001 :
+        return function(i, j) { return i % 2 == 0; };
+      case QRMaskPattern.PATTERN010 :
+        return function(i, j) { return j % 3 == 0; };
+      case QRMaskPattern.PATTERN011 :
+        return function(i, j) { return (i + j) % 3 == 0; };
+      case QRMaskPattern.PATTERN100 :
+        return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 == 0; };
+      case QRMaskPattern.PATTERN101 :
+        return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case QRMaskPattern.PATTERN110 :
+        return function(i, j) { return ( (i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case QRMaskPattern.PATTERN111 :
+        return function(i, j) { return ( (i * j) % 3 + (i + j) % 2) % 2 == 0; };
+
+      default :
+        throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) {
+        a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0) );
+      }
+      return a;
+    };
+
+    _this.getLengthInBits = function(mode, type) {
+
+      if (1 <= type && type < 10) {
+
+        // 1 - 9
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 10;
+        case QRMode.MODE_ALPHA_NUM : return 9;
+        case QRMode.MODE_8BIT_BYTE : return 8;
+        case QRMode.MODE_KANJI     : return 8;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 27) {
+
+        // 10 - 26
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 12;
+        case QRMode.MODE_ALPHA_NUM : return 11;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 10;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 41) {
+
+        // 27 - 40
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 14;
+        case QRMode.MODE_ALPHA_NUM : return 13;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 12;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else {
+        throw 'type:' + type;
+      }
+    };
+
+    _this.getLostPoint = function(qrcode) {
+
+      var moduleCount = qrcode.getModuleCount();
+
+      var lostPoint = 0;
+
+      // LEVEL1
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount; col += 1) {
+
+          var sameCount = 0;
+          var dark = qrcode.isDark(row, col);
+
+          for (var r = -1; r <= 1; r += 1) {
+
+            if (row + r < 0 || moduleCount <= row + r) {
+              continue;
+            }
+
+            for (var c = -1; c <= 1; c += 1) {
+
+              if (col + c < 0 || moduleCount <= col + c) {
+                continue;
+              }
+
+              if (r == 0 && c == 0) {
+                continue;
+              }
+
+              if (dark == qrcode.isDark(row + r, col + c) ) {
+                sameCount += 1;
+              }
+            }
+          }
+
+          if (sameCount > 5) {
+            lostPoint += (3 + sameCount - 5);
+          }
+        }
+      };
+
+      // LEVEL2
+
+      for (var row = 0; row < moduleCount - 1; row += 1) {
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col) ) count += 1;
+          if (qrcode.isDark(row + 1, col) ) count += 1;
+          if (qrcode.isDark(row, col + 1) ) count += 1;
+          if (qrcode.isDark(row + 1, col + 1) ) count += 1;
+          if (count == 0 || count == 4) {
+            lostPoint += 3;
+          }
+        }
+      }
+
+      // LEVEL3
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount - 6; col += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row, col + 1)
+              &&  qrcode.isDark(row, col + 2)
+              &&  qrcode.isDark(row, col + 3)
+              &&  qrcode.isDark(row, col + 4)
+              && !qrcode.isDark(row, col + 5)
+              &&  qrcode.isDark(row, col + 6) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount - 6; row += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row + 1, col)
+              &&  qrcode.isDark(row + 2, col)
+              &&  qrcode.isDark(row + 3, col)
+              &&  qrcode.isDark(row + 4, col)
+              && !qrcode.isDark(row + 5, col)
+              &&  qrcode.isDark(row + 6, col) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      // LEVEL4
+
+      var darkCount = 0;
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount; row += 1) {
+          if (qrcode.isDark(row, col) ) {
+            darkCount += 1;
+          }
+        }
+      }
+
+      var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+      lostPoint += ratio * 10;
+
+      return lostPoint;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // QRMath
+  //---------------------------------------------------------------------
+
+  var QRMath = function() {
+
+    var EXP_TABLE = new Array(256);
+    var LOG_TABLE = new Array(256);
+
+    // initialize tables
+    for (var i = 0; i < 8; i += 1) {
+      EXP_TABLE[i] = 1 << i;
+    }
+    for (var i = 8; i < 256; i += 1) {
+      EXP_TABLE[i] = EXP_TABLE[i - 4]
+        ^ EXP_TABLE[i - 5]
+        ^ EXP_TABLE[i - 6]
+        ^ EXP_TABLE[i - 8];
+    }
+    for (var i = 0; i < 255; i += 1) {
+      LOG_TABLE[EXP_TABLE[i] ] = i;
+    }
+
+    var _this = {};
+
+    _this.glog = function(n) {
+
+      if (n < 1) {
+        throw 'glog(' + n + ')';
+      }
+
+      return LOG_TABLE[n];
+    };
+
+    _this.gexp = function(n) {
+
+      while (n < 0) {
+        n += 255;
+      }
+
+      while (n >= 256) {
+        n -= 255;
+      }
+
+      return EXP_TABLE[n];
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrPolynomial
+  //---------------------------------------------------------------------
+
+  function qrPolynomial(num, shift) {
+
+    if (typeof num.length == 'undefined') {
+      throw num.length + '/' + shift;
+    }
+
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) {
+        offset += 1;
+      }
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) {
+        _num[i] = num[i + offset];
+      }
+      return _num;
+    }();
+
+    var _this = {};
+
+    _this.getAt = function(index) {
+      return _num[index];
+    };
+
+    _this.getLength = function() {
+      return _num.length;
+    };
+
+    _this.multiply = function(e) {
+
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        for (var j = 0; j < e.getLength(); j += 1) {
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
+        }
+      }
+
+      return qrPolynomial(num, 0);
+    };
+
+    _this.mod = function(e) {
+
+      if (_this.getLength() - e.getLength() < 0) {
+        return _this;
+      }
+
+      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
+
+      var num = new Array(_this.getLength() );
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        num[i] = _this.getAt(i);
+      }
+
+      for (var i = 0; i < e.getLength(); i += 1) {
+        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
+      }
+
+      // recursive call
+      return qrPolynomial(num, 0).mod(e);
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // QRRSBlock
+  //---------------------------------------------------------------------
+
+  var QRRSBlock = function() {
+
+    var RS_BLOCK_TABLE = [
+
+      // L
+      // M
+      // Q
+      // H
+
+      // 1
+      [1, 26, 19],
+      [1, 26, 16],
+      [1, 26, 13],
+      [1, 26, 9],
+
+      // 2
+      [1, 44, 34],
+      [1, 44, 28],
+      [1, 44, 22],
+      [1, 44, 16],
+
+      // 3
+      [1, 70, 55],
+      [1, 70, 44],
+      [2, 35, 17],
+      [2, 35, 13],
+
+      // 4
+      [1, 100, 80],
+      [2, 50, 32],
+      [2, 50, 24],
+      [4, 25, 9],
+
+      // 5
+      [1, 134, 108],
+      [2, 67, 43],
+      [2, 33, 15, 2, 34, 16],
+      [2, 33, 11, 2, 34, 12],
+
+      // 6
+      [2, 86, 68],
+      [4, 43, 27],
+      [4, 43, 19],
+      [4, 43, 15],
+
+      // 7
+      [2, 98, 78],
+      [4, 49, 31],
+      [2, 32, 14, 4, 33, 15],
+      [4, 39, 13, 1, 40, 14],
+
+      // 8
+      [2, 121, 97],
+      [2, 60, 38, 2, 61, 39],
+      [4, 40, 18, 2, 41, 19],
+      [4, 40, 14, 2, 41, 15],
+
+      // 9
+      [2, 146, 116],
+      [3, 58, 36, 2, 59, 37],
+      [4, 36, 16, 4, 37, 17],
+      [4, 36, 12, 4, 37, 13],
+
+      // 10
+      [2, 86, 68, 2, 87, 69],
+      [4, 69, 43, 1, 70, 44],
+      [6, 43, 19, 2, 44, 20],
+      [6, 43, 15, 2, 44, 16],
+
+      // 11
+      [4, 101, 81],
+      [1, 80, 50, 4, 81, 51],
+      [4, 50, 22, 4, 51, 23],
+      [3, 36, 12, 8, 37, 13],
+
+      // 12
+      [2, 116, 92, 2, 117, 93],
+      [6, 58, 36, 2, 59, 37],
+      [4, 46, 20, 6, 47, 21],
+      [7, 42, 14, 4, 43, 15],
+
+      // 13
+      [4, 133, 107],
+      [8, 59, 37, 1, 60, 38],
+      [8, 44, 20, 4, 45, 21],
+      [12, 33, 11, 4, 34, 12],
+
+      // 14
+      [3, 145, 115, 1, 146, 116],
+      [4, 64, 40, 5, 65, 41],
+      [11, 36, 16, 5, 37, 17],
+      [11, 36, 12, 5, 37, 13],
+
+      // 15
+      [5, 109, 87, 1, 110, 88],
+      [5, 65, 41, 5, 66, 42],
+      [5, 54, 24, 7, 55, 25],
+      [11, 36, 12, 7, 37, 13],
+
+      // 16
+      [5, 122, 98, 1, 123, 99],
+      [7, 73, 45, 3, 74, 46],
+      [15, 43, 19, 2, 44, 20],
+      [3, 45, 15, 13, 46, 16],
+
+      // 17
+      [1, 135, 107, 5, 136, 108],
+      [10, 74, 46, 1, 75, 47],
+      [1, 50, 22, 15, 51, 23],
+      [2, 42, 14, 17, 43, 15],
+
+      // 18
+      [5, 150, 120, 1, 151, 121],
+      [9, 69, 43, 4, 70, 44],
+      [17, 50, 22, 1, 51, 23],
+      [2, 42, 14, 19, 43, 15],
+
+      // 19
+      [3, 141, 113, 4, 142, 114],
+      [3, 70, 44, 11, 71, 45],
+      [17, 47, 21, 4, 48, 22],
+      [9, 39, 13, 16, 40, 14],
+
+      // 20
+      [3, 135, 107, 5, 136, 108],
+      [3, 67, 41, 13, 68, 42],
+      [15, 54, 24, 5, 55, 25],
+      [15, 43, 15, 10, 44, 16],
+
+      // 21
+      [4, 144, 116, 4, 145, 117],
+      [17, 68, 42],
+      [17, 50, 22, 6, 51, 23],
+      [19, 46, 16, 6, 47, 17],
+
+      // 22
+      [2, 139, 111, 7, 140, 112],
+      [17, 74, 46],
+      [7, 54, 24, 16, 55, 25],
+      [34, 37, 13],
+
+      // 23
+      [4, 151, 121, 5, 152, 122],
+      [4, 75, 47, 14, 76, 48],
+      [11, 54, 24, 14, 55, 25],
+      [16, 45, 15, 14, 46, 16],
+
+      // 24
+      [6, 147, 117, 4, 148, 118],
+      [6, 73, 45, 14, 74, 46],
+      [11, 54, 24, 16, 55, 25],
+      [30, 46, 16, 2, 47, 17],
+
+      // 25
+      [8, 132, 106, 4, 133, 107],
+      [8, 75, 47, 13, 76, 48],
+      [7, 54, 24, 22, 55, 25],
+      [22, 45, 15, 13, 46, 16],
+
+      // 26
+      [10, 142, 114, 2, 143, 115],
+      [19, 74, 46, 4, 75, 47],
+      [28, 50, 22, 6, 51, 23],
+      [33, 46, 16, 4, 47, 17],
+
+      // 27
+      [8, 152, 122, 4, 153, 123],
+      [22, 73, 45, 3, 74, 46],
+      [8, 53, 23, 26, 54, 24],
+      [12, 45, 15, 28, 46, 16],
+
+      // 28
+      [3, 147, 117, 10, 148, 118],
+      [3, 73, 45, 23, 74, 46],
+      [4, 54, 24, 31, 55, 25],
+      [11, 45, 15, 31, 46, 16],
+
+      // 29
+      [7, 146, 116, 7, 147, 117],
+      [21, 73, 45, 7, 74, 46],
+      [1, 53, 23, 37, 54, 24],
+      [19, 45, 15, 26, 46, 16],
+
+      // 30
+      [5, 145, 115, 10, 146, 116],
+      [19, 75, 47, 10, 76, 48],
+      [15, 54, 24, 25, 55, 25],
+      [23, 45, 15, 25, 46, 16],
+
+      // 31
+      [13, 145, 115, 3, 146, 116],
+      [2, 74, 46, 29, 75, 47],
+      [42, 54, 24, 1, 55, 25],
+      [23, 45, 15, 28, 46, 16],
+
+      // 32
+      [17, 145, 115],
+      [10, 74, 46, 23, 75, 47],
+      [10, 54, 24, 35, 55, 25],
+      [19, 45, 15, 35, 46, 16],
+
+      // 33
+      [17, 145, 115, 1, 146, 116],
+      [14, 74, 46, 21, 75, 47],
+      [29, 54, 24, 19, 55, 25],
+      [11, 45, 15, 46, 46, 16],
+
+      // 34
+      [13, 145, 115, 6, 146, 116],
+      [14, 74, 46, 23, 75, 47],
+      [44, 54, 24, 7, 55, 25],
+      [59, 46, 16, 1, 47, 17],
+
+      // 35
+      [12, 151, 121, 7, 152, 122],
+      [12, 75, 47, 26, 76, 48],
+      [39, 54, 24, 14, 55, 25],
+      [22, 45, 15, 41, 46, 16],
+
+      // 36
+      [6, 151, 121, 14, 152, 122],
+      [6, 75, 47, 34, 76, 48],
+      [46, 54, 24, 10, 55, 25],
+      [2, 45, 15, 64, 46, 16],
+
+      // 37
+      [17, 152, 122, 4, 153, 123],
+      [29, 74, 46, 14, 75, 47],
+      [49, 54, 24, 10, 55, 25],
+      [24, 45, 15, 46, 46, 16],
+
+      // 38
+      [4, 152, 122, 18, 153, 123],
+      [13, 74, 46, 32, 75, 47],
+      [48, 54, 24, 14, 55, 25],
+      [42, 45, 15, 32, 46, 16],
+
+      // 39
+      [20, 147, 117, 4, 148, 118],
+      [40, 75, 47, 7, 76, 48],
+      [43, 54, 24, 22, 55, 25],
+      [10, 45, 15, 67, 46, 16],
+
+      // 40
+      [19, 148, 118, 6, 149, 119],
+      [18, 75, 47, 31, 76, 48],
+      [34, 54, 24, 34, 55, 25],
+      [20, 45, 15, 61, 46, 16]
+    ];
+
+    var qrRSBlock = function(totalCount, dataCount) {
+      var _this = {};
+      _this.totalCount = totalCount;
+      _this.dataCount = dataCount;
+      return _this;
+    };
+
+    var _this = {};
+
+    var getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
+
+      switch(errorCorrectionLevel) {
+      case QRErrorCorrectionLevel.L :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+      case QRErrorCorrectionLevel.M :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+      case QRErrorCorrectionLevel.Q :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+      case QRErrorCorrectionLevel.H :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+      default :
+        return undefined;
+      }
+    };
+
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+
+      var rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
+
+      if (typeof rsBlock == 'undefined') {
+        throw 'bad rs block @ typeNumber:' + typeNumber +
+            '/errorCorrectionLevel:' + errorCorrectionLevel;
+      }
+
+      var length = rsBlock.length / 3;
+
+      var list = [];
+
+      for (var i = 0; i < length; i += 1) {
+
+        var count = rsBlock[i * 3 + 0];
+        var totalCount = rsBlock[i * 3 + 1];
+        var dataCount = rsBlock[i * 3 + 2];
+
+        for (var j = 0; j < count; j += 1) {
+          list.push(qrRSBlock(totalCount, dataCount) );
+        }
+      }
+
+      return list;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrBitBuffer
+  //---------------------------------------------------------------------
+
+  var qrBitBuffer = function() {
+
+    var _buffer = [];
+    var _length = 0;
+
+    var _this = {};
+
+    _this.getBuffer = function() {
+      return _buffer;
+    };
+
+    _this.getAt = function(index) {
+      var bufIndex = Math.floor(index / 8);
+      return ( (_buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+    };
+
+    _this.put = function(num, length) {
+      for (var i = 0; i < length; i += 1) {
+        _this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+      }
+    };
+
+    _this.getLengthInBits = function() {
+      return _length;
+    };
+
+    _this.putBit = function(bit) {
+
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) {
+        _buffer.push(0);
+      }
+
+      if (bit) {
+        _buffer[bufIndex] |= (0x80 >>> (_length % 8) );
+      }
+
+      _length += 1;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrNumber
+  //---------------------------------------------------------------------
+
+  var qrNumber = function(data) {
+
+    var _mode = QRMode.MODE_NUMBER;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _data;
+
+      var i = 0;
+
+      while (i + 2 < data.length) {
+        buffer.put(strToNum(data.substring(i, i + 3) ), 10);
+        i += 3;
+      }
+
+      if (i < data.length) {
+        if (data.length - i == 1) {
+          buffer.put(strToNum(data.substring(i, i + 1) ), 4);
+        } else if (data.length - i == 2) {
+          buffer.put(strToNum(data.substring(i, i + 2) ), 7);
+        }
+      }
+    };
+
+    var strToNum = function(s) {
+      var num = 0;
+      for (var i = 0; i < s.length; i += 1) {
+        num = num * 10 + chatToNum(s.charAt(i) );
+      }
+      return num;
+    };
+
+    var chatToNum = function(c) {
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      }
+      throw 'illegal char :' + c;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrAlphaNum
+  //---------------------------------------------------------------------
+
+  var qrAlphaNum = function(data) {
+
+    var _mode = QRMode.MODE_ALPHA_NUM;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var s = _data;
+
+      var i = 0;
+
+      while (i + 1 < s.length) {
+        buffer.put(
+          getCode(s.charAt(i) ) * 45 +
+          getCode(s.charAt(i + 1) ), 11);
+        i += 2;
+      }
+
+      if (i < s.length) {
+        buffer.put(getCode(s.charAt(i) ), 6);
+      }
+    };
+
+    var getCode = function(c) {
+
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      } else if ('A' <= c && c <= 'Z') {
+        return c.charCodeAt(0) - 'A'.charCodeAt(0) + 10;
+      } else {
+        switch (c) {
+        case ' ' : return 36;
+        case '$' : return 37;
+        case '%' : return 38;
+        case '*' : return 39;
+        case '+' : return 40;
+        case '-' : return 41;
+        case '.' : return 42;
+        case '/' : return 43;
+        case ':' : return 44;
+        default :
+          throw 'illegal char :' + c;
+        }
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qr8BitByte
+  //---------------------------------------------------------------------
+
+  var qr8BitByte = function(data) {
+
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _data = data;
+    var _bytes = qrcode.stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _bytes.length;
+    };
+
+    _this.write = function(buffer) {
+      for (var i = 0; i < _bytes.length; i += 1) {
+        buffer.put(_bytes[i], 8);
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrKanji
+  //---------------------------------------------------------------------
+
+  var qrKanji = function(data) {
+
+    var _mode = QRMode.MODE_KANJI;
+    var _data = data;
+
+    var stringToBytes = qrcode.stringToBytesFuncs['SJIS'];
+    if (!stringToBytes) {
+      throw 'sjis not supported.';
+    }
+    !function(c, code) {
+      // self test for sjis support.
+      var test = stringToBytes(c);
+      if (test.length != 2 || ( (test[0] << 8) | test[1]) != code) {
+        throw 'sjis not supported.';
+      }
+    }('\u53cb', 0x9746);
+
+    var _bytes = stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return ~~(_bytes.length / 2);
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _bytes;
+
+      var i = 0;
+
+      while (i + 1 < data.length) {
+
+        var c = ( (0xff & data[i]) << 8) | (0xff & data[i + 1]);
+
+        if (0x8140 <= c && c <= 0x9FFC) {
+          c -= 0x8140;
+        } else if (0xE040 <= c && c <= 0xEBBF) {
+          c -= 0xC140;
+        } else {
+          throw 'illegal char at ' + (i + 1) + '/' + c;
+        }
+
+        c = ( (c >>> 8) & 0xff) * 0xC0 + (c & 0xff);
+
+        buffer.put(c, 13);
+
+        i += 2;
+      }
+
+      if (i < data.length) {
+        throw 'illegal char at ' + (i + 1);
+      }
+    };
+
+    return _this;
+  };
+
+  //=====================================================================
+  // GIF Support etc.
+  //
+
+  //---------------------------------------------------------------------
+  // byteArrayOutputStream
+  //---------------------------------------------------------------------
+
+  var byteArrayOutputStream = function() {
+
+    var _bytes = [];
+
+    var _this = {};
+
+    _this.writeByte = function(b) {
+      _bytes.push(b & 0xff);
+    };
+
+    _this.writeShort = function(i) {
+      _this.writeByte(i);
+      _this.writeByte(i >>> 8);
+    };
+
+    _this.writeBytes = function(b, off, len) {
+      off = off || 0;
+      len = len || b.length;
+      for (var i = 0; i < len; i += 1) {
+        _this.writeByte(b[i + off]);
+      }
+    };
+
+    _this.writeString = function(s) {
+      for (var i = 0; i < s.length; i += 1) {
+        _this.writeByte(s.charCodeAt(i) );
+      }
+    };
+
+    _this.toByteArray = function() {
+      return _bytes;
+    };
+
+    _this.toString = function() {
+      var s = '';
+      s += '[';
+      for (var i = 0; i < _bytes.length; i += 1) {
+        if (i > 0) {
+          s += ',';
+        }
+        s += _bytes[i];
+      }
+      s += ']';
+      return s;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64EncodeOutputStream
+  //---------------------------------------------------------------------
+
+  var base64EncodeOutputStream = function() {
+
+    var _buffer = 0;
+    var _buflen = 0;
+    var _length = 0;
+    var _base64 = '';
+
+    var _this = {};
+
+    var writeEncoded = function(b) {
+      _base64 += String.fromCharCode(encode(b & 0x3f) );
+    };
+
+    var encode = function(n) {
+      if (n < 0) {
+        // error.
+      } else if (n < 26) {
+        return 0x41 + n;
+      } else if (n < 52) {
+        return 0x61 + (n - 26);
+      } else if (n < 62) {
+        return 0x30 + (n - 52);
+      } else if (n == 62) {
+        return 0x2b;
+      } else if (n == 63) {
+        return 0x2f;
+      }
+      throw 'n:' + n;
+    };
+
+    _this.writeByte = function(n) {
+
+      _buffer = (_buffer << 8) | (n & 0xff);
+      _buflen += 8;
+      _length += 1;
+
+      while (_buflen >= 6) {
+        writeEncoded(_buffer >>> (_buflen - 6) );
+        _buflen -= 6;
+      }
+    };
+
+    _this.flush = function() {
+
+      if (_buflen > 0) {
+        writeEncoded(_buffer << (6 - _buflen) );
+        _buffer = 0;
+        _buflen = 0;
+      }
+
+      if (_length % 3 != 0) {
+        // padding
+        var padlen = 3 - _length % 3;
+        for (var i = 0; i < padlen; i += 1) {
+          _base64 += '=';
+        }
+      }
+    };
+
+    _this.toString = function() {
+      return _base64;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64DecodeInputStream
+  //---------------------------------------------------------------------
+
+  var base64DecodeInputStream = function(str) {
+
+    var _str = str;
+    var _pos = 0;
+    var _buffer = 0;
+    var _buflen = 0;
+
+    var _this = {};
+
+    _this.read = function() {
+
+      while (_buflen < 8) {
+
+        if (_pos >= _str.length) {
+          if (_buflen == 0) {
+            return -1;
+          }
+          throw 'unexpected end of file./' + _buflen;
+        }
+
+        var c = _str.charAt(_pos);
+        _pos += 1;
+
+        if (c == '=') {
+          _buflen = 0;
+          return -1;
+        } else if (c.match(/^\s$/) ) {
+          // ignore if whitespace.
+          continue;
+        }
+
+        _buffer = (_buffer << 6) | decode(c.charCodeAt(0) );
+        _buflen += 6;
+      }
+
+      var n = (_buffer >>> (_buflen - 8) ) & 0xff;
+      _buflen -= 8;
+      return n;
+    };
+
+    var decode = function(c) {
+      if (0x41 <= c && c <= 0x5a) {
+        return c - 0x41;
+      } else if (0x61 <= c && c <= 0x7a) {
+        return c - 0x61 + 26;
+      } else if (0x30 <= c && c <= 0x39) {
+        return c - 0x30 + 52;
+      } else if (c == 0x2b) {
+        return 62;
+      } else if (c == 0x2f) {
+        return 63;
+      } else {
+        throw 'c:' + c;
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // gifImage (B/W)
+  //---------------------------------------------------------------------
+
+  var gifImage = function(width, height) {
+
+    var _width = width;
+    var _height = height;
+    var _data = new Array(width * height);
+
+    var _this = {};
+
+    _this.setPixel = function(x, y, pixel) {
+      _data[y * _width + x] = pixel;
+    };
+
+    _this.write = function(out) {
+
+      //---------------------------------
+      // GIF Signature
+
+      out.writeString('GIF87a');
+
+      //---------------------------------
+      // Screen Descriptor
+
+      out.writeShort(_width);
+      out.writeShort(_height);
+
+      out.writeByte(0x80); // 2bit
+      out.writeByte(0);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Global Color Map
+
+      // black
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+
+      // white
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+
+      //---------------------------------
+      // Image Descriptor
+
+      out.writeString(',');
+      out.writeShort(0);
+      out.writeShort(0);
+      out.writeShort(_width);
+      out.writeShort(_height);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Local Color Map
+
+      //---------------------------------
+      // Raster Data
+
+      var lzwMinCodeSize = 2;
+      var raster = getLZWRaster(lzwMinCodeSize);
+
+      out.writeByte(lzwMinCodeSize);
+
+      var offset = 0;
+
+      while (raster.length - offset > 255) {
+        out.writeByte(255);
+        out.writeBytes(raster, offset, 255);
+        offset += 255;
+      }
+
+      out.writeByte(raster.length - offset);
+      out.writeBytes(raster, offset, raster.length - offset);
+      out.writeByte(0x00);
+
+      //---------------------------------
+      // GIF Terminator
+      out.writeString(';');
+    };
+
+    var bitOutputStream = function(out) {
+
+      var _out = out;
+      var _bitLength = 0;
+      var _bitBuffer = 0;
+
+      var _this = {};
+
+      _this.write = function(data, length) {
+
+        if ( (data >>> length) != 0) {
+          throw 'length over';
+        }
+
+        while (_bitLength + length >= 8) {
+          _out.writeByte(0xff & ( (data << _bitLength) | _bitBuffer) );
+          length -= (8 - _bitLength);
+          data >>>= (8 - _bitLength);
+          _bitBuffer = 0;
+          _bitLength = 0;
+        }
+
+        _bitBuffer = (data << _bitLength) | _bitBuffer;
+        _bitLength = _bitLength + length;
+      };
+
+      _this.flush = function() {
+        if (_bitLength > 0) {
+          _out.writeByte(_bitBuffer);
+        }
+      };
+
+      return _this;
+    };
+
+    var getLZWRaster = function(lzwMinCodeSize) {
+
+      var clearCode = 1 << lzwMinCodeSize;
+      var endCode = (1 << lzwMinCodeSize) + 1;
+      var bitLength = lzwMinCodeSize + 1;
+
+      // Setup LZWTable
+      var table = lzwTable();
+
+      for (var i = 0; i < clearCode; i += 1) {
+        table.add(String.fromCharCode(i) );
+      }
+      table.add(String.fromCharCode(clearCode) );
+      table.add(String.fromCharCode(endCode) );
+
+      var byteOut = byteArrayOutputStream();
+      var bitOut = bitOutputStream(byteOut);
+
+      // clear code
+      bitOut.write(clearCode, bitLength);
+
+      var dataIndex = 0;
+
+      var s = String.fromCharCode(_data[dataIndex]);
+      dataIndex += 1;
+
+      while (dataIndex < _data.length) {
+
+        var c = String.fromCharCode(_data[dataIndex]);
+        dataIndex += 1;
+
+        if (table.contains(s + c) ) {
+
+          s = s + c;
+
+        } else {
+
+          bitOut.write(table.indexOf(s), bitLength);
+
+          if (table.size() < 0xfff) {
+
+            if (table.size() == (1 << bitLength) ) {
+              bitLength += 1;
+            }
+
+            table.add(s + c);
+          }
+
+          s = c;
+        }
+      }
+
+      bitOut.write(table.indexOf(s), bitLength);
+
+      // end code
+      bitOut.write(endCode, bitLength);
+
+      bitOut.flush();
+
+      return byteOut.toByteArray();
+    };
+
+    var lzwTable = function() {
+
+      var _map = {};
+      var _size = 0;
+
+      var _this = {};
+
+      _this.add = function(key) {
+        if (_this.contains(key) ) {
+          throw 'dup key:' + key;
+        }
+        _map[key] = _size;
+        _size += 1;
+      };
+
+      _this.size = function() {
+        return _size;
+      };
+
+      _this.indexOf = function(key) {
+        return _map[key];
+      };
+
+      _this.contains = function(key) {
+        return typeof _map[key] != 'undefined';
+      };
+
+      return _this;
+    };
+
+    return _this;
+  };
+
+  var createDataURL = function(width, height, getPixel) {
+    var gif = gifImage(width, height);
+    for (var y = 0; y < height; y += 1) {
+      for (var x = 0; x < width; x += 1) {
+        gif.setPixel(x, y, getPixel(x, y) );
+      }
+    }
+
+    var b = byteArrayOutputStream();
+    gif.write(b);
+
+    var base64 = base64EncodeOutputStream();
+    var bytes = b.toByteArray();
+    for (var i = 0; i < bytes.length; i += 1) {
+      base64.writeByte(bytes[i]);
+    }
+    base64.flush();
+
+    return 'data:image/gif;base64,' + base64;
+  };
+
+  //---------------------------------------------------------------------
+  // returns qrcode function.
+
+  return qrcode;
+}();
+
+// multibyte support
+!function() {
+
+  qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+    // http://stackoverflow.com/questions/18729405/how-to-convert-utf8-string-to-byte-array
+    function toUTF8Array(str) {
+      var utf8 = [];
+      for (var i=0; i < str.length; i++) {
+        var charcode = str.charCodeAt(i);
+        if (charcode < 0x80) utf8.push(charcode);
+        else if (charcode < 0x800) {
+          utf8.push(0xc0 | (charcode >> 6),
+              0x80 | (charcode & 0x3f));
+        }
+        else if (charcode < 0xd800 || charcode >= 0xe000) {
+          utf8.push(0xe0 | (charcode >> 12),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+        // surrogate pair
+        else {
+          i++;
+          // UTF-16 encodes 0x10000-0x10FFFF by
+          // subtracting 0x10000 and splitting the
+          // 20 bits of 0x0-0xFFFFF into two halves
+          charcode = 0x10000 + (((charcode & 0x3ff)<<10)
+            | (str.charCodeAt(i) & 0x3ff));
+          utf8.push(0xf0 | (charcode >>18),
+              0x80 | ((charcode>>12) & 0x3f),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+      }
+      return utf8;
+    }
+    return toUTF8Array(s);
+  };
+
+}();
+
+(function (factory) {
+  if (typeof define === 'function' && define.amd) {
+      define([], factory);
+  } else if (typeof exports === 'object') {
+      
+  }
+}(function () {
+    return qrcode;
+}));
+
+function qrToSvg(text, opts={}){
+  const ecl=String(opts.ecc||opts.ecl||'M').toUpperCase();
+  if(ecl!=='M'&&ecl!=='Q') throw new Error('QR ECC must be M or Q');
+  const cell=Number(opts.cell||opts.scale||6), quiet=opts.quiet==null?4:Number(opts.quiet);
+  const qr=qrcode(0,ecl);
+  qr.addData(String(text));
+  qr.make();
+  const n=qr.getModuleCount(), dim=(n+quiet*2)*cell;
+  let path='';
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(qr.isDark(r,c)) path+=`M${(c+quiet)*cell},${(r+quiet)*cell}h${cell}v${cell}h-${cell}z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" width="${dim}" height="${dim}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="${dim}" height="${dim}" fill="#fff"/><path fill="#000" d="${path}"/></svg>`;
+}
+const QR={svg:(text,opts={})=>qrToSvg(text,opts)};
+
+/* ============================================================
+   DIRECTOR STATE + HELPERS (reuses public/shared.js)
+   ============================================================ */
+const PC = window.PitchCast;
+if (!PC) throw new Error('public/shared.js must load before the director script');
+
+// Legacy globals backed by PitchCast's live state object (shared reassigns it on sync).
+Object.defineProperty(window, 'state', { get: () => PC.state, set: v => { PC.state = v; }, configurable: true });
+Object.defineProperty(window, 'presence', { get: () => PC.presence, configurable: true });
+Object.defineProperty(window, 'connection', { get: () => PC.connection, configurable: true });
+Object.defineProperty(window, 'remoteInitLoaded', { get: () => PC.remoteInitLoaded, configurable: true });
+
+const IS_OBS = PC.IS_OBS, IS_PHONE = PC.IS_PHONE, IS_FILE = PC.IS_FILE, MODE = PC.MODE, SEARCH = PC.SEARCH;
+const isObj = PC.isObj, hasOwn = PC.hasOwn, clamp = PC.clamp, deepMerge = PC.deepMerge;
+const $ = PC.$, $$ = PC.$$, esc = PC.esc, fmtClock = PC.fmtClock, toast = PC.toast;
+const defaultState = PC.defaultState, exportMatchJson = PC.exportMatchJson, importMatchJson = PC.importMatchJson;
+const getTeam = PC.getTeam, abbrev = PC.abbrev, kit = PC.kit, teamColor = PC.teamColor, badge = PC.badge;
+const THEME_SKINS = PC.THEME_SKINS, applySkin = PC.applySkin;
+const computePenaltyStatus = PC.computePenaltyStatus;
+const getLiveClockSec = PC.getLiveClockSec, computeClockSeconds = PC.computeClockSeconds, syncClockDom = PC.syncClockDom;
+const sync = PC.sync;
+
+// Canonical modern football coordinates (Attacking UP: GK bottom, ST top, LEFT = x < 50, RIGHT = x > 50)
+const ROLE_COORDS = {
+  GK:  [50, 89],
+  LB:  [15, 72], LWB: [13, 62], LCB: [37, 76], CB: [50, 76], RCB: [63, 76], RB: [85, 72], RWB: [87, 62],
+  LDM: [36, 58], DM: [50, 58], CDM: [50, 58], RDM: [64, 58],
+  LCM: [32, 46], CM: [50, 46], RCM: [68, 46],
+  LM:  [15, 44], RM:  [85, 44], LAM: [32, 33], AM: [50, 33], CAM: [50, 33], RAM: [68, 33],
+  LW:  [17, 22], LF:  [34, 20], CF: [50, 21], ST: [50, 15], RF: [66, 20], RW: [83, 22],
+};
+const MULTI_X = {
+  2: [37, 63], 3: [26, 50, 74], 4: [16, 39, 61, 84], 5: [12, 31, 50, 69, 88],
+};
+function normalizePos(pos) {
+  const p = String(pos || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
+  if (p === 'DF' || p === 'DEF') return 'CB';
+  if (p === 'MF' || p === 'MID') return 'CM';
+  if (p === 'FW' || p === 'FWD' || p === 'ATT') return 'ST';
+  if (p === 'SS') return 'CF';
+  return ROLE_COORDS[p] ? p : 'CM';
+}
+function resolveLineupPositions(players) {
+  const list = Array.isArray(players) ? players : [];
+  const counts = {};
+  const seen = {};
+  list.forEach((p) => {
+    const r = normalizePos(p.pos);
+    counts[r] = (counts[r] || 0) + 1;
+  });
+  return list.map((p, i) => {
+    if (typeof p.customX === 'number' && typeof p.customY === 'number') {
+      return { ...p, x: Math.max(8, Math.min(92, p.customX)), y: Math.max(10, Math.min(92, p.customY)) };
+    }
+    const r = normalizePos(p.pos);
+    const base = ROLE_COORDS[r] || [50, 46];
+    let x = base[0];
+    let y = base[1];
+    const total = counts[r] || 1;
+    const idx = seen[r] || 0;
+    seen[r] = idx + 1;
+    if (total > 1 && ['CB', 'DM', 'CDM', 'CM', 'AM', 'CAM', 'CF', 'ST'].includes(r)) {
+      const spread = MULTI_X[Math.min(5, total)];
+      if (spread && spread[idx] !== undefined) x = spread[idx];
+    }
+    if (r === 'CB' && total === 3 && idx === 1) y = 79;
+    return { ...p, x, y, pos: r };
+  });
+}
+
+const KIT_PATTERNS = new Set(['solid', 'stripes', 'hoops', 'halves']);
+const minuteNow = () => `${Math.floor((Number(state.clockSeconds) || 0) / 60) + 1}'`;
+
+function formationFor(side) { return String(state[side]?.formation || state.lineupFormation?.[side] || '4-3-3'); }
+function patternFor(side) {
+  const p = state[side]?.kitPattern || state.kitPattern?.[side] || 'solid';
+  return KIT_PATTERNS.has(p) ? p : 'solid';
+}
+function managerName(side) { return String(state[side]?.manager || state.manager?.[side] || ''); }
+function normPlayer(p = {}, i = 0, side = 'home') {
+  const num = p.num ?? p.number ?? '';
+  const customX = Number(p.customX);
+  const customY = Number(p.customY);
+  return {
+    id: p.id,
+    num: num === '' || num == null ? '' : String(num),
+    name: String(p.name ?? ''),
+    pos: normalizePos(p.pos ?? p.position ?? ''),
+    x: clamp(Number(p.x) || 50, 8, 92),
+    y: clamp(Number(p.y) || 50, 10, 92),
+    ...(Number.isFinite(customX) ? { customX: clamp(customX, 8, 92) } : {}),
+    ...(Number.isFinite(customY) ? { customY: clamp(customY, 10, 92) } : {}),
+    captain: !!p.captain,
+    yellow: Math.max(0, Number(p.yellow) || 0),
+    red: Math.max(0, Number(p.red) || 0),
+  };
+}
+function roster(side) {
+  const raw = (state[side]?.xi?.length ? state[side].xi : (state.lineups?.[side] || []));
+  return resolveLineupPositions(raw.slice(0, 11).map((p, i) => normPlayer(p, i, side)));
+}
+function benchRoster(side) {
+  const raw = (state[side]?.bench?.length ? state[side].bench : (state.bench?.[side] || []));
+  return raw.map((p, i) => normPlayer(p, i, side));
+}
+function legacyPlayer(p) { return { number: p.num, name: p.name, position: p.pos }; }
+function rosterPatch(side, xi, bench) {
+  const cleanXi = xi.slice(0, 11).map(p => ({ ...p }));
+  const cleanBench = bench.map(p => ({ ...p }));
+  return {
+    [side]: { xi: cleanXi, bench: cleanBench, formation: formationFor(side), kitPattern: patternFor(side) },
+    lineups: { [side]: cleanXi.map(legacyPlayer) },
+    bench: { [side]: cleanBench.map(legacyPlayer) },
+  };
+}
+function commitRoster(side, xi, bench) { sync.update(rosterPatch(side, xi, bench)); }
+function findRosterIndex(list, ref = {}) {
+  const num = String(ref?.num ?? ref?.number ?? '').trim();
+  const name = String(ref?.name ?? ref ?? '').trim().toLowerCase();
+  return list.findIndex(p => (num && String(p.num).trim() === num) || (name && String(p.name).trim().toLowerCase() === name));
+}
+function substitutionPatch(side, changes) {
+  const xi = roster(side).map(p => ({ ...p }));
+  const bench = benchRoster(side).map(p => ({ ...p }));
+  let touched = false;
+  for (const change of (changes || []).slice(0, 3)) {
+    const outIndex = findRosterIndex(xi, change.out);
+    const inIndex = findRosterIndex(bench, change.in);
+    if (outIndex < 0 || inIndex < 0) continue;
+    const outgoing = xi[outIndex], incoming = bench[inIndex];
+    xi[outIndex] = {
+      ...outgoing, id: outgoing.id,
+      num: incoming.num || outgoing.num,
+      name: incoming.name || outgoing.name,
+      pos: incoming.pos || outgoing.pos,
+      captain: !!incoming.captain,
+      yellow: Number(incoming.yellow) || 0,
+      red: Number(incoming.red) || 0,
+    };
+    bench[inIndex] = { ...outgoing, id: incoming.id || outgoing.id, captain: false };
+    touched = true;
+  }
+  return touched ? rosterPatch(side, xi, bench) : {};
+}
+function applySubstitution(side, changes) {
+  const patch = substitutionPatch(side, changes);
+  if (Object.keys(patch).length) sync.update(patch);
+  return patch;
+}
+
+function overlayExiting(key) {
+  const t = state.activeOverlayTriggers || {};
+  return !!((state.activeOverlay?.key === key && state.activeOverlay?.exiting) || t[key]?.exiting);
+}
+function mediaLayer(url, cls) {
+  if (!url) return '';
+  if (/\.(webm|mp4)(?:\?|$)/i.test(url)) {
+    return `<video class="${esc(cls)}" src="${esc(url)}" autoplay muted loop playsinline preload="auto"></video>`;
+  }
+  return `<img class="${esc(cls)}" src="${esc(url)}" alt="">`;
+}
+const SPONSOR_POSITIONS = ['top-right', 'bottom-left', 'bottom-right'];
+function sponsorBugConfig() {
+  const sb = isObj(state.eventAssets?.sponsorBug) ? state.eventAssets.sponsorBug : {};
+  const scale = Number(sb.scale);
+  return {
+    url: String(sb.url || ''),
+    position: SPONSOR_POSITIONS.includes(sb.position) ? sb.position : 'top-right',
+    scale: Number.isFinite(scale) ? Math.max(40, Math.min(200, scale)) : 100,
+    visible: !!sb.visible,
+  };
+}
+
+function recordPenalty(side, result) {
+  const pen = state.penalties || { visible: true, home: [], away: [], turn: 'home' };
+  const current = computePenaltyStatus(pen);
+  if (current.winner) return;
+  if (pen.turn && side !== pen.turn) return;
+  const list = Array.isArray(pen[side]) ? [...pen[side]] : [];
+  list.push(result);
+  const nextTurn = side === 'home' ? 'away' : 'home';
+  sync.update({
+    penalties: { ...pen, visible: true, [side]: list, turn: nextTurn },
+    activeOverlayTriggers: { penalties: { active: true } },
+  });
+}
+function undoLastPenalty() {
+  const pen = state.penalties || { visible: true, home: [], away: [], turn: 'home' };
+  const prevSide = pen.turn === 'home' ? 'away' : 'home';
+  const list = Array.isArray(pen[prevSide]) ? [...pen[prevSide]] : [];
+  if (!list.length) return;
+  list.pop();
+  sync.update({ penalties: { ...pen, [prevSide]: list, turn: prevSide } });
+}
+function resetPenalties() {
+  sync.update({
+    penalties: { visible: false, home: [], away: [], turn: 'home' },
+    activeOverlayTriggers: { penalties: null },
+  });
+}
+
+function lineupViewResolved() {
+  const ao = state.activeOverlays?.lineup;
+  if (ao === null) return null;
+  if (ao === 'compare' || ao === 'both') return 'both';
+  if (ao === 'home' || ao === 'away') return ao;
+  const flag = state.activeOverlayTriggers?.lineup;
+  if (!flag) return null;
+  const flagView = isObj(flag) && ['home', 'away', 'both', 'compare'].includes(flag.view) ? flag.view : null;
+  const view = flagView || (['home', 'away', 'both'].includes(state.lineupView) ? state.lineupView : 'home');
+  return view === 'compare' ? 'both' : view;
+}
+let showcaseTimer = null;
+function startLineupShowcase(side = 'home') {
+  clearInterval(showcaseTimer);
+  let step = 0;
+  const push = () => sync.update({ activeOverlayTriggers: { lineupShowcase: { active: true, side, step } } });
+  push();
+  showcaseTimer = setInterval(() => {
+    step++;
+    if (step > 5) { clearInterval(showcaseTimer); showcaseTimer = null; return; }
+    push();
+  }, 2600);
+}
+function stopLineupShowcase() {
+  clearInterval(showcaseTimer);
+  showcaseTimer = null;
+  sync.update({ activeOverlayTriggers: { lineupShowcase: null } });
+}
+function resetLineupShowcase() { /* legacy no-op for old calls */ }
+function ensureLineupShowcase() { /* legacy no-op for old calls */ }
+
+function setActiveTab(tabName) {
+  $$('.tab[data-tab]').forEach(t => {
+    const on = t.dataset.tab === tabName;
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-selected', on ? 'true' : 'false');
+    t.setAttribute('tabindex', on ? '0' : '-1');
+  });
+  $$('.tab-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === tabName));
+}
+window.__setTab = setActiveTab;
+/* ============================================================
+   DIRECTOR DECK
+   ============================================================ */
+function directorTemplate(){
+  return `
+  <header class="app-header">
+    <div class="brand"><div class="brand-mark">P</div><div><div>PitchCast Pro</div><div class="brand-sub">Director deck</div></div></div>
+    <span data-sync-badge="" class="sync-badge"></span>
+    <div class="header-spacer"></div>
+    <button class="btn primary" id="open-pair">📱 Pair phone</button>
+    <button class="btn" id="obs-open" target="_blank">🖥 Open OBS output</button>
+    <button class="btn sm" id="btn-export-json" title="Download this match as a reusable template">💾 Export .json</button>
+    <button class="btn sm" id="btn-import-json" title="Load a saved match template">📂 Import .json</button>
+    <input type="file" id="import-json-file" accept=".json,application/json" style="display:none">
+  </header>
+  <div class="launcher-bar" id="launcher-bar">
+    <div class="launcher-left">
+      <div class="launcher-title">Broadcast Launcher</div>
+      <div class="launcher-status"><span class="status-dot" id="server-status-dot"></span><span id="server-status-text">Server status: checking…</span></div>
+    </div>
+    <div class="launcher-actions">
+      <button class="btn good" id="launch-obs-btn">🚀 Launch OBS Studio</button>
+      <button class="btn" id="copy-obs-url-btn">📋 Copy OBS Overlay URL</button>
+      <code class="launcher-url" id="obs-overlay-url">http://localhost:3000/?obs=1</code>
+    </div>
+  </div>
+  <div class="layout">
+    <div>
+      <div class="director-preview" id="director-preview"></div>
+      <div class="card" id="mini-preview-card">
+        <div class="lb-head" style="margin-bottom:6px">
+          <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Live Preview Monitor</strong>
+          <div class="row" style="gap:8px;align-items:center">
+            <label class="check tiny" style="gap:4px"><input type="checkbox" id="mini-preview-toggle" checked> Show</label>
+            <button class="btn sm" id="mini-preview-hide">Hide / Show</button>
+          </div>
+        </div>
+        <div class="mini-preview-backdrop">
+          <iframe id="mini-obs-preview" src="/?obs=1" style="pointer-events:none"></iframe>
+        </div>
+      </div>
+      <div class="card">
+        <div class="tabs">
+          <button type="button" class="tab active" data-tab="match" onclick="window.__setTab && window.__setTab('match')">Match</button>
+          <button type="button" class="tab" data-tab="events" onclick="window.__setTab && window.__setTab('events')">Events</button>
+          <button type="button" class="tab" data-tab="lineups" onclick="window.__setTab && window.__setTab('lineups')">Lineups</button>
+          <button type="button" class="tab" data-tab="stats" onclick="window.__setTab && window.__setTab('stats')">Stats</button>
+          <button type="button" class="tab" data-tab="assets" onclick="window.__setTab && window.__setTab('assets')">Assets &amp; Custom Overlays</button>
+          <a class="tab" href="/studio" style="display:inline-flex;align-items:center;text-decoration:none" title="Open the Visual CMS Studio">Visual CMS ↗</a>
+          <button type="button" class="tab" data-tab="skins" onclick="window.__setTab && window.__setTab('skins')">Broadcast skins</button>
+        </div>
+        <section class="tab-pane active" data-pane="match">
+          <div class="dir-section">
+            <h3>Teams &amp; kits</h3>
+            <div class="section-hint">Set the team names, colors, and badges shown on screen.</div>
+            <div class="grid2">
+              ${teamFields('home')}${teamFields('away')}
+            </div>
+          </div>
+
+          <div class="dir-section">
+            <h3>Score &amp; clock</h3>
+            <div class="section-hint">Control the live score, match clock, period, and stoppage time.</div>
+            <div class="grid4">
+              <div class="field"><label>Home score</label><input id="score-home" type="number" min="0"></div>
+              <div class="field"><label>Away score</label><input id="score-away" type="number" min="0"></div>
+              <div class="field"><label>Clock (seconds)</label><input id="clock" type="number" min="0"></div>
+              <div class="field"><label>Stoppage +X'</label><input id="stoppage" type="number" min="0"></div>
+            </div>
+            <div class="sep"></div>
+            <div class="grid3">
+              <div class="field"><label>Period</label><select id="period"><option>1ST</option><option>2ND</option><option>HT</option><option>FT</option><option>ET</option><option>ET1</option><option>ET2</option><option>PEN</option><option>PENS</option><option>PRE</option></select></div>
+              <div class="field"><label>Clock</label><div class="row"><button class="btn good" id="clock-toggle">Start</button><button class="btn sm" id="clock-reset">Reset</button></div></div>
+              <div class="field"><label>Scorebug</label><div class="row"><button class="btn sm" id="scorebug-toggle">Toggle</button><span class="pill" id="scorebug-state">ON</span></div></div>
+            </div>
+            <div class="grid3" style="margin-top:10px">
+              <div class="field"><label>Added time (+N')</label><div class="row"><input id="added-time-input" type="number" min="0" max="20" value="0" style="max-width:90px"><button class="btn sm primary" id="added-time-set">Set +N'</button><button class="btn sm" id="added-time-clear">Clear</button></div></div>
+              <div class="field"><label>Aggregate (2-leg)</label><label class="check"><input type="checkbox" id="agg-enabled"> Show AGG on scorebug</label></div>
+              <div class="field"><label>First-leg scores</label><div class="row"><input id="agg-home" type="number" min="0" value="0" style="max-width:90px" placeholder="Home"><input id="agg-away" type="number" min="0" value="0" style="max-width:90px" placeholder="Away"></div></div>
+            </div>
+          </div>
+
+          <div class="dir-section" style="margin-bottom:0">
+            <h3>Extra time &amp; penalties — one tap</h3>
+            <div class="section-hint">These buttons set the period and reset the match clock. The clock stays under server control, so every screen stays in sync.</div>
+            <div class="row wrap">
+              <button class="btn sm" data-match-phase="ET1">1st extra time</button>
+              <button class="btn sm" data-match-phase="ET2">2nd extra time</button>
+              <button class="btn sm" data-match-phase="PENS">Penalty shootout</button>
+              <button class="btn sm" data-match-phase="FT">Back to full time</button>
+              <button class="btn sm primary" id="penalty-show">Toggle penalty board</button>
+            </div>
+            <div class="grid3" style="margin-top:10px">
+              <div class="field"><label>Penalties — home</label><input id="pen-home" type="number" min="0" value="0"></div>
+              <div class="field"><label>Penalties — away</label><input id="pen-away" type="number" min="0" value="0"></div>
+              <div class="field"><label>Shootout round</label><input id="pen-round" type="number" min="1" value="1"></div>
+            </div>
+            <div class="row wrap" style="margin-top:8px">
+              <button class="btn sm good" data-pen-step="home">+ Home scored</button>
+              <button class="btn sm bad" data-pen-step="home-miss">+ Home miss</button>
+              <button class="btn sm good" data-pen-step="away">+ Away scored</button>
+              <button class="btn sm bad" data-pen-step="away-miss">+ Away miss</button>
+              <button class="btn sm" data-pen-step="undo">Undo last kick</button>
+              <button class="btn sm" data-pen-step="reset">Reset shootout</button>
+              <span class="tiny muted" id="pen-status">Home to kick first · Best of 5</span>
+            </div>
+          </div>
+        </section>
+        <section class="tab-pane" data-pane="events">
+          <div class="dir-section">
+            <h3>One-tap event graphics</h3>
+            <div class="section-hint">Tap a button to show the graphic on OBS. Goal graphics do not change the score.</div>
+            <div class="event-list">
+              <button class="event-card goal" data-event="goal-home"><span class="emoji">⚽</span><strong>Home goal</strong><small>Goal pop-out</small></button>
+              <button class="event-card goal" data-event="goal-away"><span class="emoji">⚽</span><strong>Away goal</strong><small>Goal pop-out</small></button>
+              <button class="event-card card-ev" data-event="yellow-home"><span class="emoji">🟨</span><strong>Home yellow</strong><small>Card animation</small></button>
+              <button class="event-card card-ev" data-event="yellow-away"><span class="emoji">🟨</span><strong>Away yellow</strong><small>Card animation</small></button>
+              <button class="event-card card-ev" data-event="red-home"><span class="emoji">🟥</span><strong>Home red</strong><small>Card animation</small></button>
+              <button class="event-card card-ev" data-event="red-away"><span class="emoji">🟥</span><strong>Away red</strong><small>Card animation</small></button>
+              <button class="event-card sub" data-event="sub-home"><span class="emoji">🔁</span><strong>Home sub</strong><small>Single / double</small></button>
+              <button class="event-card sub" data-event="sub-away"><span class="emoji">🔁</span><strong>Away sub</strong><small>Single / double</small></button>
+              <button class="event-card var" data-event="var"><span class="emoji">📺</span><strong>VAR check</strong><small>Review banner</small></button>
+              <button class="event-card" data-event="lower-third"><span class="emoji">🎙️</span><strong>Lower third</strong><small>Player / presenter</small></button>
+              <button class="event-card card-ev" data-event="double-yellow"><span class="emoji">🟨🟥</span><strong>2nd Yellow → Red</strong><small>Dual-card reveal</small></button>
+              <button class="event-card card-ev" data-event="offside"><span class="emoji">🚩</span><strong>Offside flag</strong><small>Flag sweep</small></button>
+              <button class="event-card var" data-event="replay"><span class="emoji">⏪</span><strong>Replay wipe</strong><small>Transition sweep</small></button>
+              <button class="event-card" data-event="live-wipe"><span class="emoji">🔴</span><strong>Live wipe</strong><small>Channel logo + LIVE</small></button>
+              <button class="event-card goal" data-event="highlight-wipe"><span class="emoji">✨</span><strong>Highlight wipe</strong><small>Channel logo + highlights</small></button>
+              <button class="event-card goal" data-event="penalties"><span class="emoji">🎯</span><strong>Penalty board</strong><small>Shootout score card</small></button>
+              <button class="event-card goal" data-event="matchday"><span class="emoji">🏟️</span><strong>Matchday intro</strong><small>Full-screen slate</small></button>
+              <button class="event-card" data-event="referee"><span class="emoji">📋</span><strong>Match officials</strong><small>Referee card</small></button>
+              <button class="event-card sub" data-event="fixtures"><span class="emoji">📅</span><strong>Next 5 fixtures</strong><small>Fixture list</small></button>
+              <button class="event-card" data-event="form"><span class="emoji">📈</span><strong>Team form</strong><small>Last 5 W/D/L</small></button>
+              <button class="event-card" data-event="standings"><span class="emoji">🏆</span><strong>Table standings</strong><small>League table</small></button>
+              <button class="event-card" data-event="channelbug"><span class="emoji">🔴</span><strong>Channel bug</strong><small>On / off + LIVE</small></button>
+            </div>
+          </div>
+
+          <div class="dir-section">
+            <div class="event-log-panel" style="margin-top:0">
+              <div class="event-log-head">
+                <h3 style="margin:0">Match event log <span class="tiny muted">· latest 40</span></h3>
+                <div class="row" style="gap:6px">
+                  <button class="btn sm" id="event-undo-btn">↶ Undo Last</button>
+                  <button class="btn sm bad" id="event-log-clear-btn">Clear Log</button>
+                </div>
+              </div>
+              <div class="section-hint" style="margin:0 0 8px">Recent on-screen events. Use Undo Last to reverse the last logged action.</div>
+              <div id="event-log-list" class="event-log-list"></div>
+            </div>
+          </div>
+
+          <div class="dir-section">
+            <h3>Broadcast graphics suite</h3>
+            <div class="section-hint">Extra broadcast cards and wipes. Pick a team when needed, then trigger a graphic.</div>
+            <div class="field"><label>Target side for card / offside</label><select id="bc-side"><option value="home">Home</option><option value="away">Away</option></select></div>
+            <div class="row wrap" style="margin-top:10px">
+              <button class="btn sm" data-broadcast-trigger="double-yellow">2nd Yellow → Red</button>
+              <button class="btn sm" data-broadcast-trigger="offside">Offside flag</button>
+              <button class="btn sm" data-broadcast-trigger="replay">Replay wipe</button>
+              <button class="btn sm" data-broadcast-trigger="live-wipe">Live wipe</button>
+              <button class="btn sm" data-broadcast-trigger="highlight-wipe">Highlight wipe</button>
+              <button class="btn sm" data-broadcast-trigger="penalties">Penalty board</button>
+              <button class="btn sm" data-broadcast-trigger="matchday">Matchday intro</button>
+              <button class="btn sm" data-broadcast-trigger="referee">Match officials</button>
+              <button class="btn sm" data-broadcast-trigger="fixtures">Next 5 fixtures</button>
+              <button class="btn sm" data-broadcast-trigger="form">Team form</button>
+              <button class="btn sm" data-broadcast-trigger="standings">Table standings</button>
+              <button class="btn sm" id="toggle-channel-bug">Channel bug on/off</button>
+            </div>
+            <details class="dir-details" style="margin-top:12px">
+              <summary>Broadcast details &amp; settings</summary>
+              <div class="section-hint">Optional text used by the broadcast graphics above. You can leave these as they are during a live match.</div>
+              <div class="grid2">
+                <div class="field"><label>Replay label</label><input id="bc-replay-label" placeholder="REPLAY"></div>
+                <div class="field"><label>Live wipe subtitle</label><input id="bc-live-sub" placeholder="ON AIR NOW"></div>
+                <div class="field"><label>Highlight wipe label</label><input id="bc-highlight-label" placeholder="HIGHLIGHTS"></div>
+                <div class="field"><label>Competition</label><input id="bc-competition" placeholder="Champions League"></div>
+                <div class="field"><label>Venue</label><input id="bc-venue" placeholder="Emirates Stadium"></div>
+                <div class="field"><label>Kick-off</label><input id="bc-kickoff" placeholder="20:00"></div>
+                <div class="field"><label>Referee</label><input id="bc-referee" placeholder="Michael Oliver"></div>
+                <div class="field"><label>Assistants / VAR (comma separated)</label><input id="bc-officials" placeholder="Assistant 1, Assistant 2, VAR"></div>
+                <div class="field"><label>Fixtures — one per line: match | date</label><textarea id="bc-fixtures" rows="3">Home vs Away | Sat 20:00</textarea></div>
+                <div class="field"><label>Form — home / away (W D L)</label><div class="grid2"><input id="bc-form-home" value="WWDWL"><input id="bc-form-away" value="WDWWW"></div></div>
+                <div class="field"><label>Standings — club | P | GD | PTS</label><textarea id="bc-standings" rows="3">Home FC | 5 | +7 | 13</textarea></div>
+              </div>
+            </details>
+          </div>
+
+          <div class="dir-section">
+            <h3>League table editor (manual)</h3>
+            <div class="section-hint">Add, edit and remove rows here. The table on OBS is controlled only by these rows.</div>
+            <div id="standings-editor"></div>
+            <div class="row wrap" style="margin-top:8px"><button class="btn sm" id="standings-add">+ Add club</button><button class="btn sm primary" data-broadcast-trigger="standings">Show table on OBS</button></div>
+          </div>
+
+          <div class="dir-section">
+            <h3>Tactical lineup output</h3>
+            <div class="section-hint">Show or hide the lineup graphic on OBS.</div>
+            <div class="row wrap"><button class="btn sm" data-lineup-view="home">Show Home XI</button><button class="btn sm" data-lineup-view="away">Show Away XI</button><button class="btn sm" data-lineup-view="both">Side-by-Side Comparison</button><button class="btn sm bad" data-lineup-view="hide">Hide Lineup</button></div>
+            <label class="check" style="margin-top:10px"><input type="checkbox" id="auto-update-lineup" checked> Auto-update Lineup</label>
+          </div>
+
+          <div class="dir-section">
+            <h3>Goal stinger assets</h3>
+            <div class="section-hint">Optional animation clips that play with a goal graphic.</div>
+            <datalist id="asset-urls"></datalist>
+            <div class="grid2">
+              <div class="field"><label>Home stinger (.webm / .gif)</label><input id="goal-stinger-home" list="asset-urls" placeholder="/assets/goal-home.webm"></div>
+              <div class="field"><label>Away stinger (.webm / .gif)</label><input id="goal-stinger-away" list="asset-urls" placeholder="/assets/goal-away.webm"></div>
+            </div>
+            <div class="row" style="margin-top:8px"><button class="btn sm" id="refresh-assets">Refresh asset URLs</button><span class="tiny muted">URLs come from the local Asset Manager.</span></div>
+          </div>
+
+          <div class="dir-section">
+            <h3>VAR quick triggers</h3>
+            <div class="section-hint">Show a VAR status on screen, then hide it when the decision is done.</div>
+            <div class="row wrap">
+              <button class="btn sm" id="var-check">VAR Check</button>
+              <button class="btn sm good" id="var-goal">Goal Confirmed</button>
+              <button class="btn sm bad" id="var-no-goal">Goal Disallowed</button>
+              <button class="btn sm" id="var-no-penalty">No Penalty</button>
+              <button class="btn sm" id="var-hide">Hide VAR</button>
+            </div>
+          </div>
+
+          <div class="dir-section" style="margin-bottom:0">
+            <h3>Reset / clear</h3>
+            <div class="section-hint">Use these only when you need to clear graphics or start a fresh match.</div>
+            <div class="row wrap"><button class="btn bad" id="clear-overlays">Clear all overlays</button><button class="btn sm bad" id="btn-reset-new-match">Reset for New Match</button></div>
+          </div>
+        </section>
+        <section class="tab-pane" data-pane="lineups">
+          <div class="grid2">
+            <div class="field"><label>Home formation</label><select id="formation-home">${formationOptions()}</select></div>
+            <div class="field"><label>Away formation</label><select id="formation-away">${formationOptions()}</select></div>
+          </div>
+          <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:10px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.22);border:1px solid var(--line)">
+            <div>
+              <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Lineup Presentation Mode</strong>
+              <div class="tiny muted">Switch between single-screen Wave Pitch or multi-slide PL Showcase.</div>
+            </div>
+            <div class="row" style="gap:6px">
+              <button class="btn sm" id="lineup-style-pitch" data-lineup-style="pitch">🏟 Wave Pitch</button>
+              <button class="btn sm" id="lineup-style-showcase" data-lineup-style="showcase">🎬 PL Showcase</button>
+            </div>
+          </div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field"><label>Pitch graphic style</label><select id="lineup-card-style"><option value="cards">EA FC cards</option><option value="jerseys">Jerseys</option></select></div>
+            <div class="field" style="display:none" aria-hidden="true"><label>Lineup display mode</label><select id="lineup-display-mode"><option value="wave">Wave Pitch (single screen)</option><option value="showcase">PL Showcase (multi-slide)</option></select></div>
+          </div>
+          <div class="tiny muted" style="margin-top:6px">"Both XI / Comparison" always uses the side-by-side pitch view. Showcase mode applies to single-team Home/Away lineup displays.</div>
+          <div class="sep"></div>
+          <div class="lb-wrap">
+            <div class="lb-head">
+              <div class="row" style="gap:6px">
+                <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Visual Grid Builder</strong>
+                <button class="btn sm active" id="lb-side-home">Home XI</button>
+                <button class="btn sm" id="lb-side-away">Away XI</button>
+              </div>
+              <div class="row" style="gap:8px;align-items:center">
+                <label class="check tiny" style="gap:4px">
+                  <input type="checkbox" id="lb-show-grid" checked> Grid
+                </label>
+                <label class="check tiny" style="gap:4px">
+                  <input type="checkbox" id="lb-snap-grid" checked> Snap (2%)
+                </label>
+                <button class="btn sm" id="lb-reset-auto">Reset to Auto</button>
+              </div>
+            </div>
+            <div class="lb-pitch show-grid" id="lb-pitch">
+              <svg class="lb-pitch-lines" viewBox="0 0 1000 700" preserveAspectRatio="none">
+                <rect x="0" y="0" width="1000" height="700" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4"/>
+                <line x1="0" y1="350" x2="1000" y2="350" stroke="rgba(255,255,255,0.45)" stroke-width="4"/>
+                <circle cx="500" cy="350" r="82" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4"/>
+                <rect x="240" y="0" width="520" height="128" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4"/>
+                <rect x="370" y="0" width="260" height="48" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4"/>
+                <rect x="240" y="572" width="520" height="128" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4"/>
+                <rect x="370" y="652" width="260" height="48" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4"/>
+              </svg>
+              <div class="lb-grid-overlay"></div>
+              <div id="lb-nodes"></div>
+            </div>
+            <div class="tiny muted" style="margin-top:8px;text-align:center">Drag players to fine-tune positions. Changes apply to both Wave Pitch and PL Showcase. Grid is director-only.</div>
+          </div>
+          <div class="sep"></div>
+          <div class="lineup-editor">${lineupEditor('home')}${lineupEditor('away')}</div>
+          <div class="sep"></div>
+          <div class="row wrap">
+            <button class="btn" data-lineup-view="home">Show Home XI / Pitch Card</button>
+            <button class="btn" data-lineup-view="away">Show Away XI / Pitch Card</button>
+            <button class="btn" data-lineup-view="both">Show Both (Comparison)</button>
+            <button class="btn bad" data-lineup-view="hide">Hide Lineup</button>
+          </div>
+        </section>
+        <section class="tab-pane" data-pane="stats">
+          <div class="grid2">${statFields()}</div>
+          <label class="check" style="margin-top:10px"><input type="checkbox" id="auto-stats-goal" checked> Auto-update Shots &amp; Shots on Target on Goal</label>
+          <div class="tiny muted" style="margin-top:4px">When enabled, logging a Goal automatically adds +1 Shot and +1 Shot on Target for that team (Undo Last reverses it).</div>
+          <div class="sep"></div>
+          <button class="btn" id="toggle-stats">Show HT / FT stats card</button>
+        </section>
+        <section class="tab-pane" data-pane="assets">
+          <h3>Upload assets</h3>
+          <div class="grid2">
+            <div class="field"><label>Asset file — crest, sponsor bug, transparent .webm/.gif</label><input type="file" id="asset-file" accept="image/png,image/jpeg,image/svg+xml,image/gif,image/webp,video/mp4,video/webm"></div>
+            <div class="field"><label>Assign uploaded file to</label><select id="asset-assign-target">
+              <option value="none">Library only</option>
+              <option value="homeLogo">Home Logo</option>
+              <option value="awayLogo">Away Logo</option>
+              <option value="goalHome">Home Goal Stinger</option>
+              <option value="goalAway">Away Goal Stinger</option>
+              <option value="sponsorBug">Floating Sponsor Bug</option>
+              <option value="competitionLogo">Channel Logo (scorebug)</option>
+            </select></div>
+          </div>
+          <div class="row" style="margin-top:8px"><button class="btn primary" id="asset-upload">Upload asset</button><button class="btn sm" id="refresh-assets-tab">Refresh library</button><span class="tiny muted" id="asset-upload-status">PNG / JPG / SVG / GIF / WebP / MP4 / WebM, up to 25 MB. Files are served from the local Asset Manager.</span></div>
+          <div class="sep"></div>
+          <h3>Asset library</h3>
+          <div id="asset-library" class="asset-library"><div class="tiny muted">No assets uploaded yet. Upload a crest, sponsor bug or transparent animation above.</div></div>
+          <div class="tiny muted" style="margin-top:6px">Use the small buttons on any asset to assign it instantly to a logo, stinger, sponsor bug or competition logo. The channel logo above also appears inside the Live and Highlight wipes.</div>
+          <div class="sep"></div>
+          <h3>Assignments</h3>
+          <div class="grid3">
+            <div class="field"><label>Home Logo</label><input id="asset-home-logo" list="asset-urls" placeholder="/assets/home-crest.png"></div>
+            <div class="field"><label>Away Logo</label><input id="asset-away-logo" list="asset-urls" placeholder="/assets/away-crest.png"></div>
+            <div class="field"><label>Channel Logo (scorebug)</label><input id="asset-competition-logo" list="asset-urls" placeholder="/assets/channel-logo.png"></div>
+            <div class="field"><label>Home Goal Stinger</label><input id="asset-goal-home" list="asset-urls" placeholder="/assets/goal-home.webm"></div>
+            <div class="field"><label>Away Goal Stinger</label><input id="asset-goal-away" list="asset-urls" placeholder="/assets/goal-away.webm"></div>
+            <div class="field"><label>Sponsor Bug asset</label><input id="asset-sponsor-url" list="asset-urls" placeholder="/assets/sponsor.png"></div>
+          </div>
+          <div class="sep"></div>
+          <h3>Broadcast ticker (3-row bottom bar)</h3>
+          <div class="tiny muted" style="margin:-4px 0 10px">Manual only. Show for promotions, upcoming fixtures, or local tournament results. Hide anytime.</div>
+          <div class="row" style="margin-bottom:10px"><button class="btn primary" id="ticker-show">Show ticker</button><button class="btn" id="ticker-hide">Hide ticker</button><span class="tiny muted" id="ticker-status"></span></div>
+          <label class="check" style="margin-top:10px">
+            <input type="checkbox" id="ticker-scroll-chk" checked>
+            <span>Scroll Row 3 continuously</span>
+          </label>
+          <div class="field"><label>Row 1 (highlight)</label><input id="ticker-row1" placeholder="Follow us for more live matches"></div>
+          <div class="field"><label>Row 2 (main message)</label><input id="ticker-row2" placeholder="Upcoming: Local Derby — Saturday 7:30 PM"></div>
+          <div class="field"><label>Row 3 (details / results)</label><input id="ticker-row3" placeholder="Tournament Results: Tigers 2-1 Royals | Lions 0-0 United"></div>
+          <div class="sep"></div>
+          <h3>Floating sponsor bug</h3>
+          <div class="grid3">
+            <div class="field"><label>Corner position</label><select id="sponsor-bug-position">
+              <option value="top-right">Top-Right</option>
+              <option value="bottom-left">Bottom-Left</option>
+              <option value="bottom-right">Bottom-Right</option>
+            </select></div>
+            <div class="field"><label>Scale — <span id="sponsor-bug-scale-val">100%</span></label><input type="range" id="sponsor-bug-scale" min="40" max="180" step="5" value="100"></div>
+            <div class="field"><label>Visibility</label><div class="row"><button class="btn sm" id="sponsor-bug-toggle">Show sponsor bug</button><span class="tiny muted">Hidden in OBS until shown.</span></div></div>
+          </div>
+          <div class="sponsor-preview" id="sponsor-preview"><span class="empty">No sponsor bug assigned yet.</span></div>
+          <div class="sep"></div>
+          <h3>Audio / SFX Stingers (OBS only)</h3>
+          <div class="tiny muted" style="margin:-4px 0 10px">Plays only inside the OBS Browser Source. Custom MP3/WAV URLs are optional — built-in Web Audio stingers work with no files.</div>
+          <div class="grid3">
+            <label class="check"><input type="checkbox" id="sfx-enabled"> Enable SFX stingers</label>
+            <div class="field"><label>Volume — <span id="sfx-volume-val">65%</span></label><input type="range" id="sfx-volume" min="0" max="100" step="5" value="65"></div>
+            <div class="field"><label>Test</label><div class="row wrap"><button class="btn sm" id="sfx-test-goal">Goal</button><button class="btn sm" id="sfx-test-card">Card</button><button class="btn sm" id="sfx-test-whistle">Whistle</button><button class="btn sm" id="sfx-test-wipe">Wipe</button></div></div>
+          </div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field"><label>Goal sound URL (optional)</label><input id="sfx-goal-url" list="asset-urls" placeholder="/assets/goal.mp3"></div>
+            <div class="field"><label>Card sound URL (optional)</label><input id="sfx-card-url" list="asset-urls" placeholder="/assets/card.mp3"></div>
+            <div class="field"><label>Whistle / offside URL (optional)</label><input id="sfx-whistle-url" list="asset-urls" placeholder="/assets/whistle.mp3"></div>
+            <div class="field"><label>Wipe / replay URL (optional)</label><input id="sfx-wipe-url" list="asset-urls" placeholder="/assets/wipe.mp3"></div>
+          </div>
+          <div class="sep"></div>
+          <h3>Custom Lower-Third &amp; Scoreboard Intro builder</h3>
+          <div class="grid3">
+            <div class="field"><label>Preset name</label><input id="preset-name" placeholder="e.g. Match Title Card"></div>
+            <div class="field"><label>Template</label><select id="preset-variant">
+              <option value="lower-third">Custom Lower-Third</option>
+              <option value="title-card">Match Title Card / Scoreboard Intro</option>
+              <option value="full-time">Full-Time Summary</option>
+            </select></div>
+            <div class="field"><label>Tag / kicker</label><input id="preset-tag" placeholder="MATCHDAY"></div>
+          </div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field"><label>Title</label><input id="preset-title" placeholder="Man City vs Real Madrid"></div>
+            <div class="field"><label>Subtitle / details</label><input id="preset-sub" placeholder="UEFA Champions League"></div>
+          </div>
+          <div class="grid3" style="margin-top:10px">
+            <div class="field"><label>Logo URL (competition / team)</label><input id="preset-logo" list="asset-urls" placeholder="/assets/competition.png"></div>
+            <div class="field"><label>Stadium</label><input id="preset-venue" placeholder="Etihad Stadium"></div>
+            <div class="field"><label>Kick-off time</label><input id="preset-kickoff" placeholder="20:00"></div>
+          </div>
+          <div class="grid2" style="margin-top:10px">
+            <div class="field"><label>Duration (seconds)</label><input id="preset-duration" type="number" min="1" max="60" value="7"></div>
+            <label class="check"><input type="checkbox" id="preset-hold"> Hold on screen until cleared</label>
+          </div>
+          <div class="row" style="margin-top:10px"><button class="btn primary" id="preset-save">Save preset</button><button class="btn sm" id="preset-clear-form">Clear form</button><span class="tiny muted" id="preset-status">Presets sync to every device and survive server restarts.</span></div>
+          <div class="sep"></div>
+          <h3>Saved presets — one-click trigger</h3>
+          <div class="tiny muted" style="margin:-4px 0 8px">Click <strong>Trigger</strong> to send a preset live to OBS. Use <strong>Clear all overlays</strong> to remove it.</div>
+          <div id="preset-list" class="preset-list"></div>
+        </section>
+        <section class="tab-pane" data-pane="skins">
+          <div class="tiny muted" style="margin-bottom:10px">Themes visibly change OBS scorebug style (shape/colors/font/accents). Pick one, then optionally fine-tune custom colors.</div>
+          <div class="grid4">
+            <button class="btn skin-btn" data-skin="pl">Premier League</button>
+            <button class="btn skin-btn" data-skin="laliga">LaLiga</button>
+            <button class="btn skin-btn" data-skin="ucl">UEFA Champions</button>
+            <button class="btn skin-btn" data-skin="custom">Custom League</button>
+          </div>
+          <div class="sep"></div>
+          <h3>Custom league colors</h3>
+          <div class="grid4">
+            <div class="field"><label>Background</label><input type="color" id="skin-bg" value="#111827"></div>
+            <div class="field"><label>Foreground</label><input type="color" id="skin-fg" value="#ffffff"></div>
+            <div class="field"><label>Accent</label><input type="color" id="skin-accent" value="#4cc9ff"></div>
+            <div class="field"><label>Accent 2</label><input type="color" id="skin-accent2" value="#ffcf5a"></div>
+          </div>
+          <div class="sep"></div>
+          <h3>Custom geometry & motion</h3>
+          <div class="grid2">
+            <div class="field"><label>Corner style</label>
+              <select id="skin-corner">
+                <option value="sharp">Sharp</option>
+                <option value="modern" selected>Modern</option>
+                <option value="pill">Pill</option>
+              </select>
+            </div>
+            <div class="field"><label>Motion feel</label>
+              <select id="skin-motion">
+                <option value="snappy">Snappy</option>
+                <option value="balanced" selected>Balanced</option>
+                <option value="cinematic">Cinematic</option>
+              </select>
+            </div>
+          </div>
+          <div class="tiny muted" style="margin-top:8px">Corner style and motion apply live to the Custom skin (and can be previewed by switching to Custom).</div>
+        </section>
+      </div>
+    </div>
+    <aside class="side-col">
+      <div class="card side-card">
+        <h2>Quick overlay controls</h2>
+        <div class="tiny muted" style="margin:-4px 0 10px">Fast access to the most common on-screen controls.</div>
+        <div class="grid2 side-quick-controls">
+          <button class="btn" id="toggle-scorebug">Scorebug on/off</button>
+          <button class="btn" id="toggle-stats-side">Stats card</button>
+          <button class="btn" data-lineup-view="home">Home XI / Pitch Card</button>
+          <button class="btn" data-lineup-view="away">Away XI / Pitch Card</button>
+          <button class="btn" data-lineup-view="both">Both XI</button>
+          <button class="btn bad clear-all-btn" id="clear-side">Clear graphics</button>
+        </div>
+        <div class="tiny muted" style="margin-top:10px">Use Home/Away XI to show that team's pitch card/lineup on OBS.</div>
+        <div class="hotkey-legend"><strong>Hotkeys</strong><br>Space: Clock · G: Goal · Y/R: Card · O: Offside · W: Wipe · C: Clear · 1/2/3: Home/Away/Both XI<br><span class="tiny muted">Shift+Key = Away (G/Y/R/O)</span></div>
+      </div>
+      <div class="card side-card">
+        <h2>Network info</h2>
+        <div class="tiny muted" style="margin:-4px 0 8px">Share these links with devices on the same network.</div>
+        <div id="network-info" class="tiny muted">Detecting LAN address…</div>
+      </div>
+      <div class="card side-card">
+        <h2>URL modes</h2>
+        <div class="tiny muted" style="margin:-4px 0 8px">Which page to open for each job.</div>
+        <div class="tiny muted">
+          <div><code>/</code> — director deck</div>
+          <div><code>/studio</code> — Visual CMS Studio</div>
+        </div>
+      </div>
+    </aside>
+  </div>`;
+}
+function teamFields(side){
+  const label=side==='home'?'Home':'Away';
+  return `<div>
+    <h3>${label} team</h3>
+    <div class="grid2">
+      <div class="field"><label>Name</label><input data-team="${side}" data-key="teamNames" value=""></div>
+      <div class="field"><label>Abbreviation</label><input data-team="${side}" data-key="abbreviations" maxlength="3"></div>
+      <div class="field"><label>Primary kit</label><input data-team="${side}" data-key="primary" type="color"></div>
+      <div class="field"><label>Secondary kit</label><input data-team="${side}" data-key="secondary" type="color"></div>
+      <div class="field"><label>Kit pattern</label><select id="kit-pattern-${side}"><option value="solid">Solid</option><option value="stripes">Stripes</option><option value="hoops">Hoops</option><option value="halves">Halves</option></select></div>
+      <div class="field"><label>Manager</label><input id="manager-${side}" placeholder="Head coach"></div>
+    </div>
+    <div class="field" style="margin-top:10px"><label>Logo URL / data URL (optional)</label><input data-team="${side}" data-key="logo" placeholder="https://… or data:image/png;base64,…"></div>
+  </div>`;
+}
+const FORMATION_OPTIONS = ['4-3-3','4-2-3-1','4-4-2','3-5-2','3-4-2-1','4-1-4-1','5-3-2','Custom'];
+const ROLE_OPTIONS = ['GK','LB','LWB','LCB','CB','RCB','RB','RWB','LDM','DM','CDM','RDM','LCM','CM','RCM','LM','RM','LAM','AM','CAM','RAM','LW','LF','CF','ST','RF','RW'];
+function formationOptions(){
+  return FORMATION_OPTIONS.map(f=>`<option value="${esc(f)}">${f === 'Custom' ? 'Custom (By Player Positions)' : f}</option>`).join('');
+}
+function positionOptions(selected=''){
+  const sel = normalizePos(selected);
+  return ROLE_OPTIONS.map(r=>`<option value="${r}"${r===sel?' selected':''}>${r}</option>`).join('');
+}
+function lineupEditor(side){
+  return `<div class="side-editor">
+    <h3>${side==='home'?'Home':'Away'} Squad</h3>
+    <div class="tiny muted" style="margin:-4px 0 8px">Starting XI (mark captain with ★)</div>
+    <div data-lineup="${side}"></div>
+    <button class="btn sm" data-add-player="${side}">+ Add XI player</button>
+    <div class="sep" style="margin:10px 0"></div>
+    <div class="tiny muted" style="margin-bottom:8px">Bench / Substitutes</div>
+    <div data-bench="${side}"></div>
+    <button class="btn sm" data-add-bench="${side}">+ Add bench player</button>
+  </div>`;
+}
+function statFields(){
+  const labels=[['possession','Possession %'],['shots','Shots'],['shotsOnTarget','On target'],['corners','Corners'],['fouls','Fouls'],['offsides','Offsides'],['yellowCards','Yellow cards'],['redCards','Red cards'],['saves','Saves']];
+  return labels.map(([key,label])=>`<div class="field"><label>${label} — H / A</label><div class="grid2"><input type="number" data-stat="${key}" data-side="home"><input type="number" data-stat="${key}" data-side="away"></div></div>`).join('');
+}
+
+function renderDirector(){
+  applySkin();
+  const preview=$('#director-preview');
+  if(preview){
+    preview.innerHTML=`<div class="mini-scorebug">
+      <div class="mini-team">${badge('home','mini-badge')}<span class="mini-code">${esc(abbrev('home'))}</span></div>
+      <div class="mini-score"><span>${esc(state.scores?.home??0)}</span><span class="muted">-</span><span>${esc(state.scores?.away??0)}</span></div>
+      <div class="mini-team away">${badge('away','mini-badge')}<span class="mini-code">${esc(abbrev('away'))}</span></div>
+      <div class="mini-clock"><small>${esc(state.period)}</small><span>${fmtClock(state.clockSeconds)}</span><span class="mini-extra">${state.stoppageTime?`+${state.stoppageTime}'`:''}</span></div>
+    </div>`;
+  }
+  $$('[data-team]').forEach(el=>{
+    if(document.activeElement===el) return;
+    const side=el.dataset.team,key=el.dataset.key;
+    if(key==='teamNames'||key==='abbreviations') el.value=state[key]?.[side]??'';
+    else if(key==='primary'||key==='secondary') el.value=kit(side)[key]||'#000000';
+    else if(key==='logo') el.value=state.logos?.[side]??'';
+  });
+  const set=(sel,val)=>{const el=$(sel); if(el && document.activeElement!==el) el.value=val;};
+  set('#score-home',state.scores?.home??0); set('#score-away',state.scores?.away??0);
+  set('#clock',state.clockSeconds??0); set('#stoppage',state.stoppageTime??0);
+  const period=$('#period'); if(period && document.activeElement!==period) period.value=state.period||'1ST';
+  const fh=$('#formation-home'),fa=$('#formation-away');
+  if(fh) fh.value=formationFor('home');
+  if(fa) fa.value=formationFor('away');
+  const patternH=$('#kit-pattern-home'),patternA=$('#kit-pattern-away');
+  if(patternH) patternH.value=patternFor('home');
+  if(patternA) patternA.value=patternFor('away');
+  const managerH=$('#manager-home'),managerA=$('#manager-away');
+  if(managerH && document.activeElement!==managerH) managerH.value=managerName('home');
+  if(managerA && document.activeElement!==managerA) managerA.value=managerName('away');
+  const stingerH=$('#goal-stinger-home'),stingerA=$('#goal-stinger-away');
+  if(stingerH && document.activeElement!==stingerH) stingerH.value=state.eventAssets?.goalStinger?.home||'';
+  if(stingerA && document.activeElement!==stingerA) stingerA.value=state.eventAssets?.goalStinger?.away||'';
+  const tr1=$('#ticker-row1'); if(tr1 && document.activeElement!==tr1) tr1.value=state.ticker?.row1||'';
+  const tr2=$('#ticker-row2'); if(tr2 && document.activeElement!==tr2) tr2.value=state.ticker?.row2||'';
+  const tr3=$('#ticker-row3'); if(tr3 && document.activeElement!==tr3) tr3.value=state.ticker?.row3||'';
+  const tScroll=$('#ticker-scroll-chk'); if(tScroll && document.activeElement!==tScroll) tScroll.checked = state.ticker?.scroll !== false;
+  const sfx = state.sfx || {};
+  const sfxEn=$('#sfx-enabled'); if(sfxEn) sfxEn.checked = !!sfx.enabled;
+  const sfxVol=$('#sfx-volume'); if(sfxVol && document.activeElement!==sfxVol) sfxVol.value = Math.round(Math.max(0,Math.min(1,Number(sfx.volume ?? 0.65)))*100);
+  const sfxVolVal=$('#sfx-volume-val'); if(sfxVolVal) sfxVolVal.textContent = `${Math.round(Math.max(0,Math.min(1,Number(sfx.volume ?? 0.65)))*100)}%`;
+  [['#sfx-goal-url','goalUrl'],['#sfx-card-url','cardUrl'],['#sfx-whistle-url','whistleUrl'],['#sfx-wipe-url','wipeUrl']].forEach(([sel,key])=>{ const el=$(sel); if(el && document.activeElement!==el) el.value = String(sfx[key]||''); });
+  const tStatus=$('#ticker-status'); if(tStatus) tStatus.textContent=(state.ticker?.visible||state.activeOverlays?.ticker)?'Currently visible on output.':'Currently hidden.';
+  renderStandingsEditor();
+  const assetSet=(sel,val)=>{const el=$(sel); if(el && document.activeElement!==el) el.value=val||'';};
+  assetSet('#asset-home-logo',state.logos?.home);
+  assetSet('#asset-away-logo',state.logos?.away);
+  assetSet('#asset-competition-logo',state.assetsConfig?.channelLogoUrl||state.eventAssets?.competitionLogo);
+  assetSet('#asset-goal-home',state.eventAssets?.goalStinger?.home);
+  assetSet('#asset-goal-away',state.eventAssets?.goalStinger?.away);
+  const sb=sponsorBugConfig();
+  assetSet('#asset-sponsor-url',sb.url);
+  const sbPos=$('#sponsor-bug-position'); if(sbPos && document.activeElement!==sbPos) sbPos.value=sb.position;
+  const sbScale=$('#sponsor-bug-scale'); if(sbScale && document.activeElement!==sbScale) sbScale.value=sb.scale;
+  const sbVal=$('#sponsor-bug-scale-val'); if(sbVal) sbVal.textContent=`${Math.round(sb.scale)}%`;
+  const sbToggle=$('#sponsor-bug-toggle');
+  if(sbToggle){ sbToggle.textContent=sb.visible?'Hide sponsor bug':'Show sponsor bug'; sbToggle.disabled=!sb.url; }
+  const sbPreview=$('#sponsor-preview');
+  if(sbPreview && sbPreview.dataset.url!==(sb.url||'')){
+    sbPreview.dataset.url=sb.url||'';
+    sbPreview.innerHTML=sb.url?mediaLayer(sb.url,'sponsor-preview-media'):'<span class="empty">No sponsor bug assigned yet.</span>';
+  }
+  renderPresetList();
+  const pens=penaltiesState();
+  const penView=computePenaltyStatus(pens);
+  [['pen-home','home'],['pen-away','away'],['pen-round','round']].forEach(([id,key])=>{
+    const el=$('#'+id);
+    const value=key==='home'?penView.hScore:key==='away'?penView.aScore:penView.round;
+    if(el && document.activeElement!==el) el.value=value;
+  });
+  const penStatus=$('#pen-status');
+  if(penStatus){
+    const key=`${penView.isSudden?'sd':'bo5'}:${penView.winner||''}:${pens.turn||'home'}`;
+    if(penStatus.dataset.state!==key){
+      penStatus.dataset.state=key;
+      if(penView.winner) penStatus.textContent=`${abbrev(penView.winner)} wins ${penView.hScore}–${penView.aScore}.`;
+      else if(penView.isSudden) penStatus.textContent=`Sudden death · round ${penView.round} · ${abbrev(pens.turn||'home')} to kick.`;
+      else penStatus.textContent=`Best of 5 · round ${penView.round} · ${abbrev(pens.turn||'home')} to kick.`;
+    }
+  }
+  $$('[data-lineup-view]').forEach(b=>b.classList.toggle('active',b.dataset.lineupView===(state.lineupView||'home')));
+  const lcs=$('#lineup-card-style'); if(lcs && document.activeElement!==lcs) lcs.value=state.lineupCardStyle==='jerseys'?'jerseys':'cards';
+  const ldm=$('#lineup-display-mode'); if(ldm && document.activeElement!==ldm) ldm.value=state.lineupDisplayMode==='showcase'?'showcase':'wave';
+  const ls = state.lineupDisplayMode==='showcase' ? 'showcase' : 'pitch';
+  $$('[data-lineup-style]').forEach(b=>b.classList.toggle('active', b.dataset.lineupStyle===ls));
+  const autoUpdate=$('#auto-update-lineup'); if(autoUpdate) autoUpdate.checked=state.autoUpdateLineup!==false;
+  const autoStats=$('#auto-stats-goal'); if(autoStats) autoStats.checked=state.autoStatsOnGoal!==false;
+  $$('[data-stat]').forEach(el=>{ const v=state.stats?.[el.dataset.stat]?.[el.dataset.side]; if(document.activeElement!==el) el.value=v??0; });
+  $$('[data-lineup]').forEach(container=>{
+    const side=container.dataset.lineup;
+    const players=roster(side);
+    container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:34px minmax(120px,1fr) 88px minmax(120px,1fr) 28px 30px;gap:6px">
+      <input class="num" data-player="${side}" data-index="${i}" data-key="num" value="${esc(p.num||'')}" placeholder="#">
+      <input data-player="${side}" data-index="${i}" data-key="name" value="${esc(p.name||'')}" placeholder="Player name">
+      <select data-player="${side}" data-index="${i}" data-key="pos" title="Position">${positionOptions(p.pos||'CM')}</select>
+      <input data-player="${side}" data-index="${i}" data-key="photo" value="${esc(p.photo||'')}" placeholder="Photo URL (optional)" title="Photo URL">
+      <button class="btn sm ${p.captain?'active':''}" data-captain="${side}" data-index="${i}" title="Captain" style="padding:0;width:28px;height:30px">★</button>
+      <button class="remove" data-remove-player="${side}" data-index="${i}">×</button>
+    </div>`).join('') || '<div class="tiny muted" style="margin-bottom:8px">No XI players yet.</div>';
+  });
+  $$('[data-bench]').forEach(container=>{
+    const side=container.dataset.bench;
+    const players=benchRoster(side);
+    container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:34px 1fr 88px 30px;gap:6px">
+      <input class="num" data-bench-player="${side}" data-index="${i}" data-key="num" value="${esc(p.num||'')}" placeholder="#">
+      <input data-bench-player="${side}" data-index="${i}" data-key="name" value="${esc(p.name||'')}" placeholder="Bench player name">
+      <select data-bench-player="${side}" data-index="${i}" data-key="pos" title="Position">${positionOptions(p.pos||'CM')}</select>
+      <button class="remove" data-remove-bench="${side}" data-index="${i}">×</button>
+    </div>`).join('') || '<div class="tiny muted" style="margin-bottom:8px">No bench players yet.</div>';
+  });
+  renderEventLog();
+  renderLineupBuilder();
+  const clockToggle=$('#clock-toggle'); if(clockToggle) clockToggle.textContent=state.clockRunning?'Pause':'Start';
+  const sbState=$('#scorebug-state'); if(sbState) sbState.textContent=state.activeOverlayTriggers?.scoreboard===false?'OFF':'ON';
+  $$('.skin-btn').forEach(b=>b.classList.toggle('active',b.dataset.skin===(state.activeTheme||'pl')));
+  const skinMap=[['skin-bg','bg'],['skin-fg','fg'],['skin-accent','accent'],['skin-accent2','accent2']];
+  skinMap.forEach(([id,key])=>{
+    const el=$('#'+id); if(!el||document.activeElement===el) return;
+    const current=state.skin?.[key]||el.value;
+    if(/^#[0-9a-f]{6}$/i.test(current)) el.value=current;
+  });
+  const cornerEl=$('#skin-corner'); if(cornerEl && document.activeElement!==cornerEl) cornerEl.value=state.skin?.corner||'modern';
+  const motionEl=$('#skin-motion'); if(motionEl && document.activeElement!==motionEl) motionEl.value=state.skin?.motion||'balanced';
+}
+
+/* ============================================================
+   MATCH EVENT LOG + ONE-CLICK UNDO
+   ============================================================ */
+const EVENT_LOG_TYPES = ['goal','yellow','red','doubleYellow','sub','offside'];
+function eventLogPlayer(p){
+  if(!p) return null;
+  if(typeof p === 'string') return { num:'', name:p };
+  return { num:String(p.num ?? p.number ?? ''), name:String(p.name ?? ''), pos:String(p.pos ?? p.position ?? '') };
+}
+function captureEventSnapshot(type,s){
+  const snap = { at:Date.now() };
+  if(type === 'goal'){
+    snap.scores = { ...(state.scores || {home:0,away:0}) };
+    snap.stats = {
+      shots: { ...(state.stats?.shots || {home:0,away:0}) },
+      shotsOnTarget: { ...(state.stats?.shotsOnTarget || {home:0,away:0}) },
+      sot: { ...(state.stats?.sot || state.stats?.shotsOnTarget || {home:0,away:0}) },
+    };
+  }
+  if(['yellow','red','doubleYellow','sub'].includes(type)){
+    snap.xi = roster(s).map(p=>({...p}));
+    snap.bench = benchRoster(s).map(p=>({...p}));
+    snap.redCards = { ...(state.redCards || {home:0,away:0}) };
+    snap.stats = {
+      yellowCards: { ...(state.stats?.yellowCards || {home:0,away:0}) },
+      redCards: { ...(state.stats?.redCards || {home:0,away:0}) },
+    };
+  }
+  return snap;
+}
+function logMatchEvent(type,side,player,detail,snapshot){
+  const kind = EVENT_LOG_TYPES.includes(type) ? type : 'offside';
+  const s = side === 'away' ? 'away' : 'home';
+  const entry = {
+    id:`ev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,7)}`,
+    type:kind,
+    side:s,
+    minute:minuteNow(),
+    player:eventLogPlayer(player),
+    detail:String(detail ?? ''),
+    snapshot:snapshot || {},
+  };
+  const eventLog = [entry, ...(Array.isArray(state.eventLog) ? state.eventLog : [])].slice(0,40);
+  sync.update({ eventLog });
+  return entry;
+}
+function undoLastEvent(){
+  const log = Array.isArray(state.eventLog) ? state.eventLog : [];
+  if(!log.length){ toast('Nothing to undo — the event log is empty.'); return; }
+  const entry = log[0], snap = isObj(entry.snapshot) ? entry.snapshot : {};
+  const patch = { eventLog: log.slice(1) };
+  if(entry.type === 'goal'){
+    if(isObj(snap.scores)) patch.scores = { ...(state.scores||{}), ...snap.scores };
+    if(isObj(snap.stats)){
+      patch.stats = {
+        ...(state.stats||{}),
+        shots: { ...(state.stats?.shots||{}), ...(snap.stats.shots||{}) },
+        shotsOnTarget: { ...(state.stats?.shotsOnTarget||{}), ...(snap.stats.shotsOnTarget||{}) },
+        sot: { ...(state.stats?.sot||state.stats?.shotsOnTarget||{}), ...(snap.stats.sot||{}) },
+      };
+    }
+  }
+  if(['yellow','red','doubleYellow','sub'].includes(entry.type) && Array.isArray(snap.xi)){
+    const side = entry.side === 'away' ? 'away' : 'home';
+    const xi = snap.xi.map(p=>({...p}));
+    const bench = Array.isArray(snap.bench) ? snap.bench.map(p=>({...p})) : benchRoster(side);
+    patch[side] = { ...(state[side]||{}), xi, bench };
+    patch.lineups = { ...(state.lineups||{}), [side]: xi.map(legacyPlayer) };
+    patch.bench = { ...(state.bench||{}), [side]: bench.map(legacyPlayer) };
+    if(isObj(snap.redCards)) patch.redCards = { ...(state.redCards||{home:0,away:0}), ...snap.redCards };
+    if(isObj(snap.stats)){
+      patch.stats = {
+        ...(state.stats||{}),
+        yellowCards: { ...(state.stats?.yellowCards||{home:0,away:0}), ...(snap.stats.yellowCards||{}) },
+        redCards: { ...(state.stats?.redCards||{home:0,away:0}), ...(snap.stats.redCards||{}) },
+      };
+    }
+  }
+  // Clear whichever event banner is on screen after an undo.
+  patch.activeOverlay = null;
+  patch.activeOverlayTriggers = { ...(state.activeOverlayTriggers||{}), goal:null, card:null, substitution:null, offside:null };
+  patch.activeOverlays = { ...(state.activeOverlays||{}), eventBanner:null };
+  sync.update(patch);
+  const label = {goal:'Goal',yellow:'Yellow card',red:'Red card',doubleYellow:'2nd yellow',sub:'Substitution',offside:'Offside'}[entry.type] || 'Event';
+  toast(`Undid ${label}${entry.player?.name ? ` · ${entry.player.name}` : ''}`);
+}
+function clearEventLog(){
+  if(!(Array.isArray(state.eventLog) && state.eventLog.length)){ toast('Event log is already empty.'); return; }
+  sync.update({ eventLog: [] });
+  toast('Match event log cleared.');
+}
+function renderEventLog(){
+  const box = $('#event-log-list'); if(!box) return;
+  const log = Array.isArray(state.eventLog) ? state.eventLog : [];
+  if(!log.length){ box.innerHTML = '<div class="event-log-empty">No events yet. Trigger a goal, card, sub or offside to build the match log.</div>'; return; }
+  box.innerHTML = log.map(e=>{
+    const type = EVENT_LOG_TYPES.includes(e.type) ? e.type : 'offside';
+    const label = {goal:'GOAL',yellow:'YELLOW',red:'RED',doubleYellow:'2ND YELLOW',sub:'SUB',offside:'OFFSIDE'}[type];
+    const code = abbrev(e.side);
+    const name = e.player?.name || '—';
+    const detail = e.detail ? ` · ${esc(e.detail)}` : '';
+    return `<div class="event-log-row type-${type}">
+      <span class="el-time">${esc(e.minute||minuteNow())}</span>
+      <span class="el-type">${label}</span>
+      <span class="el-code">${esc(code)}</span>
+      <span class="el-player">${esc(name)}${detail}</span>
+    </div>`;
+  }).join('');
+}
+
+/* ============================================================
+   EVENT TRIGGERS
+   ============================================================ */
+function triggerGoal(side,player={num:'',name:'Goal scorer'},assist=''){
+  const s = side === 'away' ? 'away' : 'home';
+  const snapshot = captureEventSnapshot('goal', s);
+  const patch = {};
+  if(state.autoStatsOnGoal !== false){
+    const curShots = Number(state.stats?.shots?.[s]||0);
+    const curSot = Number(state.stats?.shotsOnTarget?.[s]||state.stats?.sot?.[s]||0);
+    snapshot.stats = {
+      shots: { ...(state.stats?.shots || {home:0,away:0}) },
+      shotsOnTarget: { ...(state.stats?.shotsOnTarget || {home:0,away:0}) },
+      sot: { ...(state.stats?.sot || state.stats?.shotsOnTarget || {home:0,away:0}) },
+    };
+    patch.stats = {
+      shots: { [s]: curShots + 1 },
+      shotsOnTarget: { [s]: curSot + 1 },
+      sot: { [s]: curSot + 1 }
+    };
+  }
+  // Score is operator-controlled only; the goal graphic never mutates it.
+  sync.trigger({type:'goal',overlay:'goal',side:s,player,assist,minute:minuteNow(), ...patch});
+  if(Object.keys(patch).length) sync.update(patch);
+  logMatchEvent('goal', s, player, assist ? `Assist: ${assist}` : `Goal · ${s==='home'?'Home':'Away'}`, snapshot);
+}
+function triggerCard(side,type,player={num:'',name:'Player'},reason){
+  const s = side === 'away' ? 'away' : 'home';
+  const why=reason||(type==='red'?'Sending off':'Caution');
+  const secondYellow=/2nd\s*yellow|second\s*yellow/i.test(why);
+  const logType = secondYellow ? 'doubleYellow' : (type === 'red' ? 'red' : 'yellow');
+  const snapshot = captureEventSnapshot(logType, s);
+  sync.trigger({type:'card',overlay:'card',side:s,type,player,reason:why,secondYellow,minute:minuteNow()});
+  const statsPatch = {stats:{[type==='red'?'redCards':'yellowCards']:{[s]:Number(state.stats?.[type==='red'?'redCards':'yellowCards']?.[s]||0)+1}}};
+  if(type==='red' || secondYellow){
+    statsPatch.redCards = { ...(state.redCards||{home:0,away:0}), [s]: Math.max(0, Number(state.redCards?.[s]||0) + 1) };
+  }
+  sync.update(statsPatch);
+  logMatchEvent(logType, s, player, why, snapshot);
+}
+function triggerSub(side,change={out:{num:'',name:'Tired legs'},in:{num:'',name:'Fresh legs'}}, autoSwap=state.autoUpdateLineup!==false){
+  triggerSubs(side,[change],autoSwap);
+}
+function triggerSubs(side,changes, autoSwap=state.autoUpdateLineup!==false){
+  const s = side === 'away' ? 'away' : 'home';
+  const minute=minuteNow();
+  const snapshot = captureEventSnapshot('sub', s);
+  const clean=(changes||[]).slice(0,3).map(ch=>({
+    out:{num:ch.out?.num??ch.out?.number??'', name:ch.out?.name??String(ch.out??'') , pos:ch.out?.pos||''},
+    in:{num:ch.in?.num??ch.in?.number??'', name:ch.in?.name??String(ch.in??''), pos:ch.in?.pos||''}
+  }));
+  const roster = autoSwap ? substitutionPatch(side,clean) : {};
+  const payload={type:'substitution',overlay:'substitution',side:s,ins:clean.map(c=>c.in),outs:clean.map(c=>c.out),changes:clean,minute,...roster};
+  sync.trigger(payload);
+  const detail = clean.map(c=>`${c.out?.name||'Out'} → ${c.in?.name||'In'}`).join(', ');
+  logMatchEvent('sub', s, clean[0]?.in, detail || `${clean.length} change(s)`, snapshot);
+}
+function triggerOffside(side){
+  const s = side === 'away' ? 'away' : 'home';
+  const snapshot = captureEventSnapshot('offside', s);
+  sync.trigger({type:'offside',overlay:'offside',side:s,duration:5000});
+  logMatchEvent('offside', s, null, 'Offside flag', snapshot);
+}
+function triggerVar(){ sync.trigger({type:'var',overlay:'var',text:'CHECK IN PROGRESS'}); }
+function triggerLowerThird(){ sync.trigger({type:'lowerThird',overlay:'lowerThird',tag:'MATCHDAY',title:'Live from the touchline',sub:'PitchCast Pro broadcast' }); }
+function bcVal(id){ return $(`#${id}`)?.value?.trim() || ''; }
+function standingsRows(){
+  const rows = Array.isArray(state.standings?.rows) ? state.standings.rows : [];
+  if(!rows.length) return [
+    {team:'Metro Rovers',p:'0',gd:'0',pts:'0'},
+    {team:'Harbor United',p:'0',gd:'0',pts:'0'},
+  ];
+  return rows;
+}
+function renderStandingsEditor(){
+  const box=$('#standings-editor'); if(!box) return;
+  const rows=standingsRows();
+  if(box.dataset.count === String(rows.length) && box.querySelector('input')){
+    rows.forEach((r,i)=>{
+      for(const key of ['team','p','gd','pts']){
+        const el=box.querySelector(`[data-standings-row="${i}"][data-standings-key="${key}"]`);
+        if(el && document.activeElement!==el) el.value = String(r[key]??'');
+      }
+    });
+    return;
+  }
+  box.innerHTML=rows.map((r,i)=>`<div class="standings-editor-row">
+    <input data-standings-row="${i}" data-standings-key="team" value="${esc(r.team)}" placeholder="Club">
+    <input data-standings-row="${i}" data-standings-key="p" value="${esc(r.p)}" placeholder="P">
+    <input data-standings-row="${i}" data-standings-key="gd" value="${esc(r.gd)}" placeholder="GD">
+    <input data-standings-row="${i}" data-standings-key="pts" value="${esc(r.pts)}" placeholder="PTS">
+    <button class="remove" data-standings-remove="${i}" title="Remove row">×</button>
+  </div>`).join('');
+  box.dataset.count=String(rows.length);
+}
+function commitStandings(rows){
+  sync.update({standings:{rows:rows.slice(0,20).map(r=>({team:String(r.team||''),p:String(r.p??''),gd:String(r.gd??''),pts:String(r.pts??'')}))}});
+}
+function bcLines(id){
+  const raw=bcVal(id);
+  if(raw) return raw.split('\n').map(s=>s.trim()).filter(Boolean);
+  // Phone/OBS quick triggers have no editable fields, so use sensible defaults.
+  if(id==='bc-fixtures') return ['Home vs Away | Sat 20:00'];
+  if(id==='bc-standings') return ['Home FC | 5 | +7 | 13','Away FC | 5 | +4 | 10'];
+  return [];
+}
+function toggleChannelBug(){
+  const on=state.activeOverlayTriggers?.channelBug!==false;
+  sync.update({activeOverlayTriggers:{channelBug:!on}});
+}
+function triggerBroadcastOverlay(kind){
+  if(kind==='standings'){
+    const rows=standingsRows();
+    sync.trigger({type:'standings',overlay:'standings',rows,duration:7000});
+    return;
+  }
+  const side=bcVal('bc-side')==='away'?'away':'home';
+  if(kind==='double-yellow'){ openRosterEventModal('card',side,'yellow','2nd Yellow'); return; }
+  if(kind==='offside'){ triggerOffside(side); return; }
+  if(kind==='replay'){ sync.trigger({type:'replay',overlay:'replay',label:bcVal('bc-replay-label')||'REPLAY',duration:1400}); return; }
+  if(kind==='live-wipe'){
+    sync.trigger({type:'liveWipe',overlay:'liveWipe',label:'LIVE',sub:bcVal('bc-live-sub')||'ON AIR NOW',duration:1800});
+    return;
+  }
+  if(kind==='highlight-wipe'){
+    sync.trigger({type:'highlightWipe',overlay:'highlightWipe',label:bcVal('bc-highlight-label')||'HIGHLIGHTS',sub:`${state.teamNames?.home||'HOME'} vs ${state.teamNames?.away||'AWAY'}`,duration:1800});
+    return;
+  }
+  if(kind==='penalties'){ showPenaltyBoard(); return; }
+  if(kind==='matchday'){
+    sync.trigger({type:'matchday',overlay:'matchday',sub:bcVal('bc-competition')||'CHAMPIONS LEAGUE',venue:bcVal('bc-venue')||'STADIUM',kickoff:bcVal('bc-kickoff'),duration:8000});
+    return;
+  }
+  if(kind==='referee'){
+    const extra=bcVal('bc-officials').split(',').map(s=>s.trim()).filter(Boolean);
+    sync.trigger({type:'referee',overlay:'referee',name:bcVal('bc-referee')||'TBD',asst1:extra[0]||'',asst2:extra[1]||'',var:extra[2]||'',duration:7000});
+    return;
+  }
+  if(kind==='fixtures'){
+    const list=bcLines('bc-fixtures').map(line=>{
+      const [match,date='']=line.split('|').map(s=>s.trim());
+      return {match,date};
+    }).slice(0,5);
+    sync.trigger({type:'fixtures',overlay:'fixtures',list,duration:7000});
+    return;
+  }
+  if(kind==='form'){
+    const forms=(id,fallback)=>{
+      const raw=bcVal(id).toUpperCase().replace(/[^WDL]/g,'').slice(0,5);
+      return (raw||fallback).split('');
+    };
+    sync.trigger({type:'form',overlay:'form',home:forms('bc-form-home','WWDWL'),away:forms('bc-form-away','WDWWW'),duration:7000});
+    return;
+  }
+}
+let clearWipeTimer = null;
+function wipeAndClearOverlays() {
+  clearTimeout(clearWipeTimer);
+  clearTimeout(lineupHideTimer);
+  lineupHideTimer = null;
+  stopLineupShowcase();
+  const name = String(state.channelName || 'LIVE').toUpperCase();
+  sync.trigger({ type: 'replay', overlay: 'replay', label: name, duration: 1100 });
+  clearWipeTimer = setTimeout(() => {
+    sync.update({
+      activeOverlay: null,
+      activeOverlayTriggers: {
+        goal: null, card: null, substitution: null, lowerThird: null, var: null,
+        offside: null, liveWipe: null, highlightWipe: null, gridGraphic: null,
+        penalties: null, matchday: null, referee: null, fixtures: null,
+        form: null, standings: null, lineup: false, lineupShowcase: null,
+        stats: false, scoreboard: state.activeOverlayTriggers?.scoreboard !== false,
+      },
+      activeOverlays: {
+        scoreboard: state.activeOverlayTriggers?.scoreboard !== false,
+        lineup: null, stats: false, lowerThird: null, var: null,
+        eventBanner: null, ticker: false, liveWipe: null, highlightWipe: null,
+        gridGraphic: null, penalties: null, offside: null, replay: null, lineupShowcase: null,
+      },
+      ticker: { ...(state.ticker || {}), visible: false },
+      activeStudioScene: null,
+    });
+    const grid=$('#layer-grid'); if(grid) grid.innerHTML='';
+    setTimeout(() => sync.update({ activeOverlayTriggers: { replay: null }, activeOverlays: { replay: null } }), 700);
+  }, 420);
+}
+function clearOverlays(){
+  clearTimeout(lineupHideTimer); lineupHideTimer=null;
+  stopLineupShowcase();
+  sync.update({
+    activeOverlay:null,
+    activeOverlayTriggers:{
+      goal:null,card:null,substitution:null,lowerThird:null,var:null,
+      offside:null,replay:null,liveWipe:null,highlightWipe:null,
+      gridGraphic:null,penalties:null,matchday:null,referee:null,
+      fixtures:null,form:null,standings:null,lineup:false,
+      lineupShowcase:null,stats:false,
+      scoreboard:state.activeOverlayTriggers?.scoreboard!==false,
+    },
+    activeOverlays:{
+      scoreboard:state.activeOverlayTriggers?.scoreboard!==false,
+      lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:false,
+      offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,
+      lineupShowcase:null
+    },
+    activeStudioScene:null,
+    ticker:{...(state.ticker||{}),visible:false},
+    lineupView: state.lineupView || 'home'
+  });
+  const grid=$('#layer-grid'); if(grid) grid.innerHTML='';
+}
+function handleEventName(name){
+  if(['double-yellow-home','double-yellow-away','offside-home','offside-away'].includes(name)){
+    const side = name.endsWith('away') ? 'away' : 'home';
+    if(name.startsWith('double-yellow')) openRosterEventModal('card', side, 'yellow', '2nd Yellow');
+    else triggerOffside(side);
+    return;
+  }
+  if(['double-yellow','offside','replay','live-wipe','highlight-wipe','penalties','matchday','referee','fixtures','form','standings','channelbug','channel-bug'].includes(name)){
+    if(name==='channelbug'||name==='channel-bug') toggleChannelBug();
+    else triggerBroadcastOverlay(name);
+    return;
+  }
+  const [kind,side]=name.split('-');
+  if(kind==='goal') openRosterEventModal('goal',side);
+  else if(kind==='yellow') openRosterEventModal('card',side,'yellow');
+  else if(kind==='red') openRosterEventModal('card',side,'red');
+  else if(kind==='sub') openRosterEventModal('sub',side);
+  else if(kind==='var') triggerVar();
+  else if(kind==='lower') triggerLowerThird();
+}
+
+/* ============================================================
+   EXTRA TIME / PENALTIES + VISUAL CMS / GRID BUILDER
+   ============================================================ */
+function setMatchPhase(phase){
+  const next=['ET1','ET2','PENS','FT'].includes(phase)?phase:'FT';
+  const patch={period:next,clockSeconds:0,clockSec:0,clockBaseSec:0,clockBaseSeconds:0,clockStartedAt:null,clockRunning:false};
+  if(next==='PENS'){ patch.penalties=freshPenalties(); patch.activeOverlayTriggers={penalties:null}; }
+  sync.update(patch);
+}
+function freshPenalties(){
+  return {visible:false,home:[],away:[],turn:'home'};
+}
+// Legacy helper kept for callers that still ask for phase/winner from kick arrays.
+function penaltyOutcome(homeKicks,awayKicks){
+  const st=computePenaltyStatus({home:homeKicks,away:awayKicks});
+  return {phase:st.winner?'complete':(st.isSudden?'suddenDeath':'bestOf5'),winner:st.winner};
+}
+function normalizePenalties(p={}){
+  const list=(v)=>Array.isArray(v)?v.slice(0,50).map(k=>(k===true||k==='scored'||k==='goal'||k==='on')?'scored':'missed'):null;
+  let home=list(p.home), away=list(p.away);
+  const homeKicks=list(p.homeKicks), awayKicks=list(p.awayKicks);
+  // Accept the older numeric/kick-array payloads as well as the array-based board shape.
+  if(!home && !away && (homeKicks||awayKicks)){ home=homeKicks||[]; away=awayKicks||[]; }
+  const num=(v)=>Math.max(0,Math.min(50,Math.floor(Number(v)||0)));
+  if(!home && !away){ home=Array(num(p.home)).fill('scored'); away=Array(num(p.away)).fill('scored'); }
+  home=home||[]; away=away||[];
+  const turn=p.turn==='away'?'away':'home';
+  const next={...(isObj(p)?p:{}),visible:p.visible===true,home,away,turn,homeKicks:home,awayKicks:away};
+  const st=computePenaltyStatus(next);
+  return {
+    ...next,
+    homeScore:st.hScore, awayScore:st.aScore, round:st.round,
+    phase:st.winner?'complete':(st.isSudden?'suddenDeath':'bestOf5'),
+    winner:st.winner, nextSide:st.winner?null:turn,
+  };
+}
+function penaltiesState(){ return normalizePenalties(state.penalties||{}); }
+function setPenStatus(msg){ const el=$('#pen-status'); if(el) el.textContent=msg; }
+// Compatibility patch writer: legacy homeKicks/awayKicks inputs map onto the array board.
+function updatePenalties(patch){
+  const cur=penaltiesState();
+  const next={...cur};
+  if(Array.isArray(patch.home)) next.home=[...patch.home];
+  else if(Array.isArray(patch.homeKicks)) next.home=[...patch.homeKicks];
+  if(Array.isArray(patch.away)) next.away=[...patch.away];
+  else if(Array.isArray(patch.awayKicks)) next.away=[...patch.awayKicks];
+  if(patch.turn) next.turn=patch.turn==='away'?'away':'home';
+  if(patch.visible!==undefined) next.visible=!!patch.visible;
+  if(patch.round!==undefined) next.round=Math.max(1,Math.floor(Number(patch.round)||1));
+  const normalized=normalizePenalties(next);
+  const payload={penalties:normalized};
+  if(state.activeOverlayTriggers?.penalties){
+    payload.activeOverlayTriggers={penalties:{...state.activeOverlayTriggers.penalties,active:true}};
+  }
+  sync.update(payload);
+}
+// Director/Phone step buttons keep their existing data-pen-step values.
+function penaltyStep(which){
+  const v=String(which||'');
+  if(v==='reset'){
+    if(!confirm('Reset the penalty shootout? All kicks will be cleared.')) return;
+    resetPenalties(); setPenStatus('Shootout reset — home to kick first.'); return;
+  }
+  if(v==='undo'){ undoLastPenalty(); setPenStatus('Last kick removed.'); return; }
+  const side=v.startsWith('home')?'home':(v.startsWith('away')?'away':'');
+  if(!side) return;
+  const curState=penaltiesState();
+  const cur=computePenaltyStatus(curState);
+  if(cur.winner){ setPenStatus('Shootout complete — reset to start again.'); return; }
+  if(curState.turn && side !== curState.turn){ setPenStatus(`${abbrev(curState.turn)} to kick next.`); return; }
+  recordPenalty(side,v.includes('miss')?'missed':'scored');
+  const pen=penaltiesState();
+  const next=computePenaltyStatus(pen);
+  if(next.winner) setPenStatus(`${abbrev(next.winner)} wins the shootout ${next.hScore}–${next.aScore}.`);
+  else if(next.isSudden) setPenStatus(`Sudden death · round ${next.round} — ${abbrev(pen.turn)} to kick.`);
+  else setPenStatus(`Best of 5 · round ${next.round} — ${abbrev(pen.turn)} to kick.`);
+}
+function showPenaltyBoard(){
+  sync.update({
+    penalties:{...(state.penalties||{home:[],away:[],turn:'home'}),visible:true},
+    activeOverlayTriggers:{penalties:{active:true}},
+  });
+}
+function togglePenaltyBoard(){
+  const pen=state.penalties||{visible:false,home:[],away:[],turn:'home'};
+  const visible=!pen.visible;
+  const patch={penalties:{...pen,visible}};
+  if(!visible) patch.activeOverlayTriggers={penalties:null};
+  sync.update(patch);
+}
+
+/* ============================================================
+   QUICK ROSTER EVENT MODALS
+   ============================================================ */
+let rosterPicker=null;
+function rosterTile(p,i,selected,prefix){
+  const num=p.num||p.number||i+1;
+  const name=p.name||'Player';
+  return `<button class="roster-tile${selected?' selected':''}" data-roster="${prefix}-${i}" aria-pressed="${selected}"><b>#${esc(num)}${p.pos?' · '+esc(p.pos):''}</b><span>${esc(name)}</span></button>`;
+}
+function openRosterEventModal(kind,side,type='yellow',presetReason=''){
+  const overlay=document.createElement('div');
+  overlay.className='modal-backdrop';
+  const isSub=kind==='sub', isCard=kind==='card';
+  const heading=kind==='goal'?'Goal scorer':isSub?'Substitution':isCard?'Card recipient':'Player';
+  let activeSide = side === 'away' ? 'away' : 'home';
+  let cardType = type || 'yellow';
+  let reasonVal = presetReason || '';
+  let assistVal = '';
+  let customVal = '';
+  let customNumVal = '';
+  let autoSwapVal = state.autoUpdateLineup !== false;
+  const sel=new Map();
+  const subPairs=[];
+  const close=()=>{overlay.remove();rosterPicker=null;};
+
+  const render=()=>{
+    const teamLabel = state.teamNames?.[activeSide] || abbrev(activeSide);
+    const rosterColumns=`<div class="roster-cols">
+      <div><h4>Starting XI</h4><div class="roster-grid">${roster(activeSide).map((p,i)=>rosterTile(p,i,sel.has(`xi-${i}`),`xi-${i}`)).join('') || '<div class="tiny muted">No XI players yet.</div>'}</div></div>
+      <div><h4>Bench</h4><div class="roster-grid">${benchRoster(activeSide).map((p,i)=>rosterTile(p,i,sel.has(`bench-${i}`),`bench-${i}`)).join('') || '<div class="tiny muted">No bench players yet.</div>'}</div></div>
+    </div>`;
+    let extra='';
+    if(isCard) extra=`<div class="field"><label>Card</label><select id="roster-card-type"><option value="yellow"${cardType==='yellow'?' selected':''}>Yellow</option><option value="red"${cardType==='red'?' selected':''}>Red</option></select></div>
+      <div class="field"><label>Reason</label><select id="roster-card-reason"><option${reasonVal==='Foul'?' selected':''}>Foul</option><option${reasonVal==='Dissent'?' selected':''}>Dissent</option><option${reasonVal==='2nd Yellow'?' selected':''}>2nd Yellow</option><option${reasonVal==='Handball'?' selected':''}>Handball</option><option${reasonVal==='Offside'?' selected':''}>Offside</option></select></div>`;
+    else if(isSub) extra=`<div class="row" style="margin-top:10px;align-items:center;justify-content:space-between"><label class="check"><input type="checkbox" id="roster-auto-swap"${autoSwapVal?' checked':''}> Auto-swap XI &amp; Bench</label><button class="btn sm" id="roster-add-sub">+ Add another sub</button></div><div id="roster-sub-rows" class="tiny muted" style="margin-top:8px"></div>`;
+    else extra=`<div class="field"><label>Assist (optional)</label><input id="roster-assist" placeholder="Player name" value="${esc(assistVal)}"></div>`;
+
+    overlay.innerHTML=`<div class="modal roster-modal">
+      <div class="modal-head">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 style="margin:0">${esc(heading)} · ${esc(teamLabel)}</h2>
+          <div style="display:inline-flex;gap:4px;padding:3px;border:1px solid var(--line);border-radius:999px;background:rgba(0,0,0,.2)">
+            <button type="button" class="btn sm${activeSide==='home'?' primary':''}" data-roster-side="home" style="min-width:64px;padding:4px 10px">Home</button>
+            <button type="button" class="btn sm${activeSide==='away'?' primary':''}" data-roster-side="away" style="min-width:64px;padding:4px 10px">Away</button>
+          </div>
+        </div>
+        <button class="btn icon" id="roster-close">×</button>
+      </div>
+      <div class="roster-note">${isSub?'Build 1–3 substitution pairs. Pick an OUT player (XI) then an IN player (Bench), then add the row.':'Tap a player from the XI or bench. A custom name takes priority over the grid.'}</div>
+      ${rosterColumns}
+      <div class="roster-custom"><input id="roster-custom" placeholder="Or type a custom player name" value="${esc(customVal)}"><input id="roster-custom-num" placeholder="#" maxlength="3" value="${esc(customNumVal)}"></div>
+      ${extra?`<div style="margin-top:12px">${extra}</div>`:''}
+      <div class="roster-actions"><span class="tiny muted" id="roster-status">${isSub?'Select an OUT (XI) and IN (Bench).':'Tap one player to continue.'}</span><button class="btn primary" id="roster-confirm" disabled>${isSub?'Push Sub Card':'Trigger graphic'}</button></div>
+    </div>`;
+
+    bind();
+  };
+
+  const bind=()=>{
+    // Home/Away toggle (re-renders XI/Bench for chosen team without closing)
+    overlay.querySelectorAll('[data-roster-side]').forEach(btn=>{
+      btn.onclick=()=>{
+        const next = btn.dataset.rosterSide === 'away' ? 'away' : 'home';
+        if(next === activeSide) return;
+        const custom=$('#roster-custom',overlay); if(custom) customVal=custom.value;
+        const num=$('#roster-custom-num',overlay); if(num) customNumVal=num.value;
+        const assist=$('#roster-assist',overlay); if(assist) assistVal=assist.value;
+        const ctype=$('#roster-card-type',overlay); if(ctype) cardType=ctype.value;
+        const reason=$('#roster-card-reason',overlay); if(reason) reasonVal=reason.value;
+        const as=$('#roster-auto-swap',overlay); if(as) autoSwapVal=as.checked;
+        activeSide = next;
+        sel.clear(); // selections belong to the chosen team
+        render();
+      };
+    });
+
+    const tiles=$$('[data-roster]',overlay);
+    const custom=$('#roster-custom',overlay);
+    const resolve=(key)=>{
+      const [group,idx]=key.split('-');
+      const list=group==='xi'?roster(activeSide):benchRoster(activeSide);
+      return list[Number(idx)];
+    };
+    const renderSubRows=()=>{
+      const host=$('#roster-sub-rows',overlay); if(!host) return;
+      host.innerHTML = subPairs.length ? subPairs.map((p,i)=>`<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span class="pill">OUT</span> ${esc(p.out.num?('#'+p.out.num+' '):'')}${esc(p.out.name)} <span class="pill">IN</span> ${esc(p.in.num?('#'+p.in.num+' '):'')}${esc(p.in.name)} <button class="btn sm bad" data-rm-sub="${i}" style="margin-left:auto">×</button></div>`).join('') : '<span class="muted">No substitution rows added yet.</span>';
+      host.querySelectorAll('[data-rm-sub]').forEach(b=>b.onclick=()=>{ subPairs.splice(Number(b.dataset.rmSub),1); renderSubRows(); refresh(); });
+    };
+    const refresh=()=>{
+      tiles.forEach(t=>t.classList.toggle('selected', sel.has(t.dataset.roster)));
+      const confirm=$('#roster-confirm',overlay);
+      const hasCustom=!!(custom && custom.value.trim());
+      if(isSub){
+        const outKey=[...sel.keys()].find(k=>k.startsWith('xi-'));
+        const inKey=[...sel.keys()].find(k=>k.startsWith('bench-'));
+        const readyPair = !!(outKey && (inKey || hasCustom));
+        confirm.disabled = !(subPairs.length>0 || readyPair);
+        $('#roster-status',overlay).textContent = subPairs.length?`${subPairs.length} sub row(s) ready. Add another or apply.`:(readyPair?'Pair selected. Add row or apply.':'Select an OUT (XI) and IN (Bench).');
+        const addBtn=$('#roster-add-sub',overlay); if(addBtn) addBtn.disabled = !(readyPair && subPairs.length < 3);
+      } else {
+        const ready=hasCustom||sel.size>=1;
+        confirm.disabled=!ready;
+        $('#roster-status',overlay).textContent = hasCustom?'Custom player ready':(sel.size?'Player selected':'Tap one player to continue.');
+      }
+    };
+
+    tiles.forEach(t=>t.onclick=()=>{
+      const key=t.dataset.roster;
+      if(sel.has(key)) { sel.delete(key); refresh(); return; }
+      if(isSub){
+        const group=key.split('-')[0];
+        for(const k of [...sel.keys()]) if(k.startsWith(group+'-')) sel.delete(k);
+        sel.set(key, resolve(key));
+        if(custom) custom.value=''; customVal=''; const n=$('#roster-custom-num',overlay); if(n) n.value=''; customNumVal='';
+      } else {
+        sel.clear(); sel.set(key,resolve(key));
+        if(custom) custom.value=''; customVal=''; const n=$('#roster-custom-num',overlay); if(n) n.value=''; customNumVal='';
+      }
+      refresh();
+    });
+
+    if(custom) custom.addEventListener('input',()=>{ customVal=custom.value; refresh(); });
+    const numInput=$('#roster-custom-num',overlay); if(numInput) numInput.addEventListener('input',()=>{ customNumVal=numInput.value; });
+    const assistEl=$('#roster-assist',overlay); if(assistEl) assistEl.addEventListener('input',()=>{ assistVal=assistEl.value; });
+    const typeEl=$('#roster-card-type',overlay); if(typeEl) typeEl.addEventListener('change',()=>{ cardType=typeEl.value; });
+    const reasonEl2=$('#roster-card-reason',overlay); if(reasonEl2) reasonEl2.addEventListener('change',()=>{ reasonVal=reasonEl2.value; });
+    const autoSwapEl=$('#roster-auto-swap',overlay); if(autoSwapEl) autoSwapEl.addEventListener('change',()=>{ autoSwapVal=autoSwapEl.checked; });
+
+    rosterPicker={overlay,close};
+    $('#roster-close',overlay).onclick=close;
+    overlay.onclick=(e)=>{if(e.target===overlay) close();};
+
+    if(isSub){
+      renderSubRows();
+      const addBtn=$('#roster-add-sub',overlay);
+      if(addBtn) addBtn.onclick=()=>{
+        const outKey=[...sel.keys()].find(k=>k.startsWith('xi-'));
+        const inKey=[...sel.keys()].find(k=>k.startsWith('bench-'));
+        const cEl=$('#roster-custom',overlay); const nEl=$('#roster-custom-num',overlay);
+        if(!outKey || (!inKey && !(cEl && cEl.value.trim())) || subPairs.length>=3) return;
+        const ref=(p)=>({num:p.num||p.number,name:p.name,pos:p.pos||p.position});
+        const outP=resolve(outKey);
+        let inP = inKey ? resolve(inKey) : null;
+        if(!inP && cEl?.value.trim()) inP={num:nEl?.value||'',name:cEl.value.trim()};
+        if(outP && inP){
+          subPairs.push({out:ref(outP), in:ref(inP)});
+          sel.clear(); if(cEl) cEl.value=''; if(nEl) nEl.value=''; customVal=''; customNumVal='';
+          renderSubRows(); refresh();
+        }
+      };
+    }
+
+    $('#roster-confirm',overlay).onclick=()=>{
+      const customEl=$('#roster-custom',overlay);
+      const numEl=$('#roster-custom-num',overlay);
+      const customName=(customEl?.value||'').trim();
+      const numInput=(numEl?.value||'').trim();
+      const ref=(p)=>({num:p?.num||p?.number||'',name:p?.name||'',pos:p?.pos||p?.position||''});
+      const customRef=()=>({num:numInput,name:customName});
+      if(isSub){
+        const autoSwap = $('#roster-auto-swap',overlay)?.checked !== false;
+        const changes=[...subPairs];
+        const outKey=[...sel.keys()].find(k=>k.startsWith('xi-'));
+        const inKey=[...sel.keys()].find(k=>k.startsWith('bench-'));
+        if(outKey && inKey) changes.push({out:ref(resolve(outKey)), in:ref(resolve(inKey))});
+        else if(outKey && customName) changes.push({out:ref(resolve(outKey)), in:customRef()});
+        if(!changes.length) return;
+        triggerSubs(activeSide, changes.slice(0,3), autoSwap);
+      } else {
+        const picked=[...sel.values()];
+        const player=customName?customRef():(picked[0]?ref(picked[0]):null);
+        if(!player || !player.name) return;
+        if(isCard) triggerCard(activeSide,$('#roster-card-type',overlay)?.value||cardType,player,$('#roster-card-reason',overlay)?.value||reasonVal||'');
+        else triggerGoal(activeSide,player,$('#roster-assist',overlay)?.value.trim()||'');
+      }
+      close();
+    };
+
+    refresh();
+  };
+
+  render();
+  document.body.appendChild(overlay);
+}
+function closeRosterEventModal(){ if(rosterPicker) rosterPicker.close(); }
+let lineupHideTimer=null;
+function lineupViewNow(){
+  const flag=state.activeOverlayTriggers?.lineup;
+  if(isObj(flag)&&['home','away','both','compare'].includes(flag.view)) return flag.view==='compare'?'both':flag.view;
+  const ao=state.activeOverlays?.lineup;
+  if(ao==='compare') return 'both';
+  if(['home','away','both'].includes(ao)) return ao;
+  return ['home','away','both'].includes(state.lineupView)?state.lineupView:'home';
+}
+function hideLineup(force=false){
+  const flag=state.activeOverlayTriggers?.lineup;
+  stopLineupShowcase();
+  if(!flag && !force) {
+    // still ensure normalized clear
+    sync.update({activeOverlayTriggers:{lineup:false,lineupShowcase:false},activeOverlays:{lineup:null}});
+    return;
+  }
+  if(overlayExiting('lineup') && !force) {
+    clearTimeout(lineupHideTimer); lineupHideTimer=null;
+    sync.update({activeOverlayTriggers:{lineup:false,lineupShowcase:false},activeOverlays:{lineup:null}});
+    return;
+  }
+  clearTimeout(lineupHideTimer);
+  const view=lineupViewNow();
+  sync.update({lineupView:view,activeOverlayTriggers:{lineup:{exiting:true,view},lineupShowcase:false},activeOverlays:{lineup:view==='both'?'compare':view}});
+  lineupHideTimer=setTimeout(()=>{
+    lineupHideTimer=null;
+    sync.update({activeOverlayTriggers:{lineup:false,lineupShowcase:false},activeOverlays:{lineup:null}});
+  },430);
+}
+function toggleLineup(){
+  const flag=state.activeOverlayTriggers?.lineup;
+  if(flag && !overlayExiting('lineup')) hideLineup();
+  else if(flag && overlayExiting('lineup')) hideLineup(true);
+  else setLineupView(lineupViewNow());
+}
+// Replace setLineupView(view)
+function setLineupView(view) {
+  clearTimeout(lineupHideTimer);
+  lineupHideTimer = null;
+  if (view === 'hide') {
+    stopLineupShowcase();
+    hideLineup();
+    return;
+  }
+  const lineup = view === 'both' ? 'compare' : view;
+  if (state.lineupDisplayMode === 'showcase' && (view === 'home' || view === 'away')) {
+    sync.update({
+      lineupView: view,
+      activeOverlays: { lineup },
+      activeOverlayTriggers: { lineup: { active: true, view } },
+    });
+    startLineupShowcase(view);
+  } else {
+    stopLineupShowcase();
+    sync.update({
+      lineupView: view,
+      activeOverlays: { lineup },
+      activeOverlayTriggers: { lineup: { active: true, view } },
+    });
+  }
+}
+function wireLineupViewButtons(){
+  $$('[data-lineup-view]').forEach(b=>{
+    if(b.dataset.wired) return; b.dataset.wired='1';
+    b.onclick=()=>setLineupView(b.dataset.lineupView);
+  });
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape') closeRosterEventModal();});
+
+/* ============================================================
+   PAIRING MODAL
+   ============================================================ */
+async function openPairModal(){
+  let info=null;
+  try{
+    const r=await fetch('/api/network-info'); if(r.ok) info=await r.json();
+  }catch{}
+  const url=info?.urls?.mobilePhoneRemote||`http://${location.hostname==='localhost'?'192.168.1.1':location.hostname}:3000/?mode=phone`;
+  const overlay=document.createElement('div');
+  overlay.className='modal-backdrop';
+  overlay.innerHTML=`<div class="modal">
+    <div class="modal-head"><h2>📱 Instant phone pairing</h2><button class="btn icon" id="pair-close">×</button></div>
+    <div class="muted tiny">Scan with the sideline spotter's phone camera, or open the URL directly. Both devices must be on the same Wi‑Fi / hotspot.</div>
+    <div class="qr-wrap">${QR.svg(url,{ecc:'M',quiet:4,cell:6})}</div>
+    <span class="pair-url mono">${esc(url)}</span>
+    <div class="row" style="margin-top:14px"><button class="btn primary" id="pair-copy">Copy URL</button><span class="tiny muted" id="pair-status">${info?'Detected LAN address':'Using fallback address — open on laptop if unreachable'}</span></div>
+  </div>`;
+  document.body.appendChild(overlay);
+  const close=()=>overlay.remove();
+  $('#pair-close',overlay).onclick=close;
+  overlay.onclick=(e)=>{ if(e.target===overlay) close(); };
+  $('#pair-copy',overlay).onclick=async()=>{
+    try{ await navigator.clipboard.writeText(url); $('#pair-status',overlay).textContent='Copied!'; }
+    catch{ $('#pair-status',overlay).textContent='Select and copy the URL above.'; }
+  };
+}
+
+/* ============================================================
+   RENDER + WIRING
+   ============================================================ */
+function render(){
+  renderDirector();
+}
+PC.setRender(render);
+PC.setClockHook((sec, text)=>{
+  const el = $('#director-preview .mini-clock span:not(.mini-extra)');
+  if(el && el.textContent !== text) el.textContent = text;
+});
+
+async function launchObsFromUi(){
+  const btn = $('#launch-obs-btn');
+  const status = $('#server-status-text');
+  if(btn) { btn.disabled = true; btn.textContent = 'Launching OBS…'; }
+  try{
+    let result;
+    if(window.pitchcastDesktop?.launchObs){
+      result = await window.pitchcastDesktop.launchObs();
+    } else {
+      const r = await fetch('/api/launch-obs', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+      result = await r.json();
+    }
+    if(status) status.textContent = result?.ok ? 'OBS launch requested.' : (result?.error || 'Could not launch OBS.');
+  }catch(err){
+    if(status) status.textContent = 'Could not launch OBS: ' + (err?.message || err);
+  }finally{
+    if(btn) { btn.disabled = false; btn.textContent = '🚀 Launch OBS Studio'; }
+  }
+}
+
+async function copyObsUrlFromUi(){
+  const url = $('#obs-overlay-url')?.textContent?.trim() || `http://localhost:${location.port||'3000'}/?obs=1`;
+  const status = $('#server-status-text');
+  try{
+    if(window.pitchcastDesktop?.copyText) await window.pitchcastDesktop.copyText(url);
+    else if(navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
+    else {
+      const ta=document.createElement('textarea'); ta.value=url; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    if(status) status.textContent = 'OBS overlay URL copied.';
+  }catch(err){
+    if(status) status.textContent = 'Could not copy URL: ' + (err?.message || err);
+  }
+}
+
+async function refreshServerStatus(){
+  const dot = $('#server-status-dot');
+  const text = $('#server-status-text');
+  const urlEl = $('#obs-overlay-url');
+  try{
+    const r = await fetch('/healthz', {cache:'no-store'});
+    const ok = r.ok;
+    if(dot) dot.style.background = ok ? '#31d27c' : '#ff6b6b';
+    if(text) text.textContent = ok ? (window.pitchcastDesktop?.isDesktop ? 'Desktop server running locally.' : 'Server online.') : 'Server offline.';
+  }catch{
+    if(dot) dot.style.background = '#ff6b6b';
+    if(text) text.textContent = 'Server offline.';
+  }
+  if(urlEl) urlEl.textContent = `http://localhost:${location.port || '3000'}/?obs=1`;
+}
+
+function wireDirector(){
+  // Robust tab switching (delegation + direct handlers)
+  const bindTabs = () => {
+    $$('.tab[data-tab]').forEach(tab=>{
+      tab.type = 'button';
+      tab.onclick = (e)=>{ e.preventDefault(); e.stopPropagation(); setActiveTab(tab.dataset.tab); };
+    });
+  };
+  bindTabs();
+  document.addEventListener('click', (e)=>{
+    const tab = e.target?.closest?.('.tab[data-tab]');
+    if(!tab) return;
+    e.preventDefault();
+    setActiveTab(tab.dataset.tab);
+  }, true);
+  // ensure correct initial mode (match is default active)
+  setActiveTab(($('.tab.active')?.dataset.tab) || 'match');
+
+  /* ===== P2: Director Hotkeys (only in Director mode) ===== */
+  const HOTKEY_GUARD = 'input, textarea, select, [contenteditable="true"]';
+  document.addEventListener('keydown', e => {
+    const side = e.shiftKey ? 'away' : ($('#bc-side')?.value === 'away' ? 'away' : 'home');
+    const k = String(e.key || '').toLowerCase();
+    if(k === ' '){
+      e.preventDefault();
+      if(state.clockRunning){
+        const elapsed = state.clockStartedAt ? Math.floor((Date.now() - Number(state.clockStartedAt)) / 1000) : 0;
+        const base = (Number(state.clockBaseSec ?? state.clockBaseSeconds) || 0) + elapsed;
+        sync.update({ clockRunning:false, clockStartedAt:null, clockBaseSec:base, clockBaseSeconds:base, clockSec:base, clockSeconds:base });
+      } else {
+        sync.update({ clockRunning:true, clockStartedAt:Date.now(), clockBaseSec:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0, clockBaseSeconds:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0 });
+      }
+      return;
+    }
+    switch(k){
+      case 'g': e.preventDefault(); openRosterEventModal('goal', side); break; // Shift+G = Away
+      case 'y': e.preventDefault(); openRosterEventModal('card', side, 'yellow'); break; // Shift+Y = Away
+      case 'r': e.preventDefault(); openRosterEventModal('card', side, 'red'); break; // Shift+R = Away
+      case 'o': e.preventDefault(); triggerOffside(side); break; // Shift+O = Away
+      case 'w': e.preventDefault(); sync.trigger({type:'replay',overlay:'replay',label: state.channelName || 'LIVE', duration:1400}); break;
+      case 'c': e.preventDefault(); wipeAndClearOverlays(); break;
+      case '1': e.preventDefault(); setLineupView('home'); break;
+      case '2': e.preventDefault(); setLineupView('away'); break;
+      case '3': e.preventDefault(); setLineupView('both'); break;
+    }
+  });
+
+  // Mini 16:9 Preview Monitor (Director only)
+  const preCard = $('#mini-preview-card');
+  const preBackdrop = preCard?.querySelector('.mini-preview-backdrop');
+  const preToggle = $('#mini-preview-toggle');
+  const preBtn = $('#mini-preview-hide');
+  const preFrame = $('#mini-obs-preview');
+  const updateMiniPreviewScale = () => {
+    if(!preBackdrop || !preFrame) return;
+    const scale = preBackdrop.clientWidth / 1920;
+    if(scale > 0) preFrame.style.transform = `scale(${scale})`;
+  };
+  const setPreviewVisible = (show) => {
+    if(!preBackdrop) return;
+    preBackdrop.classList.toggle('show', !!show);
+    if(preToggle) preToggle.checked = !!show;
+    if(preBtn) preBtn.textContent = show ? 'Hide Preview' : 'Show Preview';
+    if(show) updateMiniPreviewScale();
+  };
+  if(preCard){
+    setPreviewVisible(true);
+    preToggle?.addEventListener('change', e => setPreviewVisible(e.target.checked));
+    preBtn?.addEventListener('click', () => setPreviewVisible(!preBackdrop?.classList.contains('show')));
+    window.addEventListener('resize', updateMiniPreviewScale);
+    setTimeout(updateMiniPreviewScale, 0);
+  }
+
+  $('#open-pair')?.addEventListener('click',openPairModal);
+  const obsBtn=$('#obs-open'); if(obsBtn) obsBtn.onclick=()=>window.open('/?obs=1','pitchcast-obs');
+  $('#launch-obs-btn')?.addEventListener('click',launchObsFromUi);
+  $('#copy-obs-url-btn')?.addEventListener('click',copyObsUrlFromUi);
+  refreshServerStatus();
+  setInterval(refreshServerStatus, 5000);
+
+  $$('[data-team]').forEach(el=>el.addEventListener('change',()=>{
+    const side=el.dataset.team,key=el.dataset.key;
+    if(key==='teamNames'){
+      const name=String(el.value||'');
+      sync.update({teamNames:{[side]:name}, [side]:{name}});
+    } else if(key==='abbreviations'){
+      const abbr=String(el.value||'').toUpperCase().slice(0,3);
+      el.value=abbr;
+      sync.update({abbreviations:{[side]:abbr}, [side]:{abbr}});
+    } else if(key==='primary'||key==='secondary'){
+      const colorKey = key==='primary' ? 'primaryColor' : 'secondaryColor';
+      sync.update({kitColors:{[side]:{[key]:el.value}}, [side]:{[colorKey]:el.value}});
+    } else if(key==='logo'){
+      sync.update({logos:{[side]:el.value}, [side]:{logoUrl:el.value}});
+    }
+  }));
+  $('#score-home')?.addEventListener('change',e=>sync.update({scores:{home:Math.max(0,Number(e.target.value)||0)}}));
+  $('#score-away')?.addEventListener('change',e=>sync.update({scores:{away:Math.max(0,Number(e.target.value)||0)}}));
+  $('#clock')?.addEventListener('change',e=>{
+    const val=Math.max(0,Number(e.target.value)||0);
+    sync.update({clockSeconds:val,clockSec:val,clockBaseSec:val,clockBaseSeconds:val,clockStartedAt:state.clockRunning?Date.now():null});
+  });
+  $('#stoppage')?.addEventListener('change',e=>sync.update({stoppageTime:Math.max(0,Number(e.target.value)||0)}));
+  $('#period')?.addEventListener('change',e=>sync.update({period:e.target.value}));
+  $('#clock-toggle')?.addEventListener('click',()=>{
+    if(state.clockRunning){
+      const elapsed = state.clockStartedAt ? Math.floor((Date.now() - Number(state.clockStartedAt)) / 1000) : 0;
+      const base = (Number(state.clockBaseSec ?? state.clockBaseSeconds) || 0) + elapsed;
+      sync.update({ clockRunning:false, clockStartedAt:null, clockBaseSec:base, clockBaseSeconds:base, clockSec:base, clockSeconds:base });
+    } else {
+      sync.update({ clockRunning:true, clockStartedAt:Date.now(), clockBaseSec:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0, clockBaseSeconds:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0 });
+    }
+  });
+  $('#clock-reset')?.addEventListener('click',()=>{
+    if(!confirm('Reset the match clock to 00:00? This affects the live broadcast.')) return;
+    const val=0;
+    sync.update({clockSeconds:val,clockSec:val,clockBaseSec:val,clockBaseSeconds:val,clockStartedAt:state.clockRunning?Date.now():null,clockRunning:false});
+  });
+  $('#scorebug-toggle')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
+  $('#toggle-scorebug')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
+
+  /* Extra time / penalties */
+  $$('[data-match-phase]').forEach(b=>b.onclick=()=>setMatchPhase(b.dataset.matchPhase));
+  $$('[data-pen-step]').forEach(b=>b.onclick=()=>penaltyStep(b.dataset.penStep));
+  $('#penalty-show')?.addEventListener('click',togglePenaltyBoard);
+  [['pen-home','home'],['pen-away','away'],['pen-round','round']].forEach(([id,key])=>{
+    $('#'+id)?.addEventListener('change',e=>{
+      const value=Math.max(0,Math.floor(Number(e.target.value)||0));
+      if(key==='round'){ updatePenalties({round:Math.max(1,value)}); return; }
+      const cur=penaltiesState();
+      const kicks={homeKicks:cur.homeKicks,awayKicks:cur.awayKicks};
+      kicks[key==='home'?'homeKicks':'awayKicks']=Array(Math.min(12,value)).fill('scored');
+      updatePenalties(kicks);
+    });
+  });
+
+  const setAddedTime = (val)=>sync.update({addedTime:Math.max(0, Math.min(20, Math.floor(Number(val)||0)))});
+  $('#added-time-set')?.addEventListener('click',()=>setAddedTime($('#added-time-input')?.value));
+  $('#added-time-clear')?.addEventListener('click',()=>{ setAddedTime(0); const i=$('#added-time-input'); if(i) i.value='0'; });
+  $('#added-time-input')?.addEventListener('change',e=>setAddedTime(e.target.value));
+  const syncAgg = ()=>sync.update({aggregate:{
+    enabled: !!$('#agg-enabled')?.checked,
+    home: Math.max(0, Math.floor(Number($('#agg-home')?.value)||0)),
+    away: Math.max(0, Math.floor(Number($('#agg-away')?.value)||0)),
+  }});
+  $('#agg-enabled')?.addEventListener('change',syncAgg);
+  $('#agg-home')?.addEventListener('change',syncAgg);
+  $('#agg-away')?.addEventListener('change',syncAgg);
+
+  const showVar = (status, title, sub='')=>sync.trigger({type:'var',overlay:'var',active:true,status,title,sub,duration:5000});
+  $('#var-check')?.addEventListener('click',()=>showVar('check','CHECKING PLAY','VAR reviewing the play'));
+  $('#var-goal')?.addEventListener('click',()=>showVar('goal','GOAL CONFIRMED','Decision: goal stands'));
+  $('#var-no-goal')?.addEventListener('click',()=>showVar('no-goal','GOAL DISALLOWED','Decision: no goal'));
+  $('#var-no-penalty')?.addEventListener('click',()=>showVar('no-penalty','NO PENALTY','Decision overturned'));
+  $('#var-hide')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{var:null},activeOverlays:{var:null}}));
+
+  $('#btn-reset-new-match')?.addEventListener('click',()=>{
+    if(!confirm('Reset for a new match? This clears score, clock, added time, red cards, event log, penalties, stats, and active overlays. Team names/logos/theme/ticker/presets/standings will be kept.')) return;
+    clearTimeout(lineupHideTimer); lineupHideTimer=null;
+    stopLineupShowcase();
+    sync.update({
+      scores:{home:0,away:0},
+      clockSeconds:0, clockSec:0, clockBaseSec:0, clockBaseSeconds:0, clockStartedAt:null, clockRunning:false,
+      period:'PRE', stoppageTime:0, addedTime:0,
+      redCards:{home:0,away:0},
+      eventLog:[],
+      penalties:freshPenalties(),
+      stats:{possession:{home:50,away:50},shots:{home:0,away:0},shotsOnTarget:{home:0,away:0},corners:{home:0,away:0},fouls:{home:0,away:0},offsides:{home:0,away:0},yellowCards:{home:0,away:0},redCards:{home:0,away:0},saves:{home:0,away:0}},
+      activeOverlay:null,
+      activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,matchday:null,referee:null,fixtures:null,form:null,standings:null,lineup:false,lineupShowcase:false,stats:false,scoreboard:state.activeOverlayTriggers?.scoreboard!==false,channelBug:state.activeOverlayTriggers?.channelBug!==false},
+      activeOverlays:{scoreboard:state.activeOverlayTriggers?.scoreboard!==false,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:!!state.ticker?.visible,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null},
+    });
+    toast('New match reset complete. Theme, logos, ticker, presets and standings kept.');
+  });
+
+  $$('[data-event]').forEach(b=>b.onclick=()=>handleEventName(b.dataset.event));
+  $$('[data-broadcast-trigger]').forEach(b=>b.onclick=()=>triggerBroadcastOverlay(b.dataset.broadcastTrigger));
+  $('#toggle-channel-bug')?.addEventListener('click',toggleChannelBug);
+  wireLineupViewButtons();
+  wireLineupBuilder();
+  $('#standings-add')?.addEventListener('click',()=>{
+    const rows=standingsRows();
+    rows.push({team:'New Club',p:'0',gd:'0',pts:'0'});
+    commitStandings(rows);
+  });
+  $('#standings-editor')?.addEventListener('click',(e)=>{
+    const b=e.target.closest?.('[data-standings-remove]'); if(!b) return;
+    const rows=standingsRows(); rows.splice(Number(b.dataset.standingsRemove),1); commitStandings(rows);
+  });
+  $('#standings-editor')?.addEventListener('change',(e)=>{
+    const el=e.target.closest?.('[data-standings-row][data-standings-key]'); if(!el) return;
+    const rows=standingsRows(); const row=rows[Number(el.dataset.standingsRow)]; if(!row) return;
+    row[el.dataset.standingsKey]=el.value; commitStandings(rows);
+  });
+  $('#clear-overlays')?.addEventListener('click',wipeAndClearOverlays);
+  $('#clear-side')?.addEventListener('click',wipeAndClearOverlays);
+  $('#event-undo-btn')?.addEventListener('click',undoLastEvent);
+  $('#event-log-clear-btn')?.addEventListener('click',clearEventLog);
+  $('#btn-export-json')?.addEventListener('click',exportMatchJson);
+  $('#btn-import-json')?.addEventListener('click',()=>$('#import-json-file')?.click());
+  $('#import-json-file')?.addEventListener('change',e=>{ importMatchJson(e.target.files?.[0]); e.target.value=''; });
+
+  $('#formation-home')?.addEventListener('change',e=>sync.update({home:{formation:e.target.value},formation:{home:e.target.value},lineupFormation:{home:e.target.value}}));
+  $('#formation-away')?.addEventListener('change',e=>sync.update({away:{formation:e.target.value},formation:{away:e.target.value},lineupFormation:{away:e.target.value}}));
+  $$('[data-add-player]').forEach(btn=>btn.onclick=()=>{
+    const side=btn.dataset.addPlayer;
+    const xi=roster(side); xi.push({id:'xi_'+Date.now()+Math.random(),num:'',name:'',pos:'CM',x:50,y:46,captain:false,yellow:0,red:0});
+    commitRoster(side, xi, benchRoster(side));
+  });
+  $$('[data-add-bench]').forEach(btn=>btn.onclick=()=>{
+    const side=btn.dataset.addBench;
+    const b=benchRoster(side); b.push({id:'bench_'+Date.now()+Math.random(),num:'',name:'',pos:'CM',x:50,y:50,captain:false,yellow:0,red:0});
+    commitRoster(side, roster(side), b);
+  });
+  document.addEventListener('change',e=>{
+    const t=e.target;
+    if(t.dataset?.player){
+      const side=t.dataset.player,index=Number(t.dataset.index),key=t.dataset.key;
+      const xi=roster(side).map(p=>({...p}));
+      if(xi[index]){ xi[index][key]=t.value; commitRoster(side, xi, benchRoster(side)); }
+      return;
+    }
+    if(t.dataset?.benchPlayer){
+      const side=t.dataset.benchPlayer,index=Number(t.dataset.index),key=t.dataset.key;
+      const bench=benchRoster(side).map(p=>({...p}));
+      if(bench[index]){ bench[index][key]=t.value; commitRoster(side, roster(side), bench); }
+    }
+  });
+  document.addEventListener('click',e=>{
+    // Preset Trigger/Delete are handled only by the #preset-list delegated
+    // listener below; handling them here too made each click fire twice.
+    const cap=e.target.closest?.('[data-captain]'); if(cap){
+      const side=cap.dataset.captain, idx=Number(cap.dataset.index);
+      const xi=roster(side).map((p,i)=>({...p,captain:i===idx?!p.captain:false}));
+      commitRoster(side, xi, benchRoster(side));
+      return;
+    }
+    const b=e.target.closest?.('[data-remove-player]'); if(b){
+      const side=b.dataset.removePlayer,index=Number(b.dataset.index);
+      const xi=roster(side).filter((_,i)=>i!==index);
+      commitRoster(side, xi, benchRoster(side));
+      return;
+    }
+    const rb=e.target.closest?.('[data-remove-bench]'); if(rb){
+      const side=rb.dataset.removeBench,index=Number(rb.dataset.index);
+      const bench=benchRoster(side).filter((_,i)=>i!==index);
+      commitRoster(side, roster(side), bench);
+    }
+  });
+  $('#toggle-lineup')?.addEventListener('click',toggleLineup);
+  $('#toggle-lineup-side')?.addEventListener('click',toggleLineup);
+  $('#auto-update-lineup')?.addEventListener('change',e=>sync.update({autoUpdateLineup:e.target.checked}));
+  $('#auto-stats-goal')?.addEventListener('change',e=>sync.update({autoStatsOnGoal:e.target.checked}));
+  $('#lineup-card-style')?.addEventListener('change',e=>sync.update({lineupCardStyle:e.target.value==='jerseys'?'jerseys':'cards'}));
+  $('#lineup-display-mode')?.addEventListener('change',e=>{
+    const next=e.target.value==='showcase'?'showcase':'wave';
+    sync.update({lineupDisplayMode:next});
+    const liveView=lineupViewResolved();
+    if(liveView && liveView!=='both'){
+      if(next==='showcase') startLineupShowcase(liveView);
+      else stopLineupShowcase();
+    }
+  });
+  $$('[data-lineup-style]').forEach(btn=>{
+    btn.onclick=()=>{
+      const next = btn.dataset.lineupStyle === 'showcase' ? 'showcase' : 'wave';
+      sync.update({ lineupDisplayMode: next });
+      const liveView = lineupViewResolved();
+      if(liveView && liveView !== 'both'){
+        if(next === 'showcase') startLineupShowcase(liveView);
+        else stopLineupShowcase();
+      }
+    };
+  });
+  ['home','away'].forEach(side=>{
+    $('#kit-pattern-'+side)?.addEventListener('change',e=>sync.update({kitPattern:{[side]:e.target.value},[side]:{kitPattern:e.target.value}}));
+    $('#manager-'+side)?.addEventListener('change',e=>sync.update({manager:{[side]:e.target.value},[side]:{manager:e.target.value}}));
+    $('#goal-stinger-'+side)?.addEventListener('change',e=>sync.update({eventAssets:{goalStinger:{[side]:e.target.value}}}));
+  });
+  $('#refresh-assets')?.addEventListener('click',refreshAssetUrls);
+  refreshAssetUrls();
+
+  /* Assets & Custom Overlays tab */
+  $('#asset-upload')?.addEventListener('click',uploadSelectedAsset);
+  $('#refresh-assets-tab')?.addEventListener('click',refreshAssetUrls);
+  $('#ticker-show')?.addEventListener('click',()=>{
+    const ticker={
+      visible:true,
+      scroll:$('#ticker-scroll-chk')?.checked !== false,
+      row1:$('#ticker-row1')?.value??state.ticker?.row1??'',
+      row2:$('#ticker-row2')?.value??state.ticker?.row2??'',
+      row3:$('#ticker-row3')?.value??state.ticker?.row3??'',
+    };
+    sync.update({ticker,activeOverlays:{ticker:true}});
+  });
+  $('#ticker-scroll-chk')?.addEventListener('change',(e)=>{
+    sync.update({ticker:{scroll:e.target.checked}});
+  });
+
+  /* SFX stingers */
+  const syncSfx = (patch)=>sync.update({sfx:{...(state.sfx||{}),...patch}});
+  $('#sfx-enabled')?.addEventListener('change',e=>syncSfx({enabled:e.target.checked}));
+  $('#sfx-volume')?.addEventListener('input',e=>{ const v=$('#sfx-volume-val'); if(v) v.textContent=`${e.target.value}%`; });
+  $('#sfx-volume')?.addEventListener('change',e=>syncSfx({volume:Math.max(0,Math.min(1,Number(e.target.value||65)/100))}));
+  $('#sfx-goal-url')?.addEventListener('change',e=>syncSfx({goalUrl:e.target.value.trim()}));
+  $('#sfx-card-url')?.addEventListener('change',e=>syncSfx({cardUrl:e.target.value.trim()}));
+  $('#sfx-whistle-url')?.addEventListener('change',e=>syncSfx({whistleUrl:e.target.value.trim()}));
+  $('#sfx-wipe-url')?.addEventListener('change',e=>syncSfx({wipeUrl:e.target.value.trim()}));
+  let _sfxCtx = null;
+  const testSfx=(kind)=>{
+    const sfx = state.sfx || {};
+    const vol = Math.max(0, Math.min(1, Number(sfx.volume ?? 0.65)));
+    const urlMap = { goal: sfx.goalUrl, card: sfx.cardUrl, yellow: sfx.cardUrl, whistle: sfx.whistleUrl, wipe: sfx.wipeUrl };
+    const url = String(urlMap[kind]||'').trim();
+    if(url){ try{ const a=new Audio(url); a.volume=vol; a.play().catch(()=>{});}catch{} return; }
+    // synth preview (director-side)
+    const Ctx = window.AudioContext || window.webkitAudioContext; if(!Ctx) return;
+    const ctx = _sfxCtx || (_sfxCtx = new Ctx());
+    try{ if(ctx.state==='suspended') ctx.resume().catch(()=>{}); }catch{}
+    const now=ctx.currentTime;
+    const beep=(freq,start,dur,type='sine',g=1)=>{ const o=ctx.createOscillator(); const gg=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(freq,now+start); gg.gain.setValueAtTime(0.0001,now+start); gg.gain.exponentialRampToValueAtTime(Math.max(0.001,vol*g),now+start+0.01); gg.gain.exponentialRampToValueAtTime(0.0001,now+start+dur); o.connect(gg); gg.connect(ctx.destination); o.start(now+start); o.stop(now+start+dur+0.02); };
+    const noiseBurst=(start,dur,g=0.5)=>{ const bufferSize=Math.floor(ctx.sampleRate*dur); const buffer=ctx.createBuffer(1,bufferSize,ctx.sampleRate); const data=buffer.getChannelData(0); for(let i=0;i<bufferSize;i++) data[i]=(Math.random()*2-1)*(1-i/bufferSize); const src=ctx.createBufferSource(); src.buffer=buffer; const gg=ctx.createGain(); gg.gain.setValueAtTime(Math.max(0.001,vol*g),now+start); gg.gain.exponentialRampToValueAtTime(0.0001,now+start+dur); src.connect(gg); gg.connect(ctx.destination); src.start(now+start); };
+    if(kind==='goal'){ beep(523.25,0,0.35,'sine',0.9); beep(659.25,0.08,0.35,'sine',0.8); beep(783.99,0.16,0.45,'sine',0.9); beep(1046.5,0.28,0.55,'sine',0.6); }
+    else if(kind==='wipe'){ noiseBurst(0,0.28,0.45); beep(220,0,0.18,'sawtooth',0.25); beep(440,0.04,0.12,'triangle',0.2); }
+    else { beep(1800,0,0.12,'sine',0.35); beep(2200,0.12,0.18,'sine',0.35); beep(1800,0.34,0.2,'sine',0.3); }
+  };
+  $('#sfx-test-goal')?.addEventListener('click',()=>testSfx('goal'));
+  $('#sfx-test-card')?.addEventListener('click',()=>testSfx('card'));
+  $('#sfx-test-whistle')?.addEventListener('click',()=>testSfx('whistle'));
+  $('#sfx-test-wipe')?.addEventListener('click',()=>testSfx('wipe'));
+  $('#ticker-hide')?.addEventListener('click',()=>{
+    sync.update({ticker:{...(state.ticker||{}),visible:false},activeOverlays:{ticker:false}});
+  });
+  ['ticker-row1','ticker-row2','ticker-row3'].forEach(id=>{
+    $('#'+id)?.addEventListener('change',e=>{
+      const key=id==='ticker-row1'?'row1':id==='ticker-row2'?'row2':'row3';
+      sync.update({ticker:{[key]:e.target.value}});
+    });
+  });
+  $('#asset-library')?.addEventListener('click',e=>{
+    const b=e.target.closest?.('[data-asset-assign]'); if(!b) return;
+    assignAssetUrl(b.dataset.assetAssign,b.dataset.assetUrl);
+    const s=$('#asset-upload-status'); if(s) s.textContent='Asset assigned from the library.';
+  });
+  [['#asset-home-logo','homeLogo'],['#asset-away-logo','awayLogo'],['#asset-goal-home','goalHome'],['#asset-goal-away','goalAway'],['#asset-sponsor-url','sponsorBug'],['#asset-competition-logo','competitionLogo']].forEach(([sel,kind])=>{
+    $(sel)?.addEventListener('change',e=>assignAssetUrl(kind,e.target.value.trim()));
+  });
+  $('#sponsor-bug-position')?.addEventListener('change',e=>sync.update({eventAssets:{sponsorBug:{position:e.target.value}},assetsConfig:{sponsorPosition:e.target.value}}));
+  const sbScaleEl=$('#sponsor-bug-scale');
+  sbScaleEl?.addEventListener('input',e=>{ const v=$('#sponsor-bug-scale-val'); if(v) v.textContent=`${e.target.value}%`; });
+  sbScaleEl?.addEventListener('change',e=>sync.update({eventAssets:{sponsorBug:{scale:Number(e.target.value)||100}},assetsConfig:{sponsorScale:Number(e.target.value)||100}}));
+  $('#sponsor-bug-toggle')?.addEventListener('click',()=>{ const vis=!sponsorBugConfig().visible; sync.update({eventAssets:{sponsorBug:{visible:vis}},assetsConfig:{sponsorVisible:vis}}); });
+  $('#preset-save')?.addEventListener('click',savePresetFromForm);
+  $('#preset-clear-form')?.addEventListener('click',()=>{
+    ['#preset-name','#preset-tag','#preset-title','#preset-sub','#preset-logo','#preset-venue','#preset-kickoff'].forEach(sel=>{const el=$(sel); if(el) el.value='';});
+    const v=$('#preset-variant'); if(v) v.value='lower-third';
+    const d=$('#preset-duration'); if(d) d.value='7';
+    const h=$('#preset-hold'); if(h) h.checked=false;
+    const s=$('#preset-status'); if(s) s.textContent='Form cleared. Presets sync to every device and survive server restarts.';
+  });
+  $('#preset-list')?.addEventListener('click',e=>{
+    const trig=e.target.closest?.('[data-trigger-preset]');
+    if(trig){ triggerCustomOverlayById(trig.dataset.triggerPreset); return; }
+    const del=e.target.closest?.('[data-delete-preset]');
+    if(del) deleteCustomOverlay(del.dataset.deletePreset);
+  });
+  const toggleStats=()=>sync.update({activeOverlayTriggers:{stats:!state.activeOverlayTriggers?.stats}});
+  $('#toggle-stats')?.addEventListener('click',toggleStats);
+  $('#toggle-stats-side')?.addEventListener('click',toggleStats);
+
+  $$('[data-stat]').forEach(el=>el.addEventListener('change',()=>{
+    const key=el.dataset.stat; const side=el.dataset.side;
+    let val = Number(el.value)||0;
+    if(key==='possession'){
+      val = Math.max(0, Math.min(100, val));
+      const other = side==='home' ? 'away' : 'home';
+      sync.update({stats:{possession:{[side]:val,[other]:Math.max(0,100-val)}}});
+      return;
+    }
+    sync.update({stats:{[key]:{[side]:val}}});
+  }));
+  $$('.skin-btn').forEach(b=>b.onclick=()=>sync.update({activeTheme:b.dataset.skin}));
+  [['skin-bg','bg'],['skin-fg','fg'],['skin-accent','accent'],['skin-accent2','accent2']].forEach(([id,key])=>{
+    $('#'+id)?.addEventListener('change',e=>sync.update({activeTheme:'custom',skin:{[key]:e.target.value}}));
+  });
+  $('#skin-corner')?.addEventListener('change',e=>sync.update({activeTheme:'custom',skin:{corner:e.target.value}}));
+  $('#skin-motion')?.addEventListener('change',e=>sync.update({activeTheme:'custom',skin:{motion:e.target.value}}));
+
+  loadNetworkInfo();
+}
+/* ============================================================
+   DIRECTOR-ONLY VISUAL LINEUP GRID BUILDER (NEVER IN OBS)
+   ============================================================ */
+let lbActiveSide = 'home';
+let lbIsDragging = false;
+
+function renderLineupBuilder() {
+  // WS/clock updates call renderDirector() constantly. Never destroy the node
+  // that currently owns the pointer capture mid-drag (causes snap-back).
+  if (lbIsDragging) return;
+  const host = $('#lb-nodes');
+  if (!host) return;
+  const players = resolveLineupPositions(roster(lbActiveSide));
+  host.innerHTML = players.map((p, i) => `
+    <div class="lb-node" data-lb-idx="${i}" style="left:${p.x}%;top:${p.y}%">
+      <b>${esc(p.num || i + 1)}</b>
+      <small>${esc(p.pos || 'XI')}</small>
+      <span>${esc(p.name || 'Player')}</span>
+    </div>`).join('');
+  $('#lb-side-home')?.classList.toggle('active', lbActiveSide === 'home');
+  $('#lb-side-away')?.classList.toggle('active', lbActiveSide === 'away');
+}
+
+function wireLineupBuilder() {
+  const pitch = $('#lb-pitch');
+  const nodesHost = $('#lb-nodes');
+  if (!pitch || !nodesHost) return;
+
+  $('#lb-side-home')?.addEventListener('click', () => { lbActiveSide = 'home'; renderLineupBuilder(); });
+  $('#lb-side-away')?.addEventListener('click', () => { lbActiveSide = 'away'; renderLineupBuilder(); });
+
+  $('#lb-show-grid')?.addEventListener('change', (e) => {
+    pitch.classList.toggle('show-grid', e.target.checked);
+  });
+
+  $('#lb-reset-auto')?.addEventListener('click', () => {
+    const team = state[lbActiveSide] ? { ...state[lbActiveSide] } : null;
+    if (!team || !Array.isArray(team.xi)) return;
+    team.xi = team.xi.map(({ customX, customY, ...rest }) => rest);
+    sync.update({ [lbActiveSide]: team });
+    renderLineupBuilder();
+  });
+
+  let dragIdx = null;
+  const snapVal = (v) => ($('#lb-snap-grid')?.checked ? Math.round(v / 2) * 2 : Math.round(v * 10) / 10);
+
+  nodesHost.addEventListener('pointerdown', (e) => {
+    const node = e.target.closest('.lb-node');
+    if (!node) return;
+    lbIsDragging = true;
+    dragIdx = Number(node.dataset.lbIdx);
+    e.preventDefault();
+    node.setPointerCapture(e.pointerId);
+  });
+
+  nodesHost.addEventListener('pointermove', (e) => {
+    if (dragIdx === null) return;
+    const node = nodesHost.querySelector(`[data-lb-idx="${dragIdx}"]`);
+    if (!node) return;
+    const rect = pitch.getBoundingClientRect();
+    let x = ((e.clientX - rect.left) / rect.width) * 100;
+    let y = ((e.clientY - rect.top) / rect.height) * 100;
+    x = Math.max(8, Math.min(92, snapVal(x)));
+    y = Math.max(10, Math.min(92, snapVal(y)));
+    node.style.left = `${x}%`;
+    node.style.top = `${y}%`;
+    node.dataset.x = x;
+    node.dataset.y = y;
+  });
+
+  const endDrag = () => {
+    if (dragIdx === null) { lbIsDragging = false; return; }
+    const node = nodesHost.querySelector(`[data-lb-idx="${dragIdx}"]`);
+    if (node && node.dataset.x !== undefined) {
+      const x = Number(node.dataset.x);
+      const y = Number(node.dataset.y);
+      const team = state[lbActiveSide] ? { ...state[lbActiveSide] } : null;
+      if (team && Array.isArray(team.xi) && team.xi[dragIdx]) {
+        team.xi = team.xi.map((p, i) => i === dragIdx ? { ...p, customX: x, customY: y } : p);
+        sync.update({ [lbActiveSide]: team });
+      }
+    }
+    dragIdx = null;
+    // Commit first, then re-enable rendering so the freshly-synced state paints.
+    lbIsDragging = false;
+  };
+
+  nodesHost.addEventListener('pointerup', endDrag);
+  nodesHost.addEventListener('pointercancel', endDrag);
+}
+
+/* ============================================================
+   ASSETS & CUSTOM OVERLAYS (Director tab + OBS sponsor bug)
+   ============================================================ */
+let assetLibrary=[];
+function customOverlays(){ return Array.isArray(state.customOverlays)?state.customOverlays:[]; }
+function presetVariantLabel(v){
+  return {'lower-third':'Custom Lower-Third','title-card':'Match Title / Scoreboard Intro','full-time':'Full-Time Summary'}[v]||'Custom Lower-Third';
+}
+function makePresetId(){
+  return `preset-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;
+}
+function assignAssetUrl(kind,url){
+  const value=String(url||'');
+  if(kind==='homeLogo') { sync.update({logos:{home:value},home:{logoUrl:value}}); return; }
+  if(kind==='awayLogo') { sync.update({logos:{away:value},away:{logoUrl:value}}); return; }
+  if(kind==='goalHome') sync.update({eventAssets:{goalStinger:{home:value}},assetsConfig:{goalStingerUrl:value}});
+  else if(kind==='goalAway') sync.update({eventAssets:{goalStinger:{away:value}}});
+  else if(kind==='sponsorBug') sync.update({eventAssets:{sponsorBug:{url:value,visible:!!value}},assetsConfig:{sponsorBugUrl:value,sponsorVisible:!!value,sponsorPosition:state.assetsConfig?.sponsorPosition||state.eventAssets?.sponsorBug?.position||'top-right',sponsorScale:state.assetsConfig?.sponsorScale||state.eventAssets?.sponsorBug?.scale||100}});
+  else if(kind==='competitionLogo'){
+    sync.update({eventAssets:{competitionLogo:value},assetsConfig:{channelLogoUrl:value}});
+    const logoInput=$('#preset-logo'); if(logoInput) logoInput.value=value;
+  }
+}
+function assetUrlOf(a){
+  return a?.url||`/assets/${encodeURIComponent(a?.filename||a?.id||a?.name||'')}`;
+}
+function renderAssetLibrary(){
+  const box=$('#asset-library'); if(!box) return;
+  if(!assetLibrary.length){
+    box.innerHTML=`<div class="tiny muted">No assets uploaded yet. Upload a crest, sponsor bug or transparent animation above.</div>`;
+    return;
+  }
+  box.innerHTML=assetLibrary.map(a=>{
+    const url=assetUrlOf(a), name=a.name||a.id||url, type=String(a.type||'');
+    const isVideo=/\.(webm|mp4)(?:\?|$)/i.test(url)||type.startsWith('video/');
+    const isImage=/\.(png|jpe?g|svg|gif|webp)(?:\?|$)/i.test(url)||type.startsWith('image/');
+    const thumb=isVideo
+      ? `<video src="${esc(url)}" autoplay muted loop playsinline preload="metadata"></video>`
+      : isImage?`<img src="${esc(url)}" alt="" loading="lazy">`:`<div class="asset-thumb-icon">📁</div>`;
+    const btn=(action,label)=>`<button class="btn sm" data-asset-assign="${action}" data-asset-url="${esc(url)}">${label}</button>`;
+    return `<div class="asset-item"><div class="asset-thumb">${thumb}</div><div class="asset-name" title="${esc(name)}">${esc(name)}</div><div class="asset-actions">${btn('homeLogo','Home logo')}${btn('awayLogo','Away logo')}${btn('goalHome','Goal H')}${btn('goalAway','Goal A')}${btn('sponsorBug','Sponsor')}${btn('competitionLogo','Comp logo')}</div></div>`;
+  }).join('');
+}
+function renderPresetList(){
+  const box=$('#preset-list'); if(!box) return;
+  const list=customOverlays();
+  box.innerHTML=list.length?list.map(p=>{
+    const label=presetVariantLabel(p.variant);
+    const name=String(p.name||p.title||'Custom overlay').trim();
+    const title=String(p.title||'').trim();
+    const showTitle=title && title.toLowerCase()!==name.toLowerCase();
+    const typeClass=p.variant==='full-time'?'full-time':(p.variant==='title-card'?'title-card':'');
+    return `<div class="preset-item">
+      <div class="preset-copy">
+        <div class="preset-meta"><span class="preset-type ${typeClass}">${esc(label)}</span>${showTitle?`<span class="preset-title">${esc(title)}</span>`:''}</div>
+        <strong>${esc(name)}</strong>
+        ${p.sub?`<small>${esc(p.sub)}</small>`:''}
+      </div>
+      <div class="preset-actions">
+        <button class="btn sm primary" data-trigger-preset="${esc(p.id)}">▶ Trigger</button>
+        <button class="btn sm bad icon-btn" data-delete-preset="${esc(p.id)}" title="Delete preset" aria-label="Delete preset">×</button>
+      </div>
+    </div>`;
+  }).join(''):`<div class="tiny muted">No saved presets yet. Build one above and press “Save preset”.</div>`;
+}
+function savePresetFromForm(){
+  const status=$('#preset-status');
+  const val=(sel)=>{const el=$(sel); return el?el.value.trim():'';};
+  const variant=['lower-third','title-card','full-time'].includes(val('#preset-variant'))?val('#preset-variant'):'lower-third';
+  const preset={
+    id:makePresetId(),
+    name:val('#preset-name'),
+    variant,
+    tag:val('#preset-tag'),
+    title:val('#preset-title'),
+    sub:val('#preset-sub'),
+    logoUrl:val('#preset-logo'),
+    venue:val('#preset-venue'),
+    kickoff:val('#preset-kickoff'),
+    duration:Math.max(1000,Math.min(60000,(Number(val('#preset-duration'))||7)*1000)),
+    hold:!!$('#preset-hold')?.checked,
+  };
+  if(!preset.name) preset.name=preset.title||preset.tag||'Custom overlay';
+  if(!preset.title&&!preset.sub&&!preset.tag){ if(status) status.textContent='Add a title, subtitle or tag before saving.'; return; }
+  sync.update({customOverlays:[...customOverlays(),preset]});
+  if(status) status.textContent=`Saved “${preset.name}” — trigger it with one click below.`;
+}
+function deleteCustomOverlay(id){
+  sync.update({customOverlays:customOverlays().filter(p=>p.id!==id)});
+}
+function triggerCustomOverlay(preset){
+  if(!preset) return;
+  const variant=['lower-third','title-card','full-time'].includes(preset.variant)?preset.variant:'lower-third';
+  if(variant==='title-card'&&state.activeOverlayTriggers?.scoreboard===false){
+    sync.update({activeOverlayTriggers:{scoreboard:true}});
+  }
+  const payload={
+    type:'lowerThird',overlay:'lowerThird',presetId:preset.id,variant,
+    tag:String(preset.tag||''),title:String(preset.title||''),sub:String(preset.sub||''),
+    logoUrl:String(preset.logoUrl||''),venue:String(preset.venue||''),kickoff:String(preset.kickoff||''),
+  };
+  if(preset.hold) payload.hold=true;
+  else if(Number(preset.duration)>0) payload.duration=Number(preset.duration);
+  // Mirror into both legacy maps immediately. The server reconciles them, but
+  // the sender/phone/OBS preview needs a single consistent local source too.
+  state.activeOverlayTriggers={...(state.activeOverlayTriggers||{}),lowerThird:payload};
+  state.activeOverlays={...(state.activeOverlays||{}),lowerThird:payload};
+  sync.trigger(payload);
+}
+function triggerCustomOverlayById(id){
+  triggerCustomOverlay(customOverlays().find(p=>p.id===id));
+}
+async function uploadSelectedAsset(){
+  const fileInput=$('#asset-file'), status=$('#asset-upload-status');
+  const file=fileInput?.files?.[0];
+  if(!file){ if(status) status.textContent='Choose a file first, then upload.'; return; }
+  const target=$('#asset-assign-target')?.value||'none';
+  if(status) status.textContent=`Uploading ${file.name}…`;
+  try{
+    const fd=new FormData(); fd.append('file',file);
+    const r=await fetch('/api/assets',{method:'POST',body:fd});
+    const data=await r.json().catch(()=>null);
+    if(!r.ok||!data?.url) throw new Error(data?.error||`Upload failed (${r.status})`);
+    if(target!=='none') assignAssetUrl(target,data.url);
+    if(fileInput) fileInput.value='';
+    await refreshAssetUrls();
+    if(status) status.textContent=`Uploaded ${data.name||file.name}${target!=='none'?' and assigned.':' — assign it from the library below.'}`;
+  }catch(err){
+    if(status) status.textContent=`Upload failed: ${err.message}`;
+  }
+}
+async function refreshAssetUrls(){
+  const list=$('#asset-urls');
+  if(!list&&!$('#asset-library')) return;
+  try{
+    const r=await fetch('/api/assets'); if(!r.ok) throw new Error('bad response');
+    const data=await r.json().catch(()=>null);
+    assetLibrary=(Array.isArray(data)?data:(Array.isArray(data?.assets)?data.assets:[])).filter(a=>!String(a?.name||a?.id||a?.filename||'').startsWith('.'));
+    if(list) list.innerHTML=assetLibrary.map(a=>`<option value="${esc(assetUrlOf(a))}"></option>`).join('');
+    renderAssetLibrary();
+  }catch{}
+}
+async function loadNetworkInfo(){
+  const el=$('#network-info'); if(!el) return;
+  try{
+    const r=await fetch('/api/network-info'); if(!r.ok) throw new Error('bad response');
+    const info=await r.json();
+    el.innerHTML=`<div><b>LAN IP:</b> <span class="mono">${esc(info.lanIp)}</span></div>
+      <div style="margin-top:6px"><b>Phone:</b><br><span class="mono">${esc(info.urls.mobilePhoneRemote)}</span></div>
+      <div style="margin-top:6px"><b>OBS:</b><br><span class="mono">${esc(info.urls.obsBrowserSource)}</span></div>`;
+  }catch{
+    el.textContent='Network info unavailable. Open from the server, not file://.';
+  }
+}
+
+/* Boot: Director Deck only. State, sync, clock loop and skin tokens come from public/shared.js. */
+document.getElementById('app').innerHTML = directorTemplate();
+wireDirector();
+PC.hydrateForPage();
+PC.registerServiceWorker();
