@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en" class="is-obs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>PitchCast Pro — OBS Overlay</title>
+<link rel="stylesheet" href="/shared.css">
+<link rel="stylesheet" href="/obs.css">
+</head>
+<body data-skin="pl" class="is-obs live-output">
+<!-- Persistent layer nodes: never re-created on state updates (OBS anti-flicker). -->
+<div id="app">
+  <div id="obs-root" class="obs-root"><div id="obs-stage" class="obs-stage">
+    <div class="gfx-layer" id="layer-lineup"></div>
+    <div class="gfx-layer" id="layer-stats"></div>
+    <div class="gfx-layer" id="layer-scorebug"></div>
+    <div class="gfx-layer" id="layer-lowerthird"></div>
+    <div class="gfx-layer" id="layer-sponsor"></div>
+    <div class="gfx-layer" id="layer-sponsorbug"></div>
+    <div class="gfx-layer" id="layer-ticker"></div>
+    <div class="gfx-layer" id="layer-event"></div>
+    <div class="gfx-layer" id="layer-channelbug"></div>
+    <div class="gfx-layer" id="layer-replay"></div>
+    <div class="gfx-layer" id="layer-wipe"></div>
+    <div class="gfx-layer" id="layer-grid"></div>
+    <div class="gfx-layer" id="layer-pens"></div>
+  </div></div>
+  <div class="obs-toolbar"><a class="btn sm" href="/">Director</a><a class="btn sm" href="/?mode=phone">Phone</a></div>
+</div>
+<script src="/shared.js"></script>
+<script src="/obs.js"></script>
+</body>
+</html>
