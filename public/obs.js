@@ -302,7 +302,7 @@ function gfxScorebug() {
   const homeRed = Array.from({ length: Math.min(redH, 5) }, () => '<i class="sb-red-dot"></i>').join('');
   const awayRed = Array.from({ length: Math.min(redA, 5) }, () => '<i class="sb-red-dot"></i>').join('');
   const chan = state.assetsConfig?.channelLogoUrl || state.eventAssets?.competitionLogo || '';
-  const channelLogo = `<span class="sb-channel-logo-wrap">${chan ? `<img class="sb-channel-logo" src="${esc(chan)}" alt="">` : ''}</span>`;
+  const channelLogo = `<span class="sb-channel-logo-wrap">${chan ? `<img class="sb-channel-logo" src="${esc(chan)}" alt="" referrerpolicy="no-referrer">` : ''}</span>`;
   const addedPill = added > 0 ? `<div class="sb-added-pill">+${esc(added)}'</div>` : '';
   const aggPill = agg.enabled ? `<div class="sb-agg-pill">AGG ${aggH} - ${aggA}</div>` : '';
   return `<div class="gfx scorebug ${state.activeOverlayTriggers?.scoreboard === false ? 'hidden' : ''}">
@@ -353,7 +353,7 @@ function mediaLayer(url,cls){
   if(/\.(webm|mp4)(?:\?|$)/i.test(url)){
     return `<video class="${esc(cls)}" src="${esc(url)}" autoplay muted loop playsinline preload="auto"></video>`;
   }
-  return `<img class="${esc(cls)}" src="${esc(url)}" alt="">`;
+  return `<img class="${esc(cls)}" src="${esc(url)}" alt="" referrerpolicy="no-referrer">`;
 }
 function stingerLayer(url){ return mediaLayer(url,'goal-stinger'); }
 const SPONSOR_POSITIONS=['top-right','bottom-left','bottom-right'];
@@ -500,13 +500,13 @@ function gfxLowerThird(lt){
   const custom=design.color||design.bg?' custom-card':'';
   const style=`--card-accent:${esc(design.color||'#38bdf8')};--card-bg:${esc(design.bg||'#0b1120')}`;
   if(variant==='lower-third'){
-    return `<div class="gfx lower-third${custom} show${overlayExitClass('lowerThird')}" style="${style}"><div class="lt-inner"><div class="lt-tag">${esc(lt.tag||'LIVE')}</div>${logoUrl?`<img class="lt-logo" src="${esc(logoUrl)}" alt="">`:''}<div class="lt-body"><div class="lt-title">${esc(lt.title||'')}</div><div class="lt-sub">${esc(lt.sub||'')}</div></div></div></div>`;
+    return `<div class="gfx lower-third${custom} show${overlayExitClass('lowerThird')}" style="${style}"><div class="lt-inner"><div class="lt-tag">${esc(lt.tag||'LIVE')}</div>${logoUrl?`<img class="lt-logo" src="${esc(logoUrl)}" alt="" referrerpolicy="no-referrer">`:''}<div class="lt-body"><div class="lt-title">${esc(lt.title||'')}</div><div class="lt-sub">${esc(lt.sub||'')}</div></div></div></div>`;
   }
   const meta=[lt.venue?esc(lt.venue):'',lt.kickoff?`Kick-off ${esc(lt.kickoff)}`:''].filter(Boolean);
   const sc=state.scores||{};
   return `<div class="gfx custom-intro variant-${variant}${custom} show${overlayExitClass('lowerThird')}" style="${style}">
     <div class="custom-intro-inner">
-      ${logoUrl?`<img class="custom-intro-logo" src="${esc(logoUrl)}" alt="">`:''}
+      ${logoUrl?`<img class="custom-intro-logo" src="${esc(logoUrl)}" alt="" referrerpolicy="no-referrer">`:''}
       <div class="custom-intro-copy">
         <div class="custom-intro-tag">${esc(lt.tag||(variant==='full-time'?'FULL-TIME':'MATCHDAY'))}</div>
         <div class="custom-intro-title">${esc(lt.title||'')}</div>
@@ -522,7 +522,7 @@ function gfxChannelBug() {
   const live = state.clockRunning || state.activeOverlayTriggers?.scoreboard !== false;
   return `<div class="gfx channel-bug">
     <div class="channel-bug-box">
-      ${chan ? `<img src="${esc(chan)}" alt="">` : `<span class="channel-bug-text">${esc(state.channelName || 'LIVE TV')}</span>`}
+      ${chan ? `<img src="${esc(chan)}" alt="" referrerpolicy="no-referrer">` : `<span class="channel-bug-text">${esc(state.channelName || 'LIVE TV')}</span>`}
     </div>
     ${live ? `<div class="live-pill"><i></i>LIVE</div>` : ''}
   </div>`;
@@ -564,7 +564,7 @@ function gfxReplayWipe(label = '') {
   return `<div class="gfx channel-wipe is-live" style="--wipe-ms:1400ms">
     <div class="channel-wipe-inner">
       <div class="channel-wipe-logo">
-        ${logo ? `<img src="${esc(logo)}" alt="">` : `<span>${esc(name)}</span>`}
+        ${logo ? `<img src="${esc(logo)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc(name)}</span>`}
       </div>
       <div class="channel-wipe-label">${esc(displayLabel)}</div>
     </div>
@@ -584,7 +584,7 @@ function gfxChannelWipe(kind,payload={}){
   const ms = Math.max(800,Math.min(6000,Number(payload.duration)||1800));
   return `<div class="gfx channel-wipe ${live?'is-live':'is-highlight'}" style="--wipe-ms:${ms}ms">
     <div class="channel-wipe-inner">
-      <div class="channel-wipe-logo">${logo?`<img src="${esc(logo)}" alt="">`:`<span>${esc(state.channelName||'PITCHCAST PRO')}</span>`}</div>
+      <div class="channel-wipe-logo">${logo?`<img src="${esc(logo)}" alt="" referrerpolicy="no-referrer">`:`<span>${esc(state.channelName||'PITCHCAST PRO')}</span>`}</div>
       <div class="channel-wipe-label">${esc(label)}</div>
       <div class="channel-wipe-sub">${esc(sub)}</div>
     </div>
@@ -756,7 +756,7 @@ function gfxGridGraphic(g={}){
     let inner;
     if(type==='logo'||type==='image'){
       const src=el.url||(type==='logo'?channelLogoUrl():'');
-      inner=src?`<img src="${esc(src)}" alt="">`:`<span>${esc(el.text||'Logo')}</span>`;
+      inner=src?`<img src="${esc(src)}" alt="" referrerpolicy="no-referrer">`:`<span>${esc(el.text||'Logo')}</span>`;
     } else if(type==='shape'){ inner=''; }
     else if(type==='score'){ inner=esc(el.text||`${state.scores?.home??0} - ${state.scores?.away??0}`); }
     else { inner=esc(el.text||'Text'); }
@@ -776,7 +776,7 @@ function gfxMatchdayIntro(lt = {}) {
   const away = getTeam('away');
   const meta = skinMeta();
   return `<div class="gfx matchday-slate${overlayExitClass('matchday')}">
-    <div class="md-comp">${logo ? `<img src="${esc(logo)}" alt="">` : ''}${esc(lt.sub || meta.leagueTag || 'CHAMPIONS LEAGUE')}</div> <div class="md-teams"> <div class="md-side">${badge('home', 'md-crest')}<div class="md-name">${esc(home.name || home.code)}</div></div> <div class="md-vs">VS</div> <div class="md-side">${badge('away', 'md-crest')}<div class="md-name">${esc(away.name || away.code)}</div></div> </div> <div class="md-venue">${esc(lt.venue || 'STADIUM')}${lt.kickoff ? ` · KO ${esc(lt.kickoff)}` : ''}</div>
+    <div class="md-comp">${logo ? `<img src="${esc(logo)}" alt="" referrerpolicy="no-referrer">` : ''}${esc(lt.sub || meta.leagueTag || 'CHAMPIONS LEAGUE')}</div> <div class="md-teams"> <div class="md-side">${badge('home', 'md-crest')}<div class="md-name">${esc(home.name || home.code)}</div></div> <div class="md-vs">VS</div> <div class="md-side">${badge('away', 'md-crest')}<div class="md-name">${esc(away.name || away.code)}</div></div> </div> <div class="md-venue">${esc(lt.venue || 'STADIUM')}${lt.kickoff ? ` · KO ${esc(lt.kickoff)}` : ''}</div>
   </div>`;
 }
 
@@ -1220,7 +1220,7 @@ function setGfxLayer(name,selector,html){
   const el=typeof selector==='string'?$(selector):selector;
   if(!el) return;
   // Identical HTML never reaches here (clock ticks only change the scorebug
-  // layer). When a layer does change, carry live <video>/<img> nodes over so
+  // layer). When a layer does change, carry live <video>/<img referrerpolicy="no-referrer"> nodes over so
   // animated WebM/MP4/GIF graphics never flicker or restart mid-play.
   preserveMediaNodes._old=[...el.querySelectorAll('video,img')];
   el.innerHTML=html;
@@ -1264,7 +1264,7 @@ function gfxTicker(){
   const scroll = t.scroll !== false;
   const chan = state.assetsConfig?.channelLogoUrl || state.eventAssets?.competitionLogo || '';
   const logoHtml = chan
-    ? `<img src="${esc(chan)}" alt="Channel logo">`
+    ? `<img src="${esc(chan)}" alt="Channel logo" referrerpolicy="no-referrer">`
     : `<span class="strip-logo-fallback">${esc(state.channelName || 'LIVE')}</span>`;
   const row3Content = scroll
     ? `<div class="strip-marquee-track">
@@ -1338,7 +1338,7 @@ function gfxCustomScene(scene, eventData){
     if(e.type === 'html'){
       inner = htmlLayerBox(e.html || '', ev);
     } else if(e.type === 'image' || e.type === 'logo'){
-      inner = e.url ? `<img src="${esc(e.url)}" alt="" style="width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;">` : '';
+      inner = e.url ? `<img src="${esc(e.url)}" alt="" style="width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;" referrerpolicy="no-referrer">` : '';
     } else if(e.type === 'rect' || e.type === 'shape' || e.type === 'line'){
       inner = '';
     } else {

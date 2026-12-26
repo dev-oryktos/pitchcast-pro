@@ -18,28 +18,30 @@ a.fg-back { text-decoration:none; display:inline-flex; align-items:center; }
 .fg-toolbar{
   grid-column:1 / -1; grid-row:1;
   height:48px; flex:0 0 48px; display:flex; flex-direction:row; align-items:center;
-  justify-content:space-between; flex-wrap:nowrap; gap:8px; padding:0 12px;
+  justify-content:space-between; flex-wrap:nowrap; gap:5px; padding:0 8px;
   background:#2c2c2c; border-bottom:1px solid #383838;
   overflow-x:auto; overflow-y:hidden; white-space:nowrap; z-index:20;
 }
 .fg-tb-left,.fg-tb-center,.fg-tb-right,#fg-tools{
-  display:flex; flex-direction:row; align-items:center; flex-wrap:nowrap; gap:6px; flex:0 0 auto; min-width:0;
+  display:flex; flex-direction:row; align-items:center; flex-wrap:nowrap; gap:4px; flex:0 0 auto; min-width:0;
 }
 .fg-tb-center{justify-content:center}
 .fg-tb-right{justify-content:flex-end}
-.fg-tb-sep{width:1px;height:22px;background:#383838;margin:0 4px;flex:none}
-.fg-back{border:0;background:transparent;color:#e6e6e6;font-size:12px;font-weight:700;padding:6px 8px;border-radius:6px;white-space:nowrap;flex:0 0 auto}
+.fg-tb-sep{width:1px;height:22px;background:#383838;margin:0 3px;flex:none}
+.fg-back{border:0;background:transparent;color:#e6e6e6;font-size:11px;font-weight:700;padding:5px 6px;border-radius:6px;white-space:nowrap;flex:0 0 auto}
 .fg-back:hover{background:#3c3c3c}
-.fg-tool{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:#c8c8c8;padding:0;position:relative;flex:0 0 auto}
+.fg-tool{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:#c8c8c8;padding:0;position:relative;flex:0 0 auto}
 .fg-tool:hover{background:#3c3c3c;color:#fff}
 .fg-tool.active{background:#0d99ff;color:#fff}
 .fg-tool svg{width:16px;height:16px;display:block;pointer-events:none}
 .fg-tool .fg-key{position:absolute;right:2px;bottom:1px;font-size:8px;opacity:.7;pointer-events:none}
-.fg-scene-name{width:170px;max-width:20vw;background:transparent;border:1px solid transparent;border-radius:5px;color:#fff;font-size:12px;font-weight:700;padding:4px 7px;text-align:center}
+.fg-scene-name{width:120px;max-width:15vw;background:transparent;border:1px solid transparent;border-radius:5px;color:#fff;font-size:11px;font-weight:700;padding:4px 6px;text-align:center}
 .fg-scene-name:hover{border-color:#383838}
 .fg-scene-name:focus{outline:none;border-color:#0d99ff;background:#383838}
-.fg-artboard-badge{padding:3px 8px;border-radius:5px;background:#383838;color:#b5b5b5;font-size:10px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.fg-btn{border:1px solid #444;background:#383838;color:#e6e6e6;border-radius:6px;padding:6px 9px;font-size:11px;font-weight:650;white-space:nowrap;position:relative}
+.fg-artboard-badge{padding:3px 6px;border-radius:5px;background:#383838;color:#b5b5b5;font-size:9px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fg-btn{border:1px solid #444;background:#383838;color:#e6e6e6;border-radius:6px;padding:5px 7px;font-size:10.5px;font-weight:650;white-space:nowrap;position:relative}
+#sc-export,.fg-import-label,#sc-save,#sc-show,#sc-hide{padding:5px 6px;font-size:10.5px}
+.fg-toolbar .sync-badge{padding:5px 7px;gap:5px;font-size:10px}
 .fg-btn:hover{background:#484848}
 .fg-btn:disabled{opacity:.4;cursor:not-allowed}
 .fg-btn-primary{background:#0d99ff;border-color:#0d99ff;color:#fff;font-weight:700}
@@ -49,7 +51,7 @@ a.fg-back { text-decoration:none; display:inline-flex; align-items:center; }
 .fg-icon-btn{width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#d6d6d6;font-size:16px;padding:0;flex:none}
 .fg-icon-btn:hover{background:#3c3c3c}
 .fg-icon-btn:disabled{opacity:.35;cursor:not-allowed}
-.fg-zoom-top{min-width:74px}
+.fg-zoom-top{min-width:62px}
 .fg-import-label{overflow:hidden;cursor:pointer;display:inline-flex;align-items:center}
 .fg-import-label input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .studio-body{grid-column:1 / -1;grid-row:2;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr) 270px;overflow:hidden}

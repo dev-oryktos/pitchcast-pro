@@ -2475,7 +2475,7 @@ function mediaLayer(url, cls) {
   if (/\.(webm|mp4)(?:\?|$)/i.test(url)) {
     return `<video class="${esc(cls)}" src="${esc(url)}" autoplay muted loop playsinline preload="auto"></video>`;
   }
-  return `<img class="${esc(cls)}" src="${esc(url)}" alt="">`;
+  return `<img class="${esc(cls)}" src="${esc(url)}" alt="" referrerpolicy="no-referrer">`;
 }
 const SPONSOR_POSITIONS = ['top-right', 'bottom-left', 'bottom-right'];
 function sponsorBugConfig() {
@@ -2572,6 +2572,7 @@ function directorTemplate(){
     <button class="btn sm" id="btn-export-json" title="Download this match as a reusable template">💾 Export .json</button>
     <button class="btn sm" id="btn-import-json" title="Load a saved match template">📂 Import .json</button>
     <input type="file" id="import-json-file" accept=".json,application/json" style="display:none">
+    <input type="file" id="player-photo-file" accept="image/*" style="display:none">
   </header>
   <div class="launcher-bar" id="launcher-bar">
     <div class="launcher-left">
@@ -2874,7 +2875,7 @@ function directorTemplate(){
               <option value="competitionLogo">Channel Logo (scorebug)</option>
             </select></div>
           </div>
-          <div class="row" style="margin-top:8px"><button class="btn primary" id="asset-upload">Upload asset</button><button class="btn sm" id="refresh-assets-tab">Refresh library</button><span class="tiny muted" id="asset-upload-status">PNG / JPG / SVG / GIF / WebP / MP4 / WebM, up to 25 MB. Files are served from the local Asset Manager.</span></div>
+          <div class="row" style="margin-top:8px;align-items:center"><button class="btn primary" id="asset-upload">Upload asset</button><button class="btn sm" id="refresh-assets-tab">Refresh library</button><input id="asset-url-input" type="url" placeholder="https://… image URL" style="flex:1;min-width:160px"><button class="btn sm" id="asset-save-url" title="Fetch an image URL into the local asset library (or keep the direct URL if blocked)">Save URL locally</button><span class="tiny muted" id="asset-upload-status">PNG / JPG / SVG / GIF / WebP / MP4 / WebM, up to 25 MB. Files are served from the local Asset Manager.</span></div>
           <div class="sep"></div>
           <h3>Asset library</h3>
           <div id="asset-library" class="asset-library"><div class="tiny muted">No assets uploaded yet. Upload a crest, sponsor bug or transparent animation above.</div></div>
@@ -3037,7 +3038,7 @@ function teamFields(side){
       <div class="field"><label>Kit pattern</label><select id="kit-pattern-${side}"><option value="solid">Solid</option><option value="stripes">Stripes</option><option value="hoops">Hoops</option><option value="halves">Halves</option></select></div>
       <div class="field"><label>Manager</label><input id="manager-${side}" placeholder="Head coach"></div>
     </div>
-    <div class="field" style="margin-top:10px"><label>Logo URL / data URL (optional)</label><input data-team="${side}" data-key="logo" placeholder="https://… or data:image/png;base64,…"></div>
+    <div class="field" style="margin-top:10px"><label>Logo URL / data URL (optional)</label><div class="row" style="gap:6px;align-items:center"><input data-team="${side}" data-key="logo" placeholder="https://… or data:image/png;base64,…" style="flex:1;min-width:0"><button type="button" class="btn sm" data-upload-logo="${side}" title="Upload team crest" style="width:28px;height:30px;padding:0;flex:none">📁</button></div></div>
   </div>`;
 }
 const FORMATION_OPTIONS = ['4-3-3','4-2-3-1','4-4-2','3-5-2','3-4-2-1','4-1-4-1','5-3-2','Custom'];
@@ -3158,11 +3159,12 @@ function renderDirector(){
   $$('[data-lineup]').forEach(container=>{
     const side=container.dataset.lineup;
     const players=roster(side);
-    container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:34px minmax(120px,1fr) 88px minmax(120px,1fr) 28px 30px;gap:6px">
+    container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:32px minmax(0,1fr) 76px minmax(0,1fr) 26px 26px 26px;gap:4px">
       <input class="num" data-player="${side}" data-index="${i}" data-key="num" value="${esc(p.num||'')}" placeholder="#">
       <input data-player="${side}" data-index="${i}" data-key="name" value="${esc(p.name||'')}" placeholder="Player name">
       <select data-player="${side}" data-index="${i}" data-key="pos" title="Position">${positionOptions(p.pos||'CM')}</select>
       <input data-player="${side}" data-index="${i}" data-key="photo" value="${esc(p.photo||'')}" placeholder="Photo URL (optional)" title="Photo URL">
+      <button class="btn sm" data-upload-player="${side}" data-index="${i}" title="Upload player photo" style="padding:0;width:28px;height:30px">📁</button>
       <button class="btn sm ${p.captain?'active':''}" data-captain="${side}" data-index="${i}" title="Captain" style="padding:0;width:28px;height:30px">★</button>
       <button class="remove" data-remove-player="${side}" data-index="${i}">×</button>
     </div>`).join('') || '<div class="tiny muted" style="margin-bottom:8px">No XI players yet.</div>';
@@ -3170,10 +3172,11 @@ function renderDirector(){
   $$('[data-bench]').forEach(container=>{
     const side=container.dataset.bench;
     const players=benchRoster(side);
-    container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:34px 1fr 88px 30px;gap:6px">
+    container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:32px minmax(0,1fr) 76px 26px 26px;gap:4px">
       <input class="num" data-bench-player="${side}" data-index="${i}" data-key="num" value="${esc(p.num||'')}" placeholder="#">
       <input data-bench-player="${side}" data-index="${i}" data-key="name" value="${esc(p.name||'')}" placeholder="Bench player name">
       <select data-bench-player="${side}" data-index="${i}" data-key="pos" title="Position">${positionOptions(p.pos||'CM')}</select>
+      <button class="btn sm" data-upload-bench="${side}" data-index="${i}" title="Upload bench player photo" style="padding:0;width:28px;height:30px">📁</button>
       <button class="remove" data-remove-bench="${side}" data-index="${i}">×</button>
     </div>`).join('') || '<div class="tiny muted" style="margin-bottom:8px">No bench players yet.</div>';
   });
@@ -3989,6 +3992,23 @@ function wireDirector(){
   // ensure correct initial mode (match is default active)
   setActiveTab(($('.tab.active')?.dataset.tab) || 'match');
 
+  // Hide broken remote badge/photo previews cleanly without rewriting state or
+  // reloading media; restore automatically if the URL is later fixed.
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (img && img.tagName === 'IMG' && img.closest('#director-preview, #asset-library')) {
+      img.dataset.pcBroken = '1';
+      img.style.visibility = 'hidden';
+    }
+  }, true);
+  document.addEventListener('load', (e) => {
+    const img = e.target;
+    if (img && img.tagName === 'IMG' && img.dataset.pcBroken) {
+      delete img.dataset.pcBroken;
+      img.style.visibility = '';
+    }
+  }, true);
+
   /* ===== P2: Director Hotkeys (only in Director mode) ===== */
   const HOTKEY_GUARD = 'input, textarea, select, [contenteditable="true"]';
   document.addEventListener('keydown', e => {
@@ -4064,7 +4084,9 @@ function wireDirector(){
       const colorKey = key==='primary' ? 'primaryColor' : 'secondaryColor';
       sync.update({kitColors:{[side]:{[key]:el.value}}, [side]:{[colorKey]:el.value}});
     } else if(key==='logo'){
-      sync.update({logos:{[side]:el.value}, [side]:{logoUrl:el.value}});
+      const url=String(el.value||'').trim();
+      el.value=url;
+      sync.update({logos:{[side]:url}, [side]:{logoUrl:url}});
     }
   }));
   $('#score-home')?.addEventListener('change',e=>sync.update({scores:{home:Math.max(0,Number(e.target.value)||0)}}));
@@ -4172,6 +4194,13 @@ function wireDirector(){
   $('#btn-export-json')?.addEventListener('click',exportMatchJson);
   $('#btn-import-json')?.addEventListener('click',()=>$('#import-json-file')?.click());
   $('#import-json-file')?.addEventListener('change',e=>{ importMatchJson(e.target.files?.[0]); e.target.value=''; });
+  $('#player-photo-file')?.addEventListener('change',e=>{
+    const file=e.target.files?.[0];
+    const target=pendingPlayerPhotoTarget;
+    pendingPlayerPhotoTarget=null;
+    e.target.value='';
+    if(file && target) applyPlayerPhotoUpload(file,target);
+  });
 
   $('#formation-home')?.addEventListener('change',e=>sync.update({home:{formation:e.target.value},formation:{home:e.target.value},lineupFormation:{home:e.target.value}}));
   $('#formation-away')?.addEventListener('change',e=>sync.update({away:{formation:e.target.value},formation:{away:e.target.value},lineupFormation:{away:e.target.value}}));
@@ -4190,18 +4219,25 @@ function wireDirector(){
     if(t.dataset?.player){
       const side=t.dataset.player,index=Number(t.dataset.index),key=t.dataset.key;
       const xi=roster(side).map(p=>({...p}));
-      if(xi[index]){ xi[index][key]=t.value; commitRoster(side, xi, benchRoster(side)); }
+      if(xi[index]){ xi[index][key]=key==='photo'?String(t.value||'').trim():t.value; commitRoster(side, xi, benchRoster(side)); }
       return;
     }
     if(t.dataset?.benchPlayer){
       const side=t.dataset.benchPlayer,index=Number(t.dataset.index),key=t.dataset.key;
       const bench=benchRoster(side).map(p=>({...p}));
-      if(bench[index]){ bench[index][key]=t.value; commitRoster(side, roster(side), bench); }
+      if(bench[index]){ bench[index][key]=key==='photo'?String(t.value||'').trim():t.value; commitRoster(side, roster(side), bench); }
     }
   });
   document.addEventListener('click',e=>{
     // Preset Trigger/Delete are handled only by the #preset-list delegated
     // listener below; handling them here too made each click fire twice.
+    const up=e.target.closest?.('[data-upload-player],[data-upload-bench],[data-upload-logo]'); if(up){
+      if(up.dataset.uploadLogo) pendingPlayerPhotoTarget={type:'logo',side:up.dataset.uploadLogo};
+      else if(up.dataset.uploadBench) pendingPlayerPhotoTarget={type:'bench',side:up.dataset.uploadBench,index:Number(up.dataset.index)};
+      else pendingPlayerPhotoTarget={type:'xi',side:up.dataset.uploadPlayer,index:Number(up.dataset.index)};
+      $('#player-photo-file')?.click();
+      return;
+    }
     const cap=e.target.closest?.('[data-captain]'); if(cap){
       const side=cap.dataset.captain, idx=Number(cap.dataset.index);
       const xi=roster(side).map((p,i)=>({...p,captain:i===idx?!p.captain:false}));
@@ -4250,6 +4286,7 @@ function wireDirector(){
     $('#manager-'+side)?.addEventListener('change',e=>sync.update({manager:{[side]:e.target.value},[side]:{manager:e.target.value}}));
     $('#goal-stinger-'+side)?.addEventListener('change',e=>sync.update({eventAssets:{goalStinger:{[side]:e.target.value}}}));
   });
+  $('#asset-save-url')?.addEventListener('click',saveAssetUrlLocally);
   $('#refresh-assets')?.addEventListener('click',refreshAssetUrls);
   refreshAssetUrls();
 
@@ -4490,7 +4527,7 @@ function renderAssetLibrary(){
     const isImage=/\.(png|jpe?g|svg|gif|webp)(?:\?|$)/i.test(url)||type.startsWith('image/');
     const thumb=isVideo
       ? `<video src="${esc(url)}" autoplay muted loop playsinline preload="metadata"></video>`
-      : isImage?`<img src="${esc(url)}" alt="" loading="lazy">`:`<div class="asset-thumb-icon">📁</div>`;
+      : isImage?`<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<div class="asset-thumb-icon">📁</div>`;
     const btn=(action,label)=>`<button class="btn sm" data-asset-assign="${action}" data-asset-url="${esc(url)}">${label}</button>`;
     return `<div class="asset-item"><div class="asset-thumb">${thumb}</div><div class="asset-name" title="${esc(name)}">${esc(name)}</div><div class="asset-actions">${btn('homeLogo','Home logo')}${btn('awayLogo','Away logo')}${btn('goalHome','Goal H')}${btn('goalAway','Goal A')}${btn('sponsorBug','Sponsor')}${btn('competitionLogo','Comp logo')}</div></div>`;
   }).join('');
@@ -4574,13 +4611,76 @@ async function uploadSelectedAsset(){
     const fd=new FormData(); fd.append('file',file);
     const r=await fetch('/api/assets',{method:'POST',body:fd});
     const data=await r.json().catch(()=>null);
-    if(!r.ok||!data?.url) throw new Error(data?.error||`Upload failed (${r.status})`);
-    if(target!=='none') assignAssetUrl(target,data.url);
+    const url=data?.asset?.url||data?.url;
+    if(!r.ok||!url) throw new Error(data?.error||`Upload failed (${r.status})`);
+    if(target!=='none') assignAssetUrl(target,url);
     if(fileInput) fileInput.value='';
     await refreshAssetUrls();
-    if(status) status.textContent=`Uploaded ${data.name||file.name}${target!=='none'?' and assigned.':' — assign it from the library below.'}`;
+    if(status) status.textContent=`Uploaded ${data?.asset?.name||data?.name||file.name}${target!=='none'?' and assigned.':' — assign it from the library below.'}`;
   }catch(err){
     if(status) status.textContent=`Upload failed: ${err.message}`;
+  }
+}
+async function saveAssetUrlLocally(){
+  const inp=$('#asset-url-input'), status=$('#asset-upload-status');
+  const raw=String(inp?.value||'').trim();
+  if(!/^https?:\/\/\S+$/i.test(raw)){
+    if(status) status.textContent='Paste a full http(s) image URL first.';
+    return;
+  }
+  const target=$('#asset-assign-target')?.value||'none';
+  let url=raw, note='';
+  try{
+    const r=await fetch(raw,{mode:'cors'});
+    if(!r.ok) throw new Error(`HTTP ${r.status}`);
+    const blob=await r.blob();
+    if(!blob.type.startsWith('image/')) throw new Error('Not an image');
+    const fd=new FormData(); fd.append('file',blob,'remote-image');
+    const up=await fetch('/api/assets',{method:'POST',body:fd});
+    const data=await up.json().catch(()=>null);
+    const saved=(up.ok && (data?.asset?.url||data?.url)) || '';
+    if(saved) url=saved;
+  }catch(err){
+    note=`CORS/network blocked (${err?.message||'blocked'}) — keeping direct URL.`;
+  }
+  if(target!=='none') assignAssetUrl(target,url);
+  if(inp) inp.value='';
+  await refreshAssetUrls();
+  if(status) status.textContent=note || (url.startsWith('/assets/') ? `Saved local asset ${url}${target!=='none'?' and assigned.':'.'}` : `Using direct URL ${url}${target!=='none'?' and assigned.':'.'}`);
+}
+function readFileAsDataUrl(file){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result||''));
+    reader.onerror=()=>reject(reader.error||new Error('Could not read file'));
+    reader.readAsDataURL(file);
+  });
+}
+let pendingPlayerPhotoTarget=null;
+async function applyPlayerPhotoUpload(file,target){
+  if(!file||!target) return;
+  let url='';
+  try{
+    const fd=new FormData(); fd.append('file',file);
+    const r=await fetch('/api/assets',{method:'POST',body:fd});
+    const data=await r.json().catch(()=>null);
+    if(r.ok) url=data?.asset?.url||data?.url||'';
+  }catch{}
+  if(!url){
+    try{ url=await readFileAsDataUrl(file); }
+    catch(err){ console.warn('Image upload failed:',err); return; }
+  }
+  const {side,index,type}=target;
+  if(type==='logo'){
+    sync.update({logos:{[side]:url}, [side]:{logoUrl:url}});
+    const inp=$(`[data-team="${side}"][data-key="logo"]`);
+    if(inp && document.activeElement!==inp) inp.value=url;
+  }else if(type==='bench'){
+    const bench=benchRoster(side).map(p=>({...p}));
+    if(bench[index]){ bench[index].photo=url; commitRoster(side,roster(side),bench); }
+  }else{
+    const xi=roster(side).map(p=>({...p}));
+    if(xi[index]){ xi[index].photo=url; commitRoster(side,xi,benchRoster(side)); }
   }
 }
 async function refreshAssetUrls(){

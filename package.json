@@ -1,6 +1,6 @@
 {
   "name": "pitchcast-pro",
-  "version": "1.4.6",
+  "version": "1.4.9",
   "description": "PitchCast Pro broadcast graphics and control suite",
   "main": "electron-main.js",
   "scripts": {
@@ -50,6 +50,7 @@
       "preload.js",
       "server.js",
       "index.html",
+      "public/**/*",
       "sw.js",
       "icon-192.png",
       "icon-512.png",
