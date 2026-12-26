@@ -162,6 +162,25 @@ input[type=color]{padding:3px;height:38px}
 .modal{width:min(520px,100%);max-height:90vh;overflow:auto;border-radius:20px;border:1px solid var(--line);background:#0d1423;box-shadow:0 30px 90px rgba(0,0,0,.6);padding:20px}
 .modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 .modal h2{margin:0;font-size:18px}
+
+/* Goal scorer / event player picker modal */
+.roster-modal{width:min(780px,100%)}
+.roster-note{font-size:12px;color:var(--muted);line-height:1.45;margin-bottom:12px}
+.roster-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.roster-cols h4{margin:0 0 8px;font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.roster-grid{display:flex;flex-wrap:wrap;gap:6px}
+.roster-tile{
+  display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;
+  background:#1e293b;color:#f1f5f9;border:1px solid #334155;border-radius:6px;padding:6px 10px;
+  font-size:12px;line-height:1.25;text-align:left;cursor:pointer;
+}
+.roster-tile:hover{background:#263449;border-color:#475569}
+.roster-tile b{font-weight:800;white-space:nowrap}
+.roster-tile span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.roster-tile.selected,.roster-tile.selected:hover{background:#3b82f6;border-color:#60a5fa;color:#fff}
+.roster-custom{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:8px;margin-top:10px}
+.roster-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px}
+@media (max-width:640px){.roster-cols{grid-template-columns:1fr}}
 .qr-wrap{display:grid;place-items:center;padding:14px;border-radius:16px;background:#fff;margin:12px 0}
 .qr-wrap svg{width:230px;height:230px;image-rendering:pixelated}
 .pair-url{display:block;word-break:break-all;font-size:13px;padding:11px;border-radius:10px;background:rgba(0,0,0,.35);border:1px solid var(--line)}

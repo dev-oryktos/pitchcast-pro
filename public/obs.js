@@ -2,9 +2,13 @@
 (function () {
   'use strict';
   const PC = window.PitchCast;
-  const { $, $$, esc, isObj, hasOwn, clamp, fmtClock, abbrev, kit, badge, teamColor,
+  const { $, $$, esc, isObj, hasOwn, clamp, fmtClock, abbrev, kit, badge: pcBadge, teamColor,
     applySkin, onSkinChange, normalizeStudioScene, normalizePenalties,
     getLiveClockSec, SC_ANCHORS, sync, IS_OBS, toast, makeSceneId } = PC;
+  // Every team badge <img> gets no-referrer + a hidden-on-error fallback so a
+  // broken or hotlink-blocked internet logo never shows a broken icon or shifts layout.
+  const badge = (side, cls = '') => pcBadge(side, cls).replace(/<img\b([^>]*)>/g,
+    (full, attrs) => `<img${attrs}${attrs.includes('referrerpolicy=') ? '' : ' referrerpolicy="no-referrer"'}${attrs.includes('onerror=') ? '' : ` onerror="this.style.display='none'"`}>`);
   Object.defineProperty(globalThis, 'state', { configurable: true, get: () => PC.state, set: (v) => { PC.state = v; } });
 
 // Canonical modern football coordinates (Attacking UP: GK bottom, ST top, LEFT = x < 50, RIGHT = x > 50)
@@ -64,7 +68,44 @@ function normalizePos(pos) {
   return ROLE_COORDS[p] ? p : 'CM';
 }
 
-function resolveLineupPositions(players) {
+// Formation-specific lanes for strictly central midfield roles (DM/CDM/CM/AM/CAM)
+// in XI order. Without these, 4-2-3-1 / 4-3-3 central roles all land at x=50 and
+// stack vertically on the center line. First two = side-by-side double pivot,
+// third = advanced CAM/AM clearly ahead of them.
+const CENTRAL_MID_ROLES = new Set(['DM', 'CDM', 'CM', 'AM', 'CAM']);
+const CENTRAL_MID_LANES = {
+  '4-2-3-1': [[36, 58], [64, 58], [50, 33], [50, 33]],
+  '4-3-3':   [[50, 56], [32, 46], [68, 46], [50, 33]],
+  '4-4-2':   [[37, 46], [63, 46], [36, 18], [64, 18]],
+  '3-5-2':   [[36, 52], [64, 52], [50, 41], [50, 33]],
+  '3-4-2-1': [[37, 52], [63, 52], [36, 31], [64, 31]],
+  '4-1-4-1': [[50, 58], [36, 44], [64, 44], [50, 33]],
+  '5-3-2':   [[32, 46], [50, 43], [68, 46], [50, 33]],
+};
+function resolveCardOverlaps(players, locked = new Set()) {
+  const MIN_DX = 10, MIN_DY = 18;
+  const clash = (a, b) => Math.abs(a.x - b.x) < MIN_DX && Math.abs(a.y - b.y) < MIN_DY;
+  const placed = [];
+  return players.map((p, i) => {
+    if (locked.has(i)) { placed.push(p); return p; }
+    let best = p;
+    if (placed.some((q) => clash(best, q))) {
+      const candidates = [
+        [64, p.y], [36, p.y], [p.x - 26, p.y], [p.x + 26, p.y],
+        [100 - p.x, p.y], [26, p.y], [74, p.y],
+        [p.x, p.y - 25], [p.x, p.y + 25],
+      ];
+      for (const [cx, cy] of candidates) {
+        const trial = { ...p, x: clamp(cx, 8, 92), y: clamp(cy, 10, 92) };
+        if (!placed.some((q) => clash(trial, q))) { best = trial; break; }
+      }
+    }
+    placed.push(best);
+    return best;
+  });
+}
+
+function resolveLineupPositions(players, formation = '') {
   const list = Array.isArray(players) ? players : [];
   // Count occurrences of each normalized role
   const counts = {};
@@ -73,10 +114,14 @@ function resolveLineupPositions(players) {
     const r = normalizePos(p.pos);
     counts[r] = (counts[r] || 0) + 1;
   });
+  const lanes = CENTRAL_MID_LANES[formation] || CENTRAL_MID_LANES['4-2-3-1'];
+  const locked = new Set();
+  let centralSeen = 0;
 
-  return list.map((p, i) => {
+  const resolved = list.map((p, i) => {
     // Allow explicit manual override for custom formations if provided
     if (typeof p.customX === 'number' && typeof p.customY === 'number') {
+      locked.add(i);
       return { ...p, x: Math.max(8, Math.min(92, p.customX)), y: Math.max(10, Math.min(92, p.customY)) };
     }
     const r = normalizePos(p.pos);
@@ -88,8 +133,11 @@ function resolveLineupPositions(players) {
     const idx = seen[r] || 0;
     seen[r] = idx + 1;
 
-    // Auto-spread duplicate central roles (e.g., CB+CB, DM+DM, CM+CM, ST+ST)
-    if (total > 1 && ['CB', 'DM', 'CDM', 'CM', 'AM', 'CAM', 'CF', 'ST'].includes(r)) {
+    if (CENTRAL_MID_ROLES.has(r)) {
+      const lane = lanes[centralSeen++];
+      if (lane) { x = lane[0]; y = lane[1]; }
+    } else if (total > 1 && ['CB', 'CF', 'ST'].includes(r)) {
+      // Auto-spread duplicate non-central roles (e.g., CB+CB, ST+ST)
       const spread = MULTI_X[Math.min(5, total)];
       if (spread && spread[idx] !== undefined) x = spread[idx];
     }
@@ -99,6 +147,8 @@ function resolveLineupPositions(players) {
 
     return { ...p, x, y, pos: r };
   });
+
+  return resolveCardOverlaps(resolved, locked);
 }
 
 const FORMATIONS = {
@@ -181,7 +231,7 @@ function normPlayer(p={},i=0,side='home'){
 function roster(side){
   const raw=(state[side]?.xi?.length?state[side].xi:(state.lineups?.[side]||[]));
   const base=raw.slice(0,11).map((p,i)=>normPlayer(p,i,side));
-  return resolveLineupPositions(base);
+  return resolveLineupPositions(base, formationFor(side));
 }
 function benchRoster(side){
   const raw=(state[side]?.bench?.length?state[side].bench:(state.bench?.[side]||[]));
@@ -302,7 +352,7 @@ function gfxScorebug() {
   const homeRed = Array.from({ length: Math.min(redH, 5) }, () => '<i class="sb-red-dot"></i>').join('');
   const awayRed = Array.from({ length: Math.min(redA, 5) }, () => '<i class="sb-red-dot"></i>').join('');
   const chan = state.assetsConfig?.channelLogoUrl || state.eventAssets?.competitionLogo || '';
-  const channelLogo = `<span class="sb-channel-logo-wrap">${chan ? `<img class="sb-channel-logo" src="${esc(chan)}" alt="" referrerpolicy="no-referrer">` : ''}</span>`;
+  const channelLogo = `<span class="sb-channel-logo-wrap">${chan ? `<img class="sb-channel-logo" src="${esc(chan)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}</span>`;
   const addedPill = added > 0 ? `<div class="sb-added-pill">+${esc(added)}'</div>` : '';
   const aggPill = agg.enabled ? `<div class="sb-agg-pill">AGG ${aggH} - ${aggA}</div>` : '';
   return `<div class="gfx scorebug ${state.activeOverlayTriggers?.scoreboard === false ? 'hidden' : ''}">
@@ -353,7 +403,7 @@ function mediaLayer(url,cls){
   if(/\.(webm|mp4)(?:\?|$)/i.test(url)){
     return `<video class="${esc(cls)}" src="${esc(url)}" autoplay muted loop playsinline preload="auto"></video>`;
   }
-  return `<img class="${esc(cls)}" src="${esc(url)}" alt="" referrerpolicy="no-referrer">`;
+  return `<img class="${esc(cls)}" src="${esc(url)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">`;
 }
 function stingerLayer(url){ return mediaLayer(url,'goal-stinger'); }
 const SPONSOR_POSITIONS=['top-right','bottom-left','bottom-right'];
@@ -388,7 +438,7 @@ function fcCardHtml(player, side, roleClass, tagText) {
       </div>
       <div class="fc-photo-wrap">
         ${photo
-          ? `<img class="fc-photo" src="${esc(photo)}" alt="" referrerpolicy="no-referrer">`
+          ? `<img class="fc-photo" src="${esc(photo)}" alt="" loading="eager" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
           : `<div class="fc-silhouette">${esc(p.num || '')}</div>`}
       </div>
       <div class="fc-plate">
@@ -500,13 +550,13 @@ function gfxLowerThird(lt){
   const custom=design.color||design.bg?' custom-card':'';
   const style=`--card-accent:${esc(design.color||'#38bdf8')};--card-bg:${esc(design.bg||'#0b1120')}`;
   if(variant==='lower-third'){
-    return `<div class="gfx lower-third${custom} show${overlayExitClass('lowerThird')}" style="${style}"><div class="lt-inner"><div class="lt-tag">${esc(lt.tag||'LIVE')}</div>${logoUrl?`<img class="lt-logo" src="${esc(logoUrl)}" alt="" referrerpolicy="no-referrer">`:''}<div class="lt-body"><div class="lt-title">${esc(lt.title||'')}</div><div class="lt-sub">${esc(lt.sub||'')}</div></div></div></div>`;
+    return `<div class="gfx lower-third${custom} show${overlayExitClass('lowerThird')}" style="${style}"><div class="lt-inner"><div class="lt-tag">${esc(lt.tag||'LIVE')}</div>${logoUrl?`<img class="lt-logo" src="${esc(logoUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:''}<div class="lt-body"><div class="lt-title">${esc(lt.title||'')}</div><div class="lt-sub">${esc(lt.sub||'')}</div></div></div></div>`;
   }
   const meta=[lt.venue?esc(lt.venue):'',lt.kickoff?`Kick-off ${esc(lt.kickoff)}`:''].filter(Boolean);
   const sc=state.scores||{};
   return `<div class="gfx custom-intro variant-${variant}${custom} show${overlayExitClass('lowerThird')}" style="${style}">
     <div class="custom-intro-inner">
-      ${logoUrl?`<img class="custom-intro-logo" src="${esc(logoUrl)}" alt="" referrerpolicy="no-referrer">`:''}
+      ${logoUrl?`<img class="custom-intro-logo" src="${esc(logoUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:''}
       <div class="custom-intro-copy">
         <div class="custom-intro-tag">${esc(lt.tag||(variant==='full-time'?'FULL-TIME':'MATCHDAY'))}</div>
         <div class="custom-intro-title">${esc(lt.title||'')}</div>
@@ -522,7 +572,7 @@ function gfxChannelBug() {
   const live = state.clockRunning || state.activeOverlayTriggers?.scoreboard !== false;
   return `<div class="gfx channel-bug">
     <div class="channel-bug-box">
-      ${chan ? `<img src="${esc(chan)}" alt="" referrerpolicy="no-referrer">` : `<span class="channel-bug-text">${esc(state.channelName || 'LIVE TV')}</span>`}
+      ${chan ? `<img src="${esc(chan)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : `<span class="channel-bug-text">${esc(state.channelName || 'LIVE TV')}</span>`}
     </div>
     ${live ? `<div class="live-pill"><i></i>LIVE</div>` : ''}
   </div>`;
@@ -564,7 +614,7 @@ function gfxReplayWipe(label = '') {
   return `<div class="gfx channel-wipe is-live" style="--wipe-ms:1400ms">
     <div class="channel-wipe-inner">
       <div class="channel-wipe-logo">
-        ${logo ? `<img src="${esc(logo)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc(name)}</span>`}
+        ${logo ? `<img src="${esc(logo)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : `<span>${esc(name)}</span>`}
       </div>
       <div class="channel-wipe-label">${esc(displayLabel)}</div>
     </div>
@@ -584,7 +634,7 @@ function gfxChannelWipe(kind,payload={}){
   const ms = Math.max(800,Math.min(6000,Number(payload.duration)||1800));
   return `<div class="gfx channel-wipe ${live?'is-live':'is-highlight'}" style="--wipe-ms:${ms}ms">
     <div class="channel-wipe-inner">
-      <div class="channel-wipe-logo">${logo?`<img src="${esc(logo)}" alt="" referrerpolicy="no-referrer">`:`<span>${esc(state.channelName||'PITCHCAST PRO')}</span>`}</div>
+      <div class="channel-wipe-logo">${logo?`<img src="${esc(logo)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:`<span>${esc(state.channelName||'PITCHCAST PRO')}</span>`}</div>
       <div class="channel-wipe-label">${esc(label)}</div>
       <div class="channel-wipe-sub">${esc(sub)}</div>
     </div>
@@ -756,7 +806,7 @@ function gfxGridGraphic(g={}){
     let inner;
     if(type==='logo'||type==='image'){
       const src=el.url||(type==='logo'?channelLogoUrl():'');
-      inner=src?`<img src="${esc(src)}" alt="" referrerpolicy="no-referrer">`:`<span>${esc(el.text||'Logo')}</span>`;
+      inner=src?`<img src="${esc(src)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:`<span>${esc(el.text||'Logo')}</span>`;
     } else if(type==='shape'){ inner=''; }
     else if(type==='score'){ inner=esc(el.text||`${state.scores?.home??0} - ${state.scores?.away??0}`); }
     else { inner=esc(el.text||'Text'); }
@@ -776,7 +826,7 @@ function gfxMatchdayIntro(lt = {}) {
   const away = getTeam('away');
   const meta = skinMeta();
   return `<div class="gfx matchday-slate${overlayExitClass('matchday')}">
-    <div class="md-comp">${logo ? `<img src="${esc(logo)}" alt="" referrerpolicy="no-referrer">` : ''}${esc(lt.sub || meta.leagueTag || 'CHAMPIONS LEAGUE')}</div> <div class="md-teams"> <div class="md-side">${badge('home', 'md-crest')}<div class="md-name">${esc(home.name || home.code)}</div></div> <div class="md-vs">VS</div> <div class="md-side">${badge('away', 'md-crest')}<div class="md-name">${esc(away.name || away.code)}</div></div> </div> <div class="md-venue">${esc(lt.venue || 'STADIUM')}${lt.kickoff ? ` · KO ${esc(lt.kickoff)}` : ''}</div>
+    <div class="md-comp">${logo ? `<img src="${esc(logo)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}${esc(lt.sub || meta.leagueTag || 'CHAMPIONS LEAGUE')}</div> <div class="md-teams"> <div class="md-side">${badge('home', 'md-crest')}<div class="md-name">${esc(home.name || home.code)}</div></div> <div class="md-vs">VS</div> <div class="md-side">${badge('away', 'md-crest')}<div class="md-name">${esc(away.name || away.code)}</div></div> </div> <div class="md-venue">${esc(lt.venue || 'STADIUM')}${lt.kickoff ? ` · KO ${esc(lt.kickoff)}` : ''}</div>
   </div>`;
 }
 
@@ -917,7 +967,7 @@ function lineupPlayers(side) {
         </div>
         <div class="fc-mini-body">
           ${photo
-            ? `<img class="fc-mini-photo" src="${esc(photo)}" alt="" referrerpolicy="no-referrer">`
+            ? `<img class="fc-mini-photo" src="${esc(photo)}" alt="" loading="eager" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
             : `<div class="fc-mini-sil">${esc(num)}</div>`}
         </div>
         <div class="fc-mini-plate">
@@ -1007,7 +1057,7 @@ function plHeroCard(p,i){
   const cap = p.captain ? ' (C)' : '';
   const photo = p.photo || p.img || p.image || '';
   const center = photo
-    ? `<img class="pl-hero-photo" src="${esc(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+    ? `<img class="pl-hero-photo" src="${esc(photo)}" alt="" loading="eager" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
     : `<span class="big-num">${esc(num)}</span>`;
   return `<div class="pl-hero-card" style="--i:${i}">
     <div class="pl-hero-num">${esc(num)}</div>
@@ -1054,7 +1104,7 @@ function gfxLineupShowcase(cfg){
     const cards = g.xi.map((p,i)=>{
       const photo = p.photo || p.img || p.image || '';
       const inner = photo
-        ? `<img class="pl-ov-photo" src="${esc(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+        ? `<img class="pl-ov-photo" src="${esc(photo)}" alt="" loading="eager" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
         : `<div class="pl-ov-num">${esc(p.num||i+1)}</div>`;
       return `
       <div class="pl-ov-card" style="left:${Number.isFinite(Number(p.x))?p.x:50}%;top:${Number.isFinite(Number(p.y))?p.y:50}%">
@@ -1264,7 +1314,7 @@ function gfxTicker(){
   const scroll = t.scroll !== false;
   const chan = state.assetsConfig?.channelLogoUrl || state.eventAssets?.competitionLogo || '';
   const logoHtml = chan
-    ? `<img src="${esc(chan)}" alt="Channel logo" referrerpolicy="no-referrer">`
+    ? `<img src="${esc(chan)}" alt="Channel logo" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
     : `<span class="strip-logo-fallback">${esc(state.channelName || 'LIVE')}</span>`;
   const row3Content = scroll
     ? `<div class="strip-marquee-track">
@@ -1338,7 +1388,7 @@ function gfxCustomScene(scene, eventData){
     if(e.type === 'html'){
       inner = htmlLayerBox(e.html || '', ev);
     } else if(e.type === 'image' || e.type === 'logo'){
-      inner = e.url ? `<img src="${esc(e.url)}" alt="" style="width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;" referrerpolicy="no-referrer">` : '';
+      inner = e.url ? `<img src="${esc(e.url)}" alt="" style="width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : '';
     } else if(e.type === 'rect' || e.type === 'shape' || e.type === 'line'){
       inner = '';
     } else {
