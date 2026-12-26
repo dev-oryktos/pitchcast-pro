@@ -353,7 +353,7 @@ function sceneNodeHtml(el, i, editor){
   if (e.type === 'html') {
     inner = htmlLayerBox(e.html || '', getEventData(), editor);
   } else if (e.type === 'image' || e.type === 'logo') {
-    inner = e.url ? `<img src="${esc(e.url)}" alt="" draggable="false">` : `<div class="sc-ph">Image / Logo</div>`;
+    inner = e.url ? `<img src="${esc(e.url)}" alt="" draggable="false" referrerpolicy="no-referrer">` : `<div class="sc-ph">Image / Logo</div>`;
   } else if (e.type === 'rect' || e.type === 'shape' || e.type === 'line') {
     inner = '';
   } else {
@@ -864,11 +864,13 @@ function fileToDataUrl(file){
 function imageNaturalSize(url){
   return new Promise(resolve => {
     const img = new Image();
+    img.referrerPolicy = 'no-referrer';
     img.onload = () => resolve({ w: img.naturalWidth || 0, h: img.naturalHeight || 0 });
     img.onerror = () => resolve({ w: 0, h: 0 });
     img.src = url;
   });
 }
+const PASTED_IMAGE_URL_RE = /https?:\/\/[^\s"'<>]+?\.(?:png|jpe?g|webp|svg|gif)(?:\?[^\s"'<>]*)?/i;
 function addCenteredImageLayer(url, dims, name){
   const cw = ggDraft.canvas?.width || 1920, ch = ggDraft.canvas?.height || 1080;
   const ratio = dims?.w > 0 && dims?.h > 0 ? (dims.w / dims.h) : 1;
@@ -887,8 +889,8 @@ async function handleStudioPaste(e){
   if (active && active.closest && active.closest(FG_HOTKEY_GUARD)) return;
   const cd = e.clipboardData;
   if (!cd) return;
-  const text = cd.getData('text/plain') || cd.getData('text/html') || '';
-  const svgMatch = String(text).match(/<svg\b[\s\S]*?<\/svg>/i);
+  const text = String(cd.getData('text/plain') || cd.getData('text/html') || '');
+  const svgMatch = text.match(/<svg\b[\s\S]*?<\/svg>/i);
   if (svgMatch) {
     e.preventDefault();
     const svg = sanitizeSvgMarkup(svgMatch[0]);
@@ -897,36 +899,58 @@ async function handleStudioPaste(e){
     addCenteredImageLayer(url, svgNaturalSize(svg), 'Figma SVG');
     const s = $('#cms-template-status');
     if (s) s.textContent = 'Pasted Figma SVG into draft — press Show on OBS to publish.';
+    toast('Pasted Figma SVG into draft');
     return;
   }
-  const files = Array.from(cd.files || []).filter(f => f && String(f.type || '').toLowerCase().startsWith('image/'));
-  if (!files.length) return;
-  e.preventDefault();
-  const file = files[0];
-  let url = '';
-  try {
-    const fd = new FormData();
-    fd.append('file', file, file.name || 'pasted-image.png');
-    const r = await fetch('/api/assets', { method:'POST', body:fd });
-    const data = await r.json().catch(() => null);
-    if (r.ok && data?.url) url = data.url;
-  } catch (_) {}
-  let measureUrl = '';
-  if (!url) {
-    try { url = await fileToDataUrl(file); } catch (_) {}
-  } else if (typeof URL.createObjectURL === 'function') {
-    measureUrl = URL.createObjectURL(file);
+  let files = Array.from(cd.files || []).filter(f => f && String(f.type || '').toLowerCase().startsWith('image/'));
+  if (!files.length && cd.items) {
+    files = Array.from(cd.items)
+      .filter(item => item?.kind === 'file' && String(item.type || '').toLowerCase().startsWith('image/'))
+      .map(item => { try { return item.getAsFile(); } catch (_) { return null; } })
+      .filter(Boolean);
   }
-  if (!url) {
-    const s = $('#cms-template-status'); if (s) s.textContent = 'Image paste failed.';
+  if (files.length) {
+    e.preventDefault();
+    const file = files[0];
+    let url = '';
+    try {
+      const fd = new FormData();
+      fd.append('file', file, file.name || 'pasted-image.png');
+      const r = await fetch('/api/assets', { method:'POST', body:fd });
+      const data = await r.json().catch(() => null);
+      url = (r.ok && (data?.asset?.url || data?.url)) || '';
+    } catch (_) {}
+    let measureUrl = '';
+    if (!url) {
+      try { url = await fileToDataUrl(file); } catch (_) {}
+    } else if (typeof URL.createObjectURL === 'function') {
+      measureUrl = URL.createObjectURL(file);
+    }
+    if (!url) {
+      const s = $('#cms-template-status'); if (s) s.textContent = 'Image paste failed.';
+      toast('Image paste failed');
+      return;
+    }
+    const dims = await imageNaturalSize(measureUrl || url);
+    if (measureUrl) URL.revokeObjectURL?.(measureUrl);
+    const name = file.name ? String(file.name).replace(/\.[^.]+$/, '') : 'Pasted image';
+    addCenteredImageLayer(url, dims, name);
+    const s = $('#cms-template-status');
+    if (s) s.textContent = `Pasted ${name} into draft — press Show on OBS to publish.`;
+    toast(`Pasted ${name} into draft`);
     return;
   }
-  const dims = await imageNaturalSize(measureUrl || url);
-  if (measureUrl) URL.revokeObjectURL?.(measureUrl);
-  const name = file.name ? String(file.name).replace(/\.[^.]+$/, '') : 'Pasted image';
-  addCenteredImageLayer(url, dims, name);
-  const s = $('#cms-template-status');
-  if (s) s.textContent = `Pasted ${name} into draft — press Show on OBS to publish.`;
+  const urlMatch = text.match(PASTED_IMAGE_URL_RE);
+  if (urlMatch) {
+    e.preventDefault();
+    const url = urlMatch[0].replace(/&amp;/g, '&');
+    const dims = await imageNaturalSize(url);
+    const name = decodeURIComponent((url.split('/').pop() || 'Image URL').split('?')[0]).replace(/\.[^.]+$/, '').slice(0, 60) || 'Image URL';
+    addCenteredImageLayer(url, dims, name);
+    const s = $('#cms-template-status');
+    if (s) s.textContent = `Pasted image URL (${name}) into draft — press Show on OBS to publish.`;
+    toast(`Pasted image URL: ${name}`);
+  }
 }
 
 function updateSelectedFromInspector(){
