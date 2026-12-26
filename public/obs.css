@@ -506,29 +506,31 @@ body.is-obs.live-output .obs-toolbar{display:none}
 .card-indicator.red{background:#ff3b4e;color:#ff3b4e}
 /* EA FC-style mini lineup cards (crisp, upright) */
 .fc-mini-card{
-  position:relative;width:96px;height:112px;border-radius:10px 10px 16px 16px;
+  position:relative;width:88px;height:118px;border-radius:10px 10px 16px 16px;
   background:linear-gradient(155deg,#131c31,#070b15);
   border:2px solid color-mix(in srgb, var(--team, var(--skin-accent)) 75%, #fff);
   box-shadow:0 10px 22px rgba(0,0,0,.65);overflow:hidden;
   display:flex;flex-direction:column;color:#fff;
   -webkit-font-smoothing:antialiased;backface-visibility:hidden;transform:translateZ(0);
 }
-.fc-mini-top{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:6px 7px 0;gap:4px}
-.fc-mini-pos{font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--skin-accent);margin:0;line-height:1}
+.fc-mini-top{position:relative;z-index:3;flex:none;height:20px;display:flex;align-items:center;justify-content:space-between;padding:2px 6px;gap:4px;overflow:hidden}
+.fc-mini-pos{font-size:9px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:var(--skin-accent);margin:0;line-height:1;white-space:nowrap}
 .fc-mini-num{display:none}
-.fc-mini-crest{width:22px;height:22px;object-fit:contain;border-radius:5px;display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);font-size:7px;font-weight:1000;overflow:hidden}
-.fc-mini-crest img{width:100%;height:100%;object-fit:contain}
-.fc-mini-crest-fallback{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;font-size:7px;font-weight:1000;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.2)}
-.fc-mini-body{position:relative;z-index:2;flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:0;padding:0 4px}
-.fc-mini-photo{width:100%;height:100%;object-fit:contain;object-position:bottom center;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
+.fc-mini-crest{width:18px;height:18px;max-height:16px;flex:none;padding:1px 3px;object-fit:contain;border-radius:4px;display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);font-size:7px;font-weight:1000;line-height:1;overflow:hidden}
+.fc-mini-crest img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;display:block}
+.fc-mini-crest-fallback{width:18px;height:18px;max-height:16px;border-radius:4px;display:grid;place-items:center;font-size:7px;font-weight:1000;line-height:1;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.2)}
+.fc-mini-body{position:relative;z-index:1;flex:1 1 auto;min-height:0;display:flex;align-items:stretch;justify-content:center;overflow:hidden;margin:0;padding:2px 4px 0}
+.fc-mini-photo{width:100%;height:100%;display:block;object-fit:cover;object-position:center 15%;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
 .fc-mini-sil{font-size:38px;font-weight:1000;color:#ffffff;opacity:.92;line-height:1;text-shadow:0 3px 10px rgba(0,0,0,.75);font-variant-numeric:tabular-nums;
   width:auto;height:auto;border-radius:0;background:none;border:0;box-shadow:none;display:block}
-.fc-mini-plate{position:relative;z-index:3;padding:5px 5px 7px;text-align:center;background:rgba(4,8,18,.96);border-top:1px solid rgba(255,255,255,.14);margin-top:0}
-.fc-mini-name{font-size:11px;font-weight:950;letter-spacing:.03em;text-transform:uppercase;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:none}
+.fc-mini-plate{position:relative;z-index:4;flex:none;padding:4px 5px 6px;text-align:center;background:rgba(4,8,18,.96);border-top:1px solid rgba(255,255,255,.14);margin-top:0}
+.fc-mini-name{display:block;max-width:100%;font-size:10px;line-height:1.2;font-weight:950;letter-spacing:.02em;text-transform:uppercase;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.9)}
 .fc-mini-tags{position:absolute;top:-6px;left:50%;transform:translateX(-50%);display:flex;gap:4px;align-items:center;z-index:4}
 .fc-mini-cap{min-width:16px;height:16px;padding:0 4px;border-radius:999px;display:grid;place-items:center;font-size:8px;font-weight:1000;background:#f8fafc;color:#0f172a;box-shadow:0 3px 8px rgba(0,0,0,.35)}
 .pitch-player .fc-mini-card{transform:translateZ(0)}
 .lineup-overlay.mode-both .fc-mini-card{width:74px;height:90px;min-height:0}
+.lineup-overlay.mode-both .fc-mini-top{height:16px;padding:1px 4px}
+.lineup-overlay.mode-both .fc-mini-crest,.lineup-overlay.mode-both .fc-mini-crest-fallback{width:14px;height:14px;max-height:14px;padding:0 2px;font-size:6px}
 .lineup-overlay.mode-both .fc-mini-sil{font-size:28px}
 .lineup-overlay.mode-both .fc-mini-name{font-size:8.5px}
 .subs-column{
@@ -2171,5 +2173,21 @@ body[data-skin="custom"] .replay-wipe::before{background:linear-gradient(115deg,
 
 .fc-sub-off{font-size:10px;font-weight:900;letter-spacing:.1em;opacity:.7;margin-left:4px}
 .fc-sub-dock.is-multi .fc-sub-pair{padding:7px 18px}
-/* Photo styling */
-.fc-mini-photo{width:158px;height:158px;object-fit:cover;object-position:top center;filter:drop-shadow(0 8px 18px rgba(0,0,0,.65))}
+/* Photo styling — fill the mini card's dedicated photo slot without oversizing */
+.fc-mini-photo{width:100%;height:100%;object-fit:cover;object-position:center 15%;filter:drop-shadow(0 8px 18px rgba(0,0,0,.65))}
+
+/* Strict containment for internet team badges/logos and player photos */
+.sb-badge,.card-crest,.sub-crest,.lineup-crest,.fc-mini-crest,.fc-crest,
+.pl-rail-crest,.pen-crest,.md-crest,.channel-bug-box,.channel-wipe-logo,.md-comp{
+  max-width:100%;max-height:100%;overflow:hidden;
+}
+.sb-badge img,.card-crest img,.sub-crest img,.lineup-crest img,.fc-mini-crest img,
+.fc-crest img,.pl-rail-crest img,.pen-crest img,.md-crest img,
+.lt-logo,.custom-intro-logo,.md-comp img,.channel-bug-box img,.channel-wipe-logo img{
+  max-width:100%;max-height:100%;object-fit:contain;display:block;
+}
+.fc-photo-wrap,.fc-mini-body,.pl-hero-center,.pl-ov-card{overflow:hidden}
+.fc-photo,.pl-hero-photo,.pl-ov-photo{
+  object-fit:cover;object-position:top center;overflow:hidden;
+}
+.fc-mini-card .fc-mini-photo{width:100%;height:100%;display:block;object-fit:cover;object-position:center 15%;overflow:hidden}

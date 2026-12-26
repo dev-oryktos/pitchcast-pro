@@ -2358,7 +2358,43 @@ function normalizePos(pos) {
   if (p === 'SS') return 'CF';
   return ROLE_COORDS[p] ? p : 'CM';
 }
-function resolveLineupPositions(players) {
+// Formation-specific lanes for strictly central midfield roles (DM/CDM/CM/AM/CAM)
+// in XI order. Without these, 4-2-3-1 / 4-3-3 central roles all land at x=50 and
+// stack vertically on the center line. First two = side-by-side double pivot,
+// third = advanced CAM/AM clearly ahead of them.
+const CENTRAL_MID_ROLES = new Set(['DM', 'CDM', 'CM', 'AM', 'CAM']);
+const CENTRAL_MID_LANES = {
+  '4-2-3-1': [[36, 58], [64, 58], [50, 33], [50, 33]],
+  '4-3-3':   [[50, 56], [32, 46], [68, 46], [50, 33]],
+  '4-4-2':   [[37, 46], [63, 46], [36, 18], [64, 18]],
+  '3-5-2':   [[36, 52], [64, 52], [50, 41], [50, 33]],
+  '3-4-2-1': [[37, 52], [63, 52], [36, 31], [64, 31]],
+  '4-1-4-1': [[50, 58], [36, 44], [64, 44], [50, 33]],
+  '5-3-2':   [[32, 46], [50, 43], [68, 46], [50, 33]],
+};
+function resolveCardOverlaps(players, locked = new Set()) {
+  const MIN_DX = 10, MIN_DY = 18;
+  const clash = (a, b) => Math.abs(a.x - b.x) < MIN_DX && Math.abs(a.y - b.y) < MIN_DY;
+  const placed = [];
+  return players.map((p, i) => {
+    if (locked.has(i)) { placed.push(p); return p; }
+    let best = p;
+    if (placed.some((q) => clash(best, q))) {
+      const candidates = [
+        [64, p.y], [36, p.y], [p.x - 26, p.y], [p.x + 26, p.y],
+        [100 - p.x, p.y], [26, p.y], [74, p.y],
+        [p.x, p.y - 25], [p.x, p.y + 25],
+      ];
+      for (const [cx, cy] of candidates) {
+        const trial = { ...p, x: clamp(cx, 8, 92), y: clamp(cy, 10, 92) };
+        if (!placed.some((q) => clash(trial, q))) { best = trial; break; }
+      }
+    }
+    placed.push(best);
+    return best;
+  });
+}
+function resolveLineupPositions(players, formation = '') {
   const list = Array.isArray(players) ? players : [];
   const counts = {};
   const seen = {};
@@ -2366,8 +2402,12 @@ function resolveLineupPositions(players) {
     const r = normalizePos(p.pos);
     counts[r] = (counts[r] || 0) + 1;
   });
-  return list.map((p, i) => {
+  const lanes = CENTRAL_MID_LANES[formation] || CENTRAL_MID_LANES['4-2-3-1'];
+  const locked = new Set();
+  let centralSeen = 0;
+  const resolved = list.map((p, i) => {
     if (typeof p.customX === 'number' && typeof p.customY === 'number') {
+      locked.add(i);
       return { ...p, x: Math.max(8, Math.min(92, p.customX)), y: Math.max(10, Math.min(92, p.customY)) };
     }
     const r = normalizePos(p.pos);
@@ -2377,13 +2417,17 @@ function resolveLineupPositions(players) {
     const total = counts[r] || 1;
     const idx = seen[r] || 0;
     seen[r] = idx + 1;
-    if (total > 1 && ['CB', 'DM', 'CDM', 'CM', 'AM', 'CAM', 'CF', 'ST'].includes(r)) {
+    if (CENTRAL_MID_ROLES.has(r)) {
+      const lane = lanes[centralSeen++];
+      if (lane) { x = lane[0]; y = lane[1]; }
+    } else if (total > 1 && ['CB', 'CF', 'ST'].includes(r)) {
       const spread = MULTI_X[Math.min(5, total)];
       if (spread && spread[idx] !== undefined) x = spread[idx];
     }
     if (r === 'CB' && total === 3 && idx === 1) y = 79;
     return { ...p, x, y, pos: r };
   });
+  return resolveCardOverlaps(resolved, locked);
 }
 
 const KIT_PATTERNS = new Set(['solid', 'stripes', 'hoops', 'halves']);
@@ -2404,6 +2448,7 @@ function normPlayer(p = {}, i = 0, side = 'home') {
     num: num === '' || num == null ? '' : String(num),
     name: String(p.name ?? ''),
     pos: normalizePos(p.pos ?? p.position ?? ''),
+    photo: String(p.photo ?? p.img ?? p.image ?? '').trim(),
     x: clamp(Number(p.x) || 50, 8, 92),
     y: clamp(Number(p.y) || 50, 10, 92),
     ...(Number.isFinite(customX) ? { customX: clamp(customX, 8, 92) } : {}),
@@ -2415,7 +2460,7 @@ function normPlayer(p = {}, i = 0, side = 'home') {
 }
 function roster(side) {
   const raw = (state[side]?.xi?.length ? state[side].xi : (state.lineups?.[side] || []));
-  return resolveLineupPositions(raw.slice(0, 11).map((p, i) => normPlayer(p, i, side)));
+  return resolveLineupPositions(raw.slice(0, 11).map((p, i) => normPlayer(p, i, side)), formationFor(side));
 }
 function benchRoster(side) {
   const raw = (state[side]?.bench?.length ? state[side].bench : (state.bench?.[side] || []));
@@ -2451,6 +2496,7 @@ function substitutionPatch(side, changes) {
       num: incoming.num || outgoing.num,
       name: incoming.name || outgoing.name,
       pos: incoming.pos || outgoing.pos,
+      photo: String(incoming.photo || outgoing.photo || '').trim(),
       captain: !!incoming.captain,
       yellow: Number(incoming.yellow) || 0,
       red: Number(incoming.red) || 0,
@@ -2827,6 +2873,7 @@ function directorTemplate(){
                   <input type="checkbox" id="lb-snap-grid" checked> Snap (2%)
                 </label>
                 <button class="btn sm" id="lb-reset-auto">Reset to Auto</button>
+                <button class="btn sm" id="lb-reset-lineup" title="Reset the selected team's XI and bench to the default lineup">Reset lineup</button>
               </div>
             </div>
             <div class="lb-pitch show-grid" id="lb-pitch">
@@ -3038,7 +3085,7 @@ function teamFields(side){
       <div class="field"><label>Kit pattern</label><select id="kit-pattern-${side}"><option value="solid">Solid</option><option value="stripes">Stripes</option><option value="hoops">Hoops</option><option value="halves">Halves</option></select></div>
       <div class="field"><label>Manager</label><input id="manager-${side}" placeholder="Head coach"></div>
     </div>
-    <div class="field" style="margin-top:10px"><label>Logo URL / data URL (optional)</label><div class="row" style="gap:6px;align-items:center"><input data-team="${side}" data-key="logo" placeholder="https://… or data:image/png;base64,…" style="flex:1;min-width:0"><button type="button" class="btn sm" data-upload-logo="${side}" title="Upload team crest" style="width:28px;height:30px;padding:0;flex:none">📁</button></div></div>
+    <div class="field" style="margin-top:10px"><label>Team Logo / Badge URL (optional)</label><div class="row" style="gap:6px;align-items:center"><input data-team="${side}" data-key="logo" placeholder="https://… or data:image/png;base64,…" style="flex:1;min-width:0"><button type="button" class="btn sm" data-upload-logo="${side}" title="Upload team crest" style="width:28px;height:30px;padding:0;flex:none">📁</button></div></div>
   </div>`;
 }
 const FORMATION_OPTIONS = ['4-3-3','4-2-3-1','4-4-2','3-5-2','3-4-2-1','4-1-4-1','5-3-2','Custom'];
@@ -3065,6 +3112,75 @@ function lineupEditor(side){
 function statFields(){
   const labels=[['possession','Possession %'],['shots','Shots'],['shotsOnTarget','On target'],['corners','Corners'],['fouls','Fouls'],['offsides','Offsides'],['yellowCards','Yellow cards'],['redCards','Red cards'],['saves','Saves']];
   return labels.map(([key,label])=>`<div class="field"><label>${label} — H / A</label><div class="grid2"><input type="number" data-stat="${key}" data-side="home"><input type="number" data-stat="${key}" data-side="away"></div></div>`).join('');
+}
+
+const DIRECTOR_EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+const CLOCK_ONLY_KEYS = new Set(['serverNow', 'clockSeconds', 'clockSec', 'clockBaseSec', 'clockBaseSeconds', 'clockStartedAt', 'clockRunning', 'updatedAt']);
+let selectDropdownOpen = false;
+let pointerDownActive = false;
+let pendingEditorRefresh = false;
+let nonClockSignature = null;
+
+function focusedDirectorEditor() {
+  const active = document.activeElement;
+  return active && DIRECTOR_EDITABLE_TAGS.has(active.tagName) && active.closest?.('#app') ? active : null;
+}
+function directorEditorBusy() {
+  // Native <select> popups can outlive/blur focus on some platforms, so track
+  // pointerdown on <select> and mid-click interaction in addition to focus.
+  return selectDropdownOpen || pointerDownActive || !!focusedDirectorEditor();
+}
+function directorStateSignature() {
+  try {
+    return JSON.stringify(state, (key, value) => CLOCK_ONLY_KEYS.has(key) ? undefined : value);
+  } catch { return null; }
+}
+function renderClockOnly() {
+  // Clock ticks must only touch text nodes — never rebuild form tabs or the
+  // live preview iframe (#mini-obs-preview manages its own DOM clock).
+  const sec = getLiveClockSec();
+  const text = fmtClock(sec);
+  const el = $('#director-preview .mini-clock span:not(.mini-extra)');
+  if (el && el.textContent !== text) el.textContent = text;
+  const extra = $('#director-preview .mini-extra');
+  const extraText = state.stoppageTime ? `+${state.stoppageTime}'` : '';
+  if (extra && extra.textContent !== extraText) extra.textContent = extraText;
+  const clockInput = $('#clock');
+  if (clockInput && document.activeElement !== clockInput && String(clockInput.value) !== String(Math.floor(sec))) {
+    clockInput.value = Math.floor(sec);
+  }
+}
+function renderLineupRows() {
+  $$('[data-lineup]').forEach(container=>{
+    const side=container.dataset.lineup;
+    const players=roster(side);
+    container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:32px minmax(0,1fr) 76px minmax(0,1fr) 26px 26px 26px;gap:4px">
+      <input class="num" data-player="${side}" data-index="${i}" data-key="num" value="${esc(p.num||'')}" placeholder="#">
+      <input data-player="${side}" data-index="${i}" data-key="name" value="${esc(p.name||'')}" placeholder="Player name">
+      <select data-player="${side}" data-index="${i}" data-key="pos" title="Position">${positionOptions(p.pos||'CM')}</select>
+      <input data-player="${side}" data-index="${i}" data-key="photo" value="${esc(p.photo||'')}" placeholder="Photo URL (optional)" title="Photo URL">
+      <button class="btn sm" data-upload-player="${side}" data-index="${i}" title="Upload player photo" style="padding:0;width:28px;height:30px">📁</button>
+      <button class="btn sm ${p.captain?'active':''}" data-captain="${side}" data-index="${i}" title="Captain" style="padding:0;width:28px;height:30px">★</button>
+      <button class="remove" data-remove-player="${side}" data-index="${i}">×</button>
+    </div>`).join('') || '<div class="tiny muted" style="margin-bottom:8px">No XI players yet.</div>';
+  });
+  $$('[data-bench]').forEach(container=>{
+    const side=container.dataset.bench;
+    const players=benchRoster(side);
+    container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:32px minmax(0,1fr) 76px 26px 26px;gap:4px">
+      <input class="num" data-bench-player="${side}" data-index="${i}" data-key="num" value="${esc(p.num||'')}" placeholder="#">
+      <input data-bench-player="${side}" data-index="${i}" data-key="name" value="${esc(p.name||'')}" placeholder="Bench player name">
+      <select data-bench-player="${side}" data-index="${i}" data-key="pos" title="Position">${positionOptions(p.pos||'CM')}</select>
+      <button class="btn sm" data-upload-bench="${side}" data-index="${i}" title="Upload bench player photo" style="padding:0;width:28px;height:30px">📁</button>
+      <button class="remove" data-remove-bench="${side}" data-index="${i}">×</button>
+    </div>`).join('') || '<div class="tiny muted" style="margin-bottom:8px">No bench players yet.</div>';
+  });
+}
+function flushPendingEditorRefresh() {
+  if (!pendingEditorRefresh || directorEditorBusy()) return;
+  pendingEditorRefresh = false;
+  renderLineupRows();
+  renderStandingsEditor();
 }
 
 function renderDirector(){
@@ -3111,7 +3227,8 @@ function renderDirector(){
   const sfxVolVal=$('#sfx-volume-val'); if(sfxVolVal) sfxVolVal.textContent = `${Math.round(Math.max(0,Math.min(1,Number(sfx.volume ?? 0.65)))*100)}%`;
   [['#sfx-goal-url','goalUrl'],['#sfx-card-url','cardUrl'],['#sfx-whistle-url','whistleUrl'],['#sfx-wipe-url','wipeUrl']].forEach(([sel,key])=>{ const el=$(sel); if(el && document.activeElement!==el) el.value = String(sfx[key]||''); });
   const tStatus=$('#ticker-status'); if(tStatus) tStatus.textContent=(state.ticker?.visible||state.activeOverlays?.ticker)?'Currently visible on output.':'Currently hidden.';
-  renderStandingsEditor();
+  if (focusedDirectorEditor()?.closest('#standings-editor')) pendingEditorRefresh = true;
+  else renderStandingsEditor();
   const assetSet=(sel,val)=>{const el=$(sel); if(el && document.activeElement!==el) el.value=val||'';};
   assetSet('#asset-home-logo',state.logos?.home);
   assetSet('#asset-away-logo',state.logos?.away);
@@ -3156,30 +3273,14 @@ function renderDirector(){
   const autoUpdate=$('#auto-update-lineup'); if(autoUpdate) autoUpdate.checked=state.autoUpdateLineup!==false;
   const autoStats=$('#auto-stats-goal'); if(autoStats) autoStats.checked=state.autoStatsOnGoal!==false;
   $$('[data-stat]').forEach(el=>{ const v=state.stats?.[el.dataset.stat]?.[el.dataset.side]; if(document.activeElement!==el) el.value=v??0; });
-  $$('[data-lineup]').forEach(container=>{
-    const side=container.dataset.lineup;
-    const players=roster(side);
-    container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:32px minmax(0,1fr) 76px minmax(0,1fr) 26px 26px 26px;gap:4px">
-      <input class="num" data-player="${side}" data-index="${i}" data-key="num" value="${esc(p.num||'')}" placeholder="#">
-      <input data-player="${side}" data-index="${i}" data-key="name" value="${esc(p.name||'')}" placeholder="Player name">
-      <select data-player="${side}" data-index="${i}" data-key="pos" title="Position">${positionOptions(p.pos||'CM')}</select>
-      <input data-player="${side}" data-index="${i}" data-key="photo" value="${esc(p.photo||'')}" placeholder="Photo URL (optional)" title="Photo URL">
-      <button class="btn sm" data-upload-player="${side}" data-index="${i}" title="Upload player photo" style="padding:0;width:28px;height:30px">📁</button>
-      <button class="btn sm ${p.captain?'active':''}" data-captain="${side}" data-index="${i}" title="Captain" style="padding:0;width:28px;height:30px">★</button>
-      <button class="remove" data-remove-player="${side}" data-index="${i}">×</button>
-    </div>`).join('') || '<div class="tiny muted" style="margin-bottom:8px">No XI players yet.</div>';
-  });
-  $$('[data-bench]').forEach(container=>{
-    const side=container.dataset.bench;
-    const players=benchRoster(side);
-    container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:32px minmax(0,1fr) 76px 26px 26px;gap:4px">
-      <input class="num" data-bench-player="${side}" data-index="${i}" data-key="num" value="${esc(p.num||'')}" placeholder="#">
-      <input data-bench-player="${side}" data-index="${i}" data-key="name" value="${esc(p.name||'')}" placeholder="Bench player name">
-      <select data-bench-player="${side}" data-index="${i}" data-key="pos" title="Position">${positionOptions(p.pos||'CM')}</select>
-      <button class="btn sm" data-upload-bench="${side}" data-index="${i}" title="Upload bench player photo" style="padding:0;width:28px;height:30px">📁</button>
-      <button class="remove" data-remove-bench="${side}" data-index="${i}">×</button>
-    </div>`).join('') || '<div class="tiny muted" style="margin-bottom:8px">No bench players yet.</div>';
-  });
+  if (directorEditorBusy()) {
+    // An input/textarea/select (or an open select dropdown) owns the user's
+    // focus; never replace the Lineups/Squad DOM via innerHTML.
+    pendingEditorRefresh = true;
+  } else {
+    renderLineupRows();
+    pendingEditorRefresh = false;
+  }
   renderEventLog();
   renderLineupBuilder();
   const clockToggle=$('#clock-toggle'); if(clockToggle) clockToggle.textContent=state.clockRunning?'Pause':'Start';
@@ -3915,6 +4016,13 @@ async function openPairModal(){
    RENDER + WIRING
    ============================================================ */
 function render(){
+  const sig = directorStateSignature();
+  if(nonClockSignature !== null && sig === nonClockSignature){
+    // Clock-only 1-second tick from the server: update clock text nodes only.
+    renderClockOnly();
+    return;
+  }
+  nonClockSignature = sig;
   renderDirector();
 }
 PC.setRender(render);
@@ -3974,7 +4082,75 @@ async function refreshServerStatus(){
   if(urlEl) urlEl.textContent = `http://localhost:${location.port || '3000'}/?obs=1`;
 }
 
+function commitTeamLogoField(el) {
+  if (!el || el.tagName !== 'INPUT' || el.dataset?.key !== 'logo' || !el.dataset?.team) return;
+  const side = el.dataset.team;
+  const url = String(el.value || '').trim();
+  if (el.value !== url) el.value = url;
+  const current = String(state.logos?.[side] ?? state[side]?.logoUrl ?? '').trim();
+  if (url !== current) sync.update({ logos: { [side]: url }, [side]: { logoUrl: url } });
+}
+
+function commitPhotoUrlField(el) {
+  if (!el || el.tagName !== 'INPUT' || el.dataset?.key !== 'photo') return;
+  const value = String(el.value || '').trim();
+  if (el.dataset.player) {
+    const side = el.dataset.player, index = Number(el.dataset.index);
+    const xi = roster(side).map(p => ({ ...p }));
+    if (xi[index] && String(xi[index].photo || '') !== value) {
+      xi[index].photo = value;
+      commitRoster(side, xi, benchRoster(side));
+    }
+  } else if (el.dataset.benchPlayer) {
+    const side = el.dataset.benchPlayer, index = Number(el.dataset.index);
+    const bench = benchRoster(side).map(p => ({ ...p }));
+    if (bench[index] && String(bench[index].photo || '') !== value) {
+      bench[index].photo = value;
+      commitRoster(side, roster(side), bench);
+    }
+  }
+}
+
 function wireDirector(){
+  // Track native <select> dropdowns and deferred lineup rebuilds so background
+  // sync/clock updates never destroy focused inputs or open dropdowns.
+  document.addEventListener('pointerdown', (e) => {
+    pointerDownActive = true;
+    selectDropdownOpen = !!(e.target?.closest?.('select'));
+  }, true);
+  const endPointer = () => { pointerDownActive = false; };
+  window.addEventListener('pointerup', endPointer, true);
+  window.addEventListener('pointercancel', endPointer, true);
+  document.addEventListener('change', (e) => {
+    if (e.target?.tagName === 'SELECT') selectDropdownOpen = false;
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (['Escape', 'Enter', 'Tab'].includes(e.key)) selectDropdownOpen = false;
+  }, true);
+  window.addEventListener('blur', () => { selectDropdownOpen = false; pointerDownActive = false; });
+  document.addEventListener('focusout', (e) => {
+    const target = e.target;
+    if (target?.dataset?.key === 'photo') {
+      setTimeout(() => { if (target.isConnected) commitPhotoUrlField(target); }, 0);
+    }
+    if (target?.dataset?.key === 'logo' && target.dataset?.team) {
+      setTimeout(() => { if (target.isConnected) commitTeamLogoField(target); }, 0);
+    }
+    if (target?.closest?.('[data-pane="lineups"], [data-pane="match"], #standings-editor')) {
+      setTimeout(flushPendingEditorRefresh, 0);
+    }
+  });
+  // Photo URL saves on change/paste/blur (trimmed) — never on every keystroke.
+  document.addEventListener('paste', (e) => {
+    const target = e.target;
+    if (target?.dataset?.key === 'photo') {
+      setTimeout(() => { if (target.isConnected) commitPhotoUrlField(target); }, 0);
+    }
+    if (target?.dataset?.key === 'logo' && target.dataset?.team) {
+      setTimeout(() => { if (target.isConnected) commitTeamLogoField(target); }, 0);
+    }
+  });
+
   // Robust tab switching (delegation + direct handlers)
   const bindTabs = () => {
     $$('.tab[data-tab]').forEach(tab=>{
@@ -4084,9 +4260,7 @@ function wireDirector(){
       const colorKey = key==='primary' ? 'primaryColor' : 'secondaryColor';
       sync.update({kitColors:{[side]:{[key]:el.value}}, [side]:{[colorKey]:el.value}});
     } else if(key==='logo'){
-      const url=String(el.value||'').trim();
-      el.value=url;
-      sync.update({logos:{[side]:url}, [side]:{logoUrl:url}});
+      commitTeamLogoField(el);
     }
   }));
   $('#score-home')?.addEventListener('change',e=>sync.update({scores:{home:Math.max(0,Number(e.target.value)||0)}}));
@@ -4216,16 +4390,17 @@ function wireDirector(){
   });
   document.addEventListener('change',e=>{
     const t=e.target;
+    if(t.dataset?.key === 'photo'){ commitPhotoUrlField(t); return; }
     if(t.dataset?.player){
       const side=t.dataset.player,index=Number(t.dataset.index),key=t.dataset.key;
       const xi=roster(side).map(p=>({...p}));
-      if(xi[index]){ xi[index][key]=key==='photo'?String(t.value||'').trim():t.value; commitRoster(side, xi, benchRoster(side)); }
+      if(xi[index]){ xi[index][key]=t.value; commitRoster(side, xi, benchRoster(side)); }
       return;
     }
     if(t.dataset?.benchPlayer){
       const side=t.dataset.benchPlayer,index=Number(t.dataset.index),key=t.dataset.key;
       const bench=benchRoster(side).map(p=>({...p}));
-      if(bench[index]){ bench[index][key]=key==='photo'?String(t.value||'').trim():t.value; commitRoster(side, roster(side), bench); }
+      if(bench[index]){ bench[index][key]=t.value; commitRoster(side, roster(side), bench); }
     }
   });
   document.addEventListener('click',e=>{
@@ -4410,7 +4585,7 @@ function renderLineupBuilder() {
   if (lbIsDragging) return;
   const host = $('#lb-nodes');
   if (!host) return;
-  const players = resolveLineupPositions(roster(lbActiveSide));
+  const players = resolveLineupPositions(roster(lbActiveSide), formationFor(lbActiveSide));
   host.innerHTML = players.map((p, i) => `
     <div class="lb-node" data-lb-idx="${i}" style="left:${p.x}%;top:${p.y}%">
       <b>${esc(p.num || i + 1)}</b>
@@ -4439,6 +4614,16 @@ function wireLineupBuilder() {
     team.xi = team.xi.map(({ customX, customY, ...rest }) => rest);
     sync.update({ [lbActiveSide]: team });
     renderLineupBuilder();
+  });
+
+  $('#lb-reset-lineup')?.addEventListener('click', () => {
+    const side = lbActiveSide === 'away' ? 'away' : 'home';
+    const defaults = defaultState();
+    const xi = (defaults[side]?.xi || []).map(p => ({ ...p }));
+    const bench = (defaults[side]?.bench || []).map(p => ({ ...p }));
+    commitRoster(side, xi, bench);
+    renderLineupBuilder();
+    toast(`${side === 'home' ? 'Home' : 'Away'} lineup reset`);
   });
 
   let dragIdx = null;
