@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PitchCast Pro — Real-Time Football Broadcast Graphics &amp; OBS Overlay</title>
-  <meta name="description" content="PitchCast Pro is a local, real-time football broadcast graphics suite: a Director control deck, a transparent 1920x1080 OBS overlay, and an installable iOS/Android phone remote synced over WebSocket.">
-  <meta name="keywords" content="football, soccer, obs, obs overlay, obs browser source, broadcast graphics, scorebug, tactical lineup, electron, websocket, pwa, nodejs, live match graphics, spotter remote, pitchcast pro">
+  <title>PitchCast Pro — Real-Time Football Broadcast Graphics & OBS Overlay</title>
+  <meta name="description" content="PitchCast Pro is a local, real-time football broadcast graphics suite: a Director control deck, a transparent 1920x1080 OBS overlay, a Figma-style Visual CMS Studio, and an installable iOS/Android phone remote synced over WebSocket.">
+  <meta name="keywords" content="football, soccer, obs, obs overlay, obs browser source, broadcast graphics, scorebug, tactical lineup, electron, websocket, pwa, nodejs, live match graphics, spotter remote, visual cms, pitchcast pro">
   <meta name="robots" content="index, follow">
   <meta name="author" content="dev-oryktos">
-  <meta name="theme-color" content="#070b14">
+  <meta name="theme-color" content="#050811">
   <link rel="canonical" href="https://dev-oryktos.github.io/pitchcast-pro/">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
@@ -16,40 +16,40 @@
   <!-- Open Graph / social preview -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="PitchCast Pro">
-  <meta property="og:title" content="PitchCast Pro — Real-Time Football Broadcast Graphics &amp; OBS Overlay">
-  <meta property="og:description" content="Director deck, transparent OBS overlay, and a phone spotter remote — one local system with real-time WebSocket sync. Download for Linux, Windows and macOS.">
+  <meta property="og:title" content="PitchCast Pro — Real-Time Football Broadcast Graphics & OBS Overlay">
+  <meta property="og:description" content="Director deck, transparent OBS overlay, Visual CMS Studio, and a phone spotter remote — one local system with real-time WebSocket sync.">
   <meta property="og:url" content="https://dev-oryktos.github.io/pitchcast-pro/">
   <meta property="og:image" content="https://dev-oryktos.github.io/pitchcast-pro/social-preview.png">
   <meta property="og:image:secure_url" content="https://dev-oryktos.github.io/pitchcast-pro/social-preview.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
-  <meta property="og:image:alt" content="PitchCast Pro — Real-Time Football Broadcast Graphics, Director Deck, OBS Overlay and Phone Remote">
+  <meta property="og:image:alt" content="PitchCast Pro — Real-Time Football Broadcast Graphics, Director Deck, OBS Overlay, Visual Studio and Phone Remote">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="PitchCast Pro — Real-Time Football Broadcast Graphics &amp; OBS Overlay">
-  <meta name="twitter:description" content="Director deck, transparent OBS overlay, and a phone spotter remote — one local system with real-time WebSocket sync.">
+  <meta name="twitter:title" content="PitchCast Pro — Real-Time Football Broadcast Graphics & OBS Overlay">
+  <meta name="twitter:description" content="Director deck, transparent OBS overlay, Visual CMS Studio, and a phone spotter remote — one local system with real-time WebSocket sync.">
   <meta name="twitter:image" content="https://dev-oryktos.github.io/pitchcast-pro/social-preview.png">
-
-  <!-- Paste your Google Search Console HTML verification tag below: -->
-  <!-- <meta name="google-site-verification" content="PASTE_YOUR_TOKEN_HERE" /> -->
 
   <style>
     :root {
-      --bg: #070b14;
-      --bg-soft: #0a1020;
-      --panel: #0d1524;
-      --panel-2: #101b2e;
-      --border: #1c2b43;
-      --border-bright: #26415f;
-      --text: #e7eef8;
-      --muted: #94a6bf;
+      --bg: #050811;
+      --bg-soft: #090f1d;
+      --panel: rgba(13, 21, 36, 0.78);
+      --panel-solid: #0d1524;
+      --panel-2: #111d33;
+      --border: rgba(56, 189, 248, 0.14);
+      --border-bright: rgba(56, 189, 248, 0.36);
+      --text: #eef4fc;
+      --muted: #93a6c2;
       --accent: #38bdf8;
-      --accent-deep: #0ea5e9;
+      --accent-deep: #0284c7;
+      --indigo: #6366f1;
       --green: #34d399;
       --amber: #fbbf24;
-      --radius: 16px;
-      --wrap: 1140px;
-      --nav-h: 70px;
+      --rose: #fb7185;
+      --radius: 18px;
+      --wrap: 1180px;
+      --nav-h: 72px;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -61,272 +61,433 @@
       color: var(--text);
       font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
       position: relative;
       isolation: isolate;
     }
-    body::before, body::after {
-      content: "";
-      position: fixed;
-      inset: 0;
-      z-index: -1;
-      pointer-events: none;
-    }
-    body::before {
+
+    /* ---------------- ambient animated background ---------------- */
+    .bg-grid {
+      position: fixed; inset: 0; z-index: -3; pointer-events: none;
       background-image:
-        linear-gradient(rgba(56,189,248,.055) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(56,189,248,.055) 1px, transparent 1px);
-      background-size: 48px 48px;
-      mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.35) 65%, transparent 100%);
-      -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0,0,0,.35) 65%, transparent 100%);
+        linear-gradient(rgba(56,189,248,.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56,189,248,.05) 1px, transparent 1px);
+      background-size: 52px 52px;
+      mask-image: radial-gradient(ellipse 85% 65% at 50% 10%, #000 35%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 10%, #000 35%, transparent 100%);
     }
-    body::after {
-      background:
-        radial-gradient(680px 420px at 12% 0%, rgba(56,189,248,.16), transparent 70%),
-        radial-gradient(620px 480px at 90% 22%, rgba(14,165,233,.10), transparent 72%),
-        radial-gradient(700px 500px at 50% 100%, rgba(56,189,248,.06), transparent 75%);
+    .orb {
+      position: fixed; border-radius: 50%; filter: blur(95px); pointer-events: none; z-index: -2;
+      opacity: .34; will-change: transform;
     }
+    .orb-1 {
+      width: 520px; height: 520px; top: -160px; left: -120px;
+      background: radial-gradient(circle, #0ea5e9, transparent 70%);
+      animation: drift 16s ease-in-out infinite alternate;
+    }
+    .orb-2 {
+      width: 480px; height: 480px; top: 20%; right: -160px;
+      background: radial-gradient(circle, #6366f1, transparent 70%);
+      animation: drift 20s ease-in-out infinite alternate-reverse;
+    }
+    .orb-3 {
+      width: 420px; height: 420px; bottom: -140px; left: 32%;
+      background: radial-gradient(circle, #10b981, transparent 70%);
+      opacity: .16;
+      animation: drift 22s ease-in-out infinite alternate;
+    }
+    @keyframes drift {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(44px, 32px) scale(1.08); }
+    }
+
     img { max-width: 100%; display: block; }
     a { color: inherit; }
-    h1, h2, h3, h4 { line-height: 1.2; margin: 0 0 .6em; letter-spacing: -.025em; }
-    h1 { font-size: clamp(2.5rem, 6vw, 4.4rem); }
-    h2 { font-size: clamp(1.9rem, 3.6vw, 2.8rem); }
-    h3 { font-size: 1.15rem; }
+    h1, h2, h3, h4 { line-height: 1.16; margin: 0 0 .55em; letter-spacing: -.03em; }
+    h1 { font-size: clamp(2.6rem, 6.2vw, 4.7rem); font-weight: 850; }
+    h2 { font-size: clamp(1.9rem, 3.8vw, 2.9rem); font-weight: 800; }
+    h3 { font-size: 1.15rem; font-weight: 700; }
     p { margin: 0 0 1rem; }
     code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
     section[id] { scroll-margin-top: calc(var(--nav-h) + 24px); }
     .wrap { width: min(var(--wrap), calc(100% - 40px)); margin-inline: auto; }
+
     .eyebrow {
-      display: inline-flex; align-items: center; gap: 9px;
-      color: var(--accent); font: 700 .78rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
-      letter-spacing: .16em; text-transform: uppercase; margin-bottom: 16px;
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(56,189,248,.09); border: 1px solid rgba(56,189,248,.24);
+      color: var(--accent); font: 700 .74rem/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .12em; text-transform: uppercase; margin-bottom: 18px;
     }
-    .eyebrow::before { content: ""; width: 22px; height: 1px; background: currentColor; }
-    .lede { color: var(--muted); font-size: 1.12rem; max-width: 62ch; }
-    .section { padding: 96px 0; }
-    .section-head { max-width: 760px; margin-bottom: 42px; }
+    .dot-pulse {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+      box-shadow: 0 0 0 0 rgba(52,211,153,.7);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%   { box-shadow: 0 0 0 0 rgba(52,211,153,.7); }
+      70%  { box-shadow: 0 0 0 8px rgba(52,211,153,0); }
+      100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); }
+    }
+    .gradient-text {
+      background: linear-gradient(120deg, #e0f2fe 0%, #38bdf8 45%, #818cf8 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .lede { color: var(--muted); font-size: clamp(1.02rem, 1.5vw, 1.15rem); max-width: 64ch; }
+    .section { padding: clamp(64px, 8vw, 108px) 0; }
+    .section-head { max-width: 760px; margin-bottom: 46px; }
 
     /* ---------------- nav ---------------- */
     .site-header {
-      position: sticky; top: 0; z-index: 50;
-      background: rgba(7,11,20,.82);
-      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      position: sticky; top: 0; z-index: 60;
+      background: rgba(5, 8, 17, 0.78);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
       border-bottom: 1px solid rgba(56,189,248,.12);
     }
-    .nav { height: var(--nav-h); display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-    .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; font-weight: 750; letter-spacing: -.02em; white-space: nowrap; }
-    .brand img { width: 34px; height: 34px; border-radius: 9px; box-shadow: 0 0 22px rgba(56,189,248,.22); }
+    .nav { height: var(--nav-h); display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+    .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+    .brand img { width: 36px; height: 36px; border-radius: 10px; box-shadow: 0 0 24px rgba(56,189,248,.28); transition: transform .25s ease; }
+    .brand:hover img { transform: rotate(-6deg) scale(1.06); }
     .brand span { font-size: 1.08rem; }
-    .brand small { font-weight: 500; color: var(--muted); font-size: .72rem; display: block; letter-spacing: .08em; text-transform: uppercase; }
+    .brand small { font-weight: 600; color: var(--muted); font-size: .68rem; display: block; letter-spacing: .1em; text-transform: uppercase; }
     .nav-links { display: flex; align-items: center; gap: 26px; }
-    .nav-links a:not(.btn) { text-decoration: none; color: var(--muted); font-size: .93rem; font-weight: 550; transition: color .18s ease; }
+    .nav-links a:not(.btn) {
+      text-decoration: none; color: var(--muted); font-size: .92rem; font-weight: 600;
+      position: relative; transition: color .2s ease;
+    }
+    .nav-links a:not(.btn)::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 2px;
+      border-radius: 2px; background: var(--accent);
+      transform: scaleX(0); transform-origin: center; transition: transform .22s ease;
+    }
     .nav-links a:not(.btn):hover, .nav-links a.active { color: var(--text); }
-    .nav-right { display: flex; align-items: center; gap: 12px; }
+    .nav-links a:not(.btn):hover::after, .nav-links a.active::after { transform: scaleX(1); }
+    .nav-right { display: flex; align-items: center; gap: 10px; }
     .nav-toggle {
-      display: none; background: var(--panel); color: var(--text); border: 1px solid var(--border);
-      border-radius: 10px; width: 42px; height: 38px; cursor: pointer; font-size: 1.15rem;
+      display: none; background: var(--panel-solid); color: var(--text); border: 1px solid var(--border-bright);
+      border-radius: 10px; width: 42px; height: 40px; cursor: pointer; font-size: 1.2rem;
     }
 
     /* ---------------- buttons ---------------- */
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 9px;
-      padding: 12px 20px; border-radius: 11px; font-weight: 700; font-size: .95rem;
+      padding: 13px 22px; border-radius: 12px; font-weight: 700; font-size: .95rem;
       text-decoration: none; border: 1px solid transparent; cursor: pointer;
-      transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease;
+      transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease;
+      white-space: nowrap;
     }
     .btn:hover { transform: translateY(-2px); }
-    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-deep)); color: #04121e; box-shadow: 0 10px 30px rgba(56,189,248,.22); }
-    .btn-primary:hover { box-shadow: 0 14px 36px rgba(56,189,248,.32); }
+    .btn:active { transform: translateY(0); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-deep));
+      color: #03111d;
+      box-shadow: 0 10px 28px rgba(56,189,248,.28);
+    }
+    .btn-primary:hover { box-shadow: 0 16px 38px rgba(56,189,248,.42); }
     .btn-ghost { background: rgba(13,21,36,.75); color: var(--text); border-color: var(--border-bright); }
-    .btn-ghost:hover { border-color: var(--accent); }
-    .btn-sm { padding: 8px 14px; font-size: .85rem; border-radius: 9px; }
+    .btn-ghost:hover { border-color: var(--accent); background: rgba(17,29,51,.9); }
+    .btn-sm { padding: 9px 15px; font-size: .85rem; border-radius: 10px; }
 
     /* ---------------- hero ---------------- */
-    .hero { padding: 88px 0 60px; }
-    .hero-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 56px; align-items: center; }
-    .hero h1 { margin: 0 0 20px; }
-    .hero h1 em { font-style: normal; color: var(--accent); }
-    .hero .subtitle { font-size: 1.18rem; color: var(--muted); max-width: 60ch; margin-bottom: 30px; }
-    .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
-    .hero-note { color: var(--muted); font-size: .87rem; }
+    .hero { padding: clamp(54px, 7vw, 96px) 0 44px; }
+    .hero-grid { display: grid; grid-template-columns: 1.02fr .98fr; gap: clamp(32px, 5vw, 56px); align-items: center; }
+    .hero h1 { margin: 0 0 18px; }
+    .hero .subtitle { font-size: clamp(1.04rem, 1.6vw, 1.18rem); color: var(--muted); max-width: 56ch; margin-bottom: 28px; }
+    .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 16px; color: var(--muted); font-size: .85rem; }
+    .hero-meta span { display: inline-flex; align-items: center; gap: 6px; }
 
-    .stats {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
-      margin-top: 64px; background: rgba(56,189,248,.12);
-      border: 1px solid rgba(56,189,248,.15); border-radius: var(--radius); overflow: hidden;
-    }
-    .stat { background: rgba(10,16,32,.92); padding: 22px 18px; text-align: center; }
-    .stat strong { display: block; font-size: 1rem; letter-spacing: -.01em; }
-    .stat span { display: block; color: var(--muted); font-size: .78rem; margin-top: 5px; }
-
-    /* Decorative broadcast mock */
-    .mock {
-      position: relative; border: 1px solid var(--border-bright); border-radius: 20px;
-      background: linear-gradient(150deg, rgba(16,27,46,.96), rgba(7,11,20,.96));
-      padding: 20px; box-shadow: 0 30px 80px rgba(0,0,0,.45), inset 0 1px rgba(255,255,255,.04);
+    /* ---------------- interactive broadcast simulator ---------------- */
+    .sim-wrap {
+      position: relative;
+      border: 1px solid var(--border-bright);
+      border-radius: 22px;
+      background: linear-gradient(155deg, rgba(16,27,46,.95), rgba(6,10,20,.96));
+      padding: 18px;
+      box-shadow: 0 36px 90px rgba(0,0,0,.55), 0 0 60px rgba(56,189,248,.08), inset 0 1px rgba(255,255,255,.06);
       overflow: hidden;
     }
-    .mock::before { content: ""; position: absolute; inset: 0; background: radial-gradient(420px 220px at 80% 5%, rgba(56,189,248,.16), transparent 70%); pointer-events: none; }
-    .mock-bar { display: flex; align-items: center; gap: 7px; margin-bottom: 22px; }
-    .mock-bar i { width: 9px; height: 9px; border-radius: 50%; background: #29405e; display: block; }
-    .mock-bar i:first-child { background: #ef5350; }
-    .mock-bar i:nth-child(2) { background: var(--amber); }
-    .mock-bar i:nth-child(3) { background: var(--green); }
-    .mock-bar span { margin-left: auto; color: var(--muted); font: 600 .7rem/1 ui-monospace, monospace; letter-spacing: .1em; }
-    .pitch {
-      height: 220px; border-radius: 12px; border: 1px solid rgba(56,189,248,.25);
+    .sim-bar {
+      display: flex; align-items: center; gap: 7px; margin-bottom: 14px;
+    }
+    .sim-bar i { width: 10px; height: 10px; border-radius: 50%; background: #29405e; display: block; }
+    .sim-bar i:first-child { background: #ef5350; }
+    .sim-bar i:nth-child(2) { background: var(--amber); }
+    .sim-bar i:nth-child(3) { background: var(--green); }
+    .sim-bar .sim-title {
+      margin-left: auto; color: var(--muted);
+      font: 700 .68rem/1 ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .sim-stage {
+      position: relative;
+      height: 256px;
+      border-radius: 14px;
+      border: 1px solid rgba(56,189,248,.22);
+      overflow: hidden;
       background:
-        repeating-linear-gradient(90deg, rgba(56,189,248,.035) 0 52px, transparent 52px 104px),
-        radial-gradient(circle at 50% 50%, transparent 0 34px, rgba(56,189,248,.28) 35px 36px, transparent 37px),
-        linear-gradient(160deg, #0c2a25, #071b1c 60%, #0b1d20);
-      position: relative; overflow: hidden;
+        repeating-linear-gradient(90deg, rgba(56,189,248,.03) 0 46px, transparent 46px 92px),
+        radial-gradient(circle at 50% 50%, transparent 0 36px, rgba(56,189,248,.28) 37px 38px, transparent 39px),
+        linear-gradient(160deg, #0b2e26 0%, #07191c 62%, #0a1b22 100%);
     }
-    .pitch::before, .pitch::after { content: ""; position: absolute; border: 1px solid rgba(56,189,248,.24); }
-    .pitch::before { inset: 14px; }
-    .pitch::after { left: 50%; top: 14px; bottom: 14px; width: 0; }
-    .player { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px rgba(56,189,248,.8); }
-    .player.away { background: #fb7185; box-shadow: 0 0 12px rgba(251,113,133,.7); }
-    .scorebug {
-      position: relative; margin-top: -30px; z-index: 2; width: min(100%, 340px);
-      margin-inline: auto; background: rgba(5,10,20,.94); border: 1px solid var(--border-bright);
-      border-radius: 10px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-      padding: 10px 14px; gap: 12px; box-shadow: 0 18px 40px rgba(0,0,0,.5);
+    .sim-stage::before, .sim-stage::after { content: ""; position: absolute; border: 1px solid rgba(56,189,248,.24); pointer-events: none; }
+    .sim-stage::before { inset: 14px; border-radius: 4px; }
+    .sim-stage::after { left: 50%; top: 14px; bottom: 14px; width: 0; }
+    .sim-bug {
+      position: absolute; top: 12px; right: 12px; z-index: 4;
+      background: rgba(5,10,20,.88); border: 1px solid rgba(251,113,133,.4);
+      color: #fda4af; border-radius: 999px; padding: 4px 10px;
+      font: 800 .66rem/1 ui-monospace, monospace; letter-spacing: .12em;
+      display: inline-flex; align-items: center; gap: 6px;
     }
-    .team { font-weight: 750; font-size: .85rem; }
-    .team.right { text-align: right; }
-    .team small { display: block; color: var(--muted); font-size: .62rem; letter-spacing: .12em; }
-    .score { font: 800 1.45rem/1 ui-monospace, monospace; white-space: nowrap; }
-    .score b { color: var(--accent); }
-    .mock-foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
-    .chip {
-      font: 600 .68rem/1 ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase;
-      border: 1px solid var(--border); border-radius: 999px; padding: 7px 10px; color: var(--muted);
-    }
-    .chip.live { color: #fda4af; border-color: rgba(251,113,133,.45); }
-    .chip.on { color: var(--accent); border-color: rgba(56,189,248,.45); }
+    .sim-bug i { width: 6px; height: 6px; border-radius: 50%; background: var(--rose); animation: pulse 1.6s infinite; }
 
-    /* ---------------- cards / features ---------------- */
+    /* animated players on pitch */
+    .player {
+      position: absolute; width: 22px; height: 22px; border-radius: 50%;
+      display: grid; place-items: center;
+      font: 800 .62rem/1 ui-monospace, monospace; color: #04121e;
+      background: var(--accent); box-shadow: 0 0 16px rgba(56,189,248,.75);
+      transform: translate(-50%, -50%);
+      animation: floatDot 4.5s ease-in-out infinite alternate;
+    }
+    .player.away { background: var(--rose); color: #1b050b; box-shadow: 0 0 16px rgba(251,113,133,.7); }
+    .player.p2 { animation-delay: -.8s; }
+    .player.p3 { animation-delay: -1.6s; }
+    .player.p4 { animation-delay: -2.2s; }
+    .player.p5 { animation-delay: -3.0s; }
+    @keyframes floatDot {
+      from { transform: translate(-50%, -50%) translateY(-4px); }
+      to   { transform: translate(-50%, -50%) translateY(5px); }
+    }
+
+    /* animated goal banner overlay */
+    .goal-banner {
+      position: absolute; left: 50%; top: 50%; z-index: 6;
+      transform: translate(-50%, -50%) scale(.75);
+      opacity: 0; pointer-events: none;
+      padding: 12px 26px; border-radius: 14px;
+      background: linear-gradient(120deg, rgba(14,165,233,.96), rgba(99,102,241,.96));
+      border: 1px solid rgba(255,255,255,.45);
+      box-shadow: 0 18px 50px rgba(14,165,233,.48);
+      text-align: center;
+      transition: transform .35s cubic-bezier(.16,1,.3,1), opacity .25s ease;
+    }
+    .goal-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .goal-banner strong { display: block; font-size: 1.45rem; font-weight: 900; letter-spacing: .06em; color: #fff; line-height: 1.05; }
+    .goal-banner span { display: block; font: 700 .7rem/1.3 ui-monospace, monospace; color: #e0f2fe; letter-spacing: .08em; text-transform: uppercase; margin-top: 2px; }
+
+    /* scorebug */
+    .scorebug {
+      position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+      z-index: 5; width: min(calc(100% - 24px), 380px);
+      background: rgba(5, 10, 20, 0.94);
+      border: 1px solid rgba(56,189,248,.36);
+      border-radius: 12px;
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+      padding: 9px 14px; gap: 10px;
+      box-shadow: 0 18px 40px rgba(0,0,0,.6);
+      transition: border-color .25s ease, background .25s ease;
+    }
+    .scorebug.skin-ucl { border-color: rgba(129,140,248,.55); background: rgba(14,18,52,.94); }
+    .scorebug.skin-laliga { border-color: rgba(251,113,133,.55); background: rgba(26,10,18,.94); }
+    .sb-team { font-weight: 800; font-size: .84rem; display: flex; align-items: center; gap: 8px; }
+    .sb-team.right { justify-content: flex-end; text-align: right; }
+    .sb-swatch { width: 10px; height: 22px; border-radius: 3px; background: var(--accent); flex: none; }
+    .sb-swatch.away { background: var(--rose); }
+    .sb-center { text-align: center; }
+    .sb-score { font: 900 1.35rem/1 ui-monospace, monospace; letter-spacing: .04em; white-space: nowrap; }
+    .sb-score b { color: var(--accent); }
+    .sb-clock { font: 700 .66rem/1 ui-monospace, monospace; color: var(--green); margin-top: 3px; }
+
+    /* interactive controls under simulator */
+    .sim-controls {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center;
+    }
+    .sim-btn {
+      flex: 1 1 auto;
+      padding: 8px 11px; border-radius: 9px;
+      background: rgba(17,29,51,.85); color: var(--text);
+      border: 1px solid var(--border); font: 700 .76rem/1 inherit; cursor: pointer;
+      transition: border-color .18s ease, background .18s ease, transform .15s ease;
+    }
+    .sim-btn:hover { border-color: var(--accent); background: rgba(56,189,248,.12); transform: translateY(-1px); }
+    .sim-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,.14); }
+    .sim-hint { color: var(--muted); font-size: .74rem; margin: 10px 0 0; text-align: center; }
+
+    /* ---------------- stats strip ---------------- */
+    .stats {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+      margin-top: 52px; background: rgba(56,189,248,.14);
+      border: 1px solid rgba(56,189,248,.18); border-radius: var(--radius); overflow: hidden;
+    }
+    .stat { background: rgba(9,15,29,.92); padding: 22px 18px; text-align: center; }
+    .stat strong { display: block; font-size: 1.05rem; letter-spacing: -.01em; color: var(--text); }
+    .stat span { display: block; color: var(--muted); font-size: .8rem; margin-top: 4px; }
+
+    /* ---------------- sync flow diagram ---------------- */
+    .flow {
+      display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
+      gap: 12px; align-items: center; margin-bottom: 46px;
+    }
+    .flow-node {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 18px 16px; text-align: center; backdrop-filter: blur(10px);
+      transition: border-color .2s ease, transform .2s ease;
+    }
+    .flow-node:hover { border-color: var(--accent); transform: translateY(-3px); }
+    .flow-node .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px;
+      background: rgba(56,189,248,.12); color: var(--accent);
+      font: 700 .66rem/1.4 ui-monospace, monospace; margin-bottom: 8px;
+    }
+    .flow-node strong { display: block; font-size: .96rem; margin-bottom: 2px; }
+    .flow-node small { color: var(--muted); font-size: .78rem; }
+    .flow-arrow { color: var(--accent); font: 800 1.2rem/1 ui-monospace, monospace; opacity: .75; text-align: center; }
+
+    /* ---------------- cards ---------------- */
     .grid { display: grid; gap: 18px; }
     .grid-3 { grid-template-columns: repeat(3, 1fr); }
     .grid-2 { grid-template-columns: repeat(2, 1fr); }
     .card {
-      background: linear-gradient(160deg, rgba(16,27,46,.9), rgba(11,17,30,.9));
+      position: relative; overflow: hidden;
+      background: linear-gradient(165deg, rgba(16,27,46,.88), rgba(9,15,29,.92));
       border: 1px solid var(--border); border-radius: var(--radius); padding: 26px;
-      transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+      transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
     }
-    .card:hover { transform: translateY(-3px); border-color: var(--border-bright); box-shadow: 0 16px 40px rgba(0,0,0,.28); }
+    .card::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+      background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), rgba(56,189,248,.12), transparent 65%);
+      transition: opacity .25s ease;
+    }
+    .card:hover::before { opacity: 1; }
+    .card:hover { transform: translateY(-4px); border-color: var(--border-bright); box-shadow: 0 20px 44px rgba(0,0,0,.35); }
     .card .icon {
-      width: 42px; height: 42px; display: grid; place-items: center; border-radius: 11px;
-      background: rgba(56,189,248,.1); border: 1px solid rgba(56,189,248,.22);
-      color: var(--accent); font: 700 1.1rem/1 ui-monospace, monospace; margin-bottom: 18px;
+      width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px;
+      background: rgba(56,189,248,.1); border: 1px solid rgba(56,189,248,.24);
+      color: var(--accent); font: 800 1.05rem/1 ui-monospace, monospace; margin-bottom: 18px;
     }
     .card p { color: var(--muted); font-size: .94rem; margin: 0; }
     .card ul { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: .9rem; }
     .card li + li { margin-top: 6px; }
-    .path { color: var(--accent); font: 600 .8rem/1.5 ui-monospace, monospace; }
+    .path { display: inline-block; margin-top: 12px; color: var(--accent); font: 700 .78rem/1 ui-monospace, monospace; background: rgba(56,189,248,.09); padding: 5px 9px; border-radius: 7px; }
 
     /* ---------------- tabs ---------------- */
     .tabs {
       display: flex; gap: 6px; flex-wrap: wrap; padding: 6px;
-      background: rgba(11,17,30,.9); border: 1px solid var(--border);
-      border-radius: 13px; margin-bottom: 20px;
+      background: rgba(9,15,29,.92); border: 1px solid var(--border);
+      border-radius: 14px; margin-bottom: 20px;
     }
     .tab {
       background: transparent; border: 1px solid transparent; color: var(--muted);
-      padding: 10px 17px; border-radius: 9px; font-family: inherit; font-size: .9rem; font-weight: 650; line-height: 1.2; cursor: pointer;
-      transition: color .18s ease, background .18s ease, border-color .18s ease;
+      padding: 10px 18px; border-radius: 10px; font-family: inherit; font-size: .9rem; font-weight: 700;
+      cursor: pointer; transition: color .18s ease, background .18s ease, border-color .18s ease;
     }
     .tab:hover { color: var(--text); }
-    .tab[aria-selected="true"] { color: var(--accent); background: rgba(56,189,248,.1); border-color: rgba(56,189,248,.28); }
+    .tab[aria-selected="true"] { color: var(--accent); background: rgba(56,189,248,.12); border-color: rgba(56,189,248,.3); }
     .panel[hidden] { display: none !important; }
-    .panel { background: linear-gradient(160deg, rgba(16,27,46,.9), rgba(10,16,30,.92)); border: 1px solid var(--border); border-radius: var(--radius); padding: 30px; }
+    .panel {
+      background: linear-gradient(160deg, rgba(16,27,46,.9), rgba(9,15,29,.94));
+      border: 1px solid var(--border); border-radius: var(--radius); padding: 30px;
+      animation: fadePanel .28s ease;
+    }
+    @keyframes fadePanel { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
     .panel h3 { font-size: 1.4rem; }
     .steps { counter-reset: step; list-style: none; margin: 18px 0 0; padding: 0; }
-    .steps li { position: relative; padding-left: 42px; margin-bottom: 15px; color: var(--muted); }
+    .steps li { position: relative; padding-left: 42px; margin-bottom: 16px; color: var(--muted); }
     .steps li::before {
       counter-increment: step; content: counter(step);
       position: absolute; left: 0; top: 1px; width: 26px; height: 26px; border-radius: 8px;
       display: grid; place-items: center; background: rgba(56,189,248,.12);
-      border: 1px solid rgba(56,189,248,.3); color: var(--accent); font: 700 .78rem/1 ui-monospace, monospace;
+      border: 1px solid rgba(56,189,248,.32); color: var(--accent); font: 800 .78rem/1 ui-monospace, monospace;
     }
     .steps b { color: var(--text); }
     .code-row { display: flex; align-items: center; gap: 10px; margin: 8px 0 18px; }
-    .code-row code {
+    .code-row code, .url-box code {
       flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 12px 14px;
-      background: #060a13; border: 1px solid var(--border); border-radius: 9px;
+      background: #04070f; border: 1px solid var(--border); border-radius: 10px;
       color: #a5e8ff; font-size: .85rem;
     }
-    .copy { flex: none; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px; cursor: pointer; font-size: .78rem; }
+    .copy {
+      flex: none; background: var(--panel-2); color: var(--text);
+      border: 1px solid var(--border-bright); border-radius: 9px; padding: 10px 13px;
+      cursor: pointer; font-size: .78rem; font-weight: 700; transition: all .18s ease;
+    }
     .copy:hover { color: var(--accent); border-color: var(--accent); }
+    .copy.copied { color: var(--green); border-color: var(--green); }
     .note {
       border-left: 3px solid var(--amber); background: rgba(251,191,36,.07);
       padding: 13px 16px; border-radius: 0 10px 10px 0; color: #e8d8b5; font-size: .9rem; margin-top: 18px;
     }
     .note.info { border-left-color: var(--accent); background: rgba(56,189,248,.07); color: #c9e6f7; }
-
-    /* ---------------- guide ---------------- */
-    .url-box {
-      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-      background: #060a13; border: 1px solid var(--border-bright); border-radius: 10px;
-      padding: 12px 14px; margin: 12px 0 18px;
-    }
-    .url-box code { color: #a5e8ff; font-size: .9rem; word-break: break-all; }
-    .tag { font: 700 .66rem/1 ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+    .url-box { display: flex; align-items: center; gap: 10px; margin: 12px 0 18px; }
+    .tag { font: 800 .68rem/1 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
 
     /* ---------------- FAQ ---------------- */
     details {
-      background: rgba(13,21,36,.86); border: 1px solid var(--border); border-radius: 13px;
-      padding: 0 20px; margin-bottom: 12px;
+      background: rgba(13,21,36,.82); border: 1px solid var(--border); border-radius: 14px;
+      padding: 0 22px; margin-bottom: 12px; transition: border-color .2s ease;
     }
     details[open] { border-color: var(--border-bright); }
-    summary { cursor: pointer; font-weight: 650; padding: 18px 0; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+    summary {
+      cursor: pointer; font-weight: 700; padding: 18px 0; list-style: none;
+      display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    }
     summary::-webkit-details-marker { display: none; }
-    summary::after { content: "+"; color: var(--accent); font-size: 1.2rem; line-height: 1; }
-    details[open] summary::after { content: "−"; }
+    summary::after { content: "+"; color: var(--accent); font-size: 1.3rem; line-height: 1; transition: transform .2s ease; }
+    details[open] summary::after { content: "−"; transform: rotate(180deg); }
     details p { color: var(--muted); padding-bottom: 18px; margin: 0; font-size: .94rem; }
     details a { color: var(--accent); }
 
-    /* ---------------- disclaimer ---------------- */
+    /* ---------------- disclaimer & footer ---------------- */
     .disclaimer {
       border: 1px solid rgba(251,191,36,.28); border-radius: var(--radius);
-      background: linear-gradient(150deg, rgba(251,191,36,.07), rgba(13,21,36,.9) 55%);
+      background: linear-gradient(150deg, rgba(251,191,36,.07), rgba(13,21,36,.92) 55%);
       padding: 30px;
     }
-    .disclaimer h2 { font-size: 1.45rem; color: #fcd34d; }
+    .disclaimer h2 { font-size: 1.4rem; color: #fcd34d; }
     .disclaimer p { color: #d5c9ae; font-size: .93rem; margin-bottom: 0; }
     .disclaimer p + p { margin-top: 12px; }
     .disclaimer strong { color: #fde68a; }
 
-    /* ---------------- footer ---------------- */
-    footer { border-top: 1px solid var(--border); padding: 34px 0 46px; background: rgba(7,11,20,.7); }
+    footer { border-top: 1px solid var(--border); padding: 34px 0 46px; background: rgba(5,8,17,.8); }
     .foot { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
     .foot p { color: var(--muted); font-size: .86rem; margin: 0; }
     .foot-links { display: flex; gap: 20px; flex-wrap: wrap; }
-    .foot-links a { color: var(--muted); font-size: .86rem; text-decoration: none; }
+    .foot-links a { color: var(--muted); font-size: .86rem; text-decoration: none; transition: color .18s ease; }
     .foot-links a:hover { color: var(--accent); }
 
+    /* ---------------- scroll reveal ---------------- */
     .reveal { opacity: 1; }
-    .js .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+    .js .reveal { opacity: 0; transform: translateY(22px); transition: opacity .65s cubic-bezier(.16,1,.3,1), transform .65s cubic-bezier(.16,1,.3,1); }
     .js .reveal.in-view { opacity: 1; transform: none; }
 
-    @media (max-width: 900px) {
+    /* ---------------- responsive ---------------- */
+    @media (max-width: 980px) {
       .hero-grid, .grid-2 { grid-template-columns: 1fr; }
-      .hero { padding-top: 64px; }
+      .flow { grid-template-columns: 1fr 1fr; }
+      .flow-arrow { display: none; }
       .stats { grid-template-columns: repeat(2, 1fr); }
       .grid-3 { grid-template-columns: repeat(2, 1fr); }
-      .nav-links { display: none; position: absolute; top: var(--nav-h); left: 0; right: 0; flex-direction: column; align-items: stretch; gap: 0; padding: 12px 20px 20px; background: #080d18; border-bottom: 1px solid var(--border); }
+      .nav-links {
+        display: none; position: absolute; top: var(--nav-h); left: 0; right: 0;
+        flex-direction: column; align-items: stretch; gap: 0; padding: 12px 20px 22px;
+        background: #070c17; border-bottom: 1px solid var(--border-bright);
+      }
       .nav-links.open { display: flex; }
-      .nav-links a:not(.btn) { padding: 10px 0; border-bottom: 1px solid rgba(56,189,248,.07); }
+      .nav-links a:not(.btn) { padding: 12px 0; border-bottom: 1px solid rgba(56,189,248,.08); }
+      .nav-links a:not(.btn)::after { display: none; }
       .nav-toggle { display: block; }
       .nav-right .btn { display: none; }
     }
-    @media (max-width: 620px) {
-      .section { padding: 68px 0; }
-      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    @media (max-width: 640px) {
+      .wrap { width: calc(100% - 28px); }
+      .grid-3, .grid-2, .flow, .stats { grid-template-columns: 1fr; }
       .panel { padding: 22px 18px; }
-      .wrap { width: calc(100% - 32px); }
-      .tab { flex: 1 1 45%; text-align: center; }
-      .hero h1 { font-size: 2.5rem; }
+      .tab { flex: 1 1 46%; text-align: center; }
+      .url-box, .code-row { flex-direction: column; align-items: stretch; }
+      .sim-stage { height: 220px; }
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
@@ -338,21 +499,26 @@
 </head>
 <body>
 
+<div class="bg-grid" aria-hidden="true"></div>
+<div class="orb orb-1" aria-hidden="true"></div>
+<div class="orb orb-2" aria-hidden="true"></div>
+<div class="orb orb-3" aria-hidden="true"></div>
+
 <header class="site-header">
   <nav class="nav wrap" aria-label="Main navigation">
     <a class="brand" href="#top" aria-label="PitchCast Pro home">
-      <img src="logo.png" alt="PitchCast Pro logo" width="34" height="34">
+      <img src="logo.png" alt="PitchCast Pro logo" width="36" height="36">
       <span>PitchCast Pro<small>Broadcast control suite</small></span>
     </a>
     <div class="nav-links" id="nav-links">
       <a href="#features">Features</a>
       <a href="#download">Download</a>
-      <a href="#guide">OBS &amp; Phone</a>
+      <a href="#guide">OBS & Phone</a>
       <a href="#faq">FAQ</a>
       <a href="https://github.com/dev-oryktos/pitchcast-pro" target="_blank" rel="noopener">GitHub</a>
     </div>
     <div class="nav-right">
-      <a class="btn btn-primary btn-sm" href="https://github.com/dev-oryktos/pitchcast-pro/releases" target="_blank" rel="noopener">Download</a>
+      <a class="btn btn-primary btn-sm" href="https://github.com/dev-oryktos/pitchcast-pro/releases" target="_blank" rel="noopener">↓ Download</a>
       <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links">☰</button>
     </div>
   </nav>
@@ -364,46 +530,66 @@
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="reveal">
-        <span class="eyebrow">Open-source · Local-first · MIT licensed</span>
-        <h1>PitchCast <em>Pro</em></h1>
-        <p class="subtitle">Real-Time Football Broadcast Graphics • Director Deck • OBS Overlay • Phone Remote. Run the whole match-day graphics workflow on your own machine.</p>
+        <span class="eyebrow"><span class="dot-pulse"></span> Open-source · Local-first · MIT licensed</span>
+        <h1>Broadcast football<br><span class="gradient-text">like the pros.</span></h1>
+        <p class="subtitle">One local app powering a <strong>Director Deck</strong>, a transparent <strong>1920×1080 OBS Overlay</strong>, a <strong>Figma-style Visual CMS Studio</strong>, and an installable <strong>Phone Spotter Remote</strong> — synced in real time over WebSocket.</p>
         <div class="hero-cta">
           <a class="btn btn-primary" href="https://github.com/dev-oryktos/pitchcast-pro/releases" target="_blank" rel="noopener">↓ Download Latest Release</a>
-          <a class="btn btn-ghost" href="https://github.com/dev-oryktos/pitchcast-pro" target="_blank" rel="noopener">View on GitHub ↗</a>
+          <a class="btn btn-ghost" href="#features">Explore features ↓</a>
         </div>
-        <p class="hero-note">Linux · Windows · macOS desktop builds, or run from source with Node.js 20+.</p>
+        <div class="hero-meta">
+          <span>✔ No cloud account</span>
+          <span>✔ Linux · Windows · macOS</span>
+          <span>✔ Node.js 20+</span>
+        </div>
       </div>
 
-      <div class="mock reveal" aria-label="Illustration of the PitchCast Pro broadcast output">
-        <div class="mock-bar"><i></i><i></i><i></i><span>OBS · 1920×1080 · TRANSPARENT</span></div>
-        <div class="pitch">
-          <span class="player" style="left:22%;top:28%"></span>
-          <span class="player" style="left:34%;top:48%"></span>
-          <span class="player" style="left:27%;top:70%"></span>
-          <span class="player away" style="left:74%;top:24%"></span>
-          <span class="player away" style="left:66%;top:52%"></span>
-          <span class="player away" style="left:79%;top:72%"></span>
+      <!-- Interactive Live Simulator -->
+      <div class="sim-wrap reveal" aria-label="Interactive PitchCast Pro broadcast preview">
+        <div class="sim-bar">
+          <i></i><i></i><i></i>
+          <span class="sim-title">OBS · 1920×1080 · LIVE PREVIEW</span>
         </div>
-        <div class="scorebug">
-          <div class="team">HOME<small>HOM</small></div>
-          <div class="score"><b>1</b> : <b>0</b></div>
-          <div class="team right">AWAY<small>AWY</small></div>
+        <div class="sim-stage">
+          <span class="sim-bug"><i></i> LIVE</span>
+          <span class="player" style="left:22%;top:28%">11</span>
+          <span class="player p2" style="left:36%;top:50%">8</span>
+          <span class="player p3" style="left:25%;top:72%">4</span>
+          <span class="player away p4" style="left:75%;top:26%">9</span>
+          <span class="player away p5" style="left:65%;top:52%">10</span>
+          <span class="player away p2" style="left:78%;top:72%">5</span>
+
+          <div class="goal-banner" id="sim-banner" role="status" aria-live="polite">
+            <strong id="sim-banner-title">GOAL!</strong>
+            <span id="sim-banner-sub">HOME TEAM · 42:18</span>
+          </div>
+
+          <div class="scorebug" id="sim-scorebug">
+            <div class="sb-team"><span class="sb-swatch"></span><span>HOM</span></div>
+            <div class="sb-center">
+              <div class="sb-score"><b id="sim-h">1</b> : <b id="sim-a">0</b></div>
+              <div class="sb-clock" id="sim-clock">42:18 · 1ST</div>
+            </div>
+            <div class="sb-team right"><span>AWY</span><span class="sb-swatch away"></span></div>
+          </div>
         </div>
-        <div class="mock-foot">
-          <span class="chip live">● Live</span>
-          <span class="chip on">Clock synced</span>
-          <span class="chip on">Roster ready</span>
-          <span class="chip">WebSocket</span>
+
+        <div class="sim-controls" role="group" aria-label="Try live overlay controls">
+          <button class="sim-btn" id="btn-goal-h" type="button">⚽ Home Goal</button>
+          <button class="sim-btn" id="btn-goal-a" type="button">⚽ Away Goal</button>
+          <button class="sim-btn active" id="btn-clock" type="button">⏸ Clock</button>
+          <button class="sim-btn" id="btn-skin" type="button">🎨 Skin: PL</button>
         </div>
+        <p class="sim-hint">Interactive demo — tap a button above to simulate real-time WebSocket updates.</p>
       </div>
     </div>
 
     <div class="wrap">
       <div class="stats reveal">
-        <div class="stat"><strong>Electron Desktop</strong><span>native Linux / Windows / macOS app</span></div>
-        <div class="stat"><strong>OBS 1920×1080 Overlay</strong><span>transparent browser source</span></div>
-        <div class="stat"><strong>iOS/Android PWA Remote</strong><span>installable phone remote</span></div>
-        <div class="stat"><strong>MIT License</strong><span>free &amp; open source</span></div>
+        <div class="stat"><strong>4 Connected Apps</strong><span>Director · OBS · Studio · Phone</span></div>
+        <div class="stat"><strong>Anti-Flicker OBS</strong><span>persistent layers, DOM-only clock</span></div>
+        <div class="stat"><strong>Figma & Stitch Paste</strong><span>no-code custom graphics studio</span></div>
+        <div class="stat"><strong>100% Local & Free</strong><span>MIT license · zero subscriptions</span></div>
       </div>
     </div>
   </section>
@@ -412,58 +598,87 @@
   <section class="section" id="features">
     <div class="wrap">
       <div class="section-head reveal">
-        <span class="eyebrow">One system, three views</span>
+        <span class="eyebrow">One server, four views</span>
         <h2>Everything you need on match day</h2>
-        <p class="lede">A Director deck to drive the broadcast, a transparent overlay for OBS, and a phone remote for your spotter — all kept in sync in real time by a small local server.</p>
+        <p class="lede">Every control, graphic, lineup, and phone tap stays locked in sync through a single local WebSocket server.</p>
       </div>
+
+      <!-- Visual Sync Flow -->
+      <div class="flow reveal" aria-label="System architecture flow">
+        <div class="flow-node">
+          <span class="badge">Control Room</span>
+          <strong>Director Deck</strong>
+          <small>Scores, clock, lineups, skins</small>
+        </div>
+        <div class="flow-arrow">⇄</div>
+        <div class="flow-node">
+          <span class="badge">Local Server</span>
+          <strong>WebSocket Hub</strong>
+          <small>Drift-proof clock & atomic save</small>
+        </div>
+        <div class="flow-arrow">⇄</div>
+        <div class="flow-node">
+          <span class="badge">Visual CMS</span>
+          <strong>Studio Designer</strong>
+          <small>Figma/Stitch paste & animations</small>
+        </div>
+        <div class="flow-arrow">⇄</div>
+        <div class="flow-node">
+          <span class="badge">On-Air + Bench</span>
+          <strong>OBS & Phone</strong>
+          <small>1920×1080 overlay & PWA remote</small>
+        </div>
+      </div>
+
       <div class="grid grid-3">
         <article class="card reveal">
           <div class="icon">01</div>
-          <h3>Director deck</h3>
-          <p>One browser tab to run the match: score, clock, period, stoppage time, events and graphics.</p>
-          <p class="path">/</p>
+          <h3>Director Deck</h3>
+          <p>Run the entire broadcast from one clean control room: match clock, stoppage time, score, hotkeys, event log with undo, and live mini preview.</p>
+          <span class="path">/</span>
         </article>
         <article class="card reveal">
           <div class="icon">02</div>
-          <h3>Transparent OBS overlay</h3>
-          <p>A 1920×1080 browser source with persistent layers and DOM-only clock updates to avoid flicker.</p>
-          <p class="path">/?obs=1</p>
+          <h3>Transparent OBS Overlay</h3>
+          <p>1920×1080 browser source with persistent layers, HTML diff caching, and DOM-only clock ticks to keep your broadcast completely flicker-free.</p>
+          <span class="path">/?obs=1</span>
         </article>
         <article class="card reveal">
           <div class="icon">03</div>
-          <h3>Phone spotter remote</h3>
-          <p>Installable PWA for iOS Safari and Android Chrome. Control score, clock and quick graphics from the bench.</p>
-          <p class="path">/?mode=phone</p>
+          <h3>Visual CMS Studio</h3>
+          <p>Figma-style draft-isolated editor. Paste SVG/PNG from Figma or HTML from Stitch, attach animation presets, and swap any live match event with zero code.</p>
+          <span class="path">/studio</span>
         </article>
         <article class="card reveal">
           <div class="icon">04</div>
-          <h3>Real-time WebSocket sync</h3>
-          <p>State changes and presence propagate instantly between Director, OBS and every connected phone.</p>
+          <h3>Phone Spotter Remote</h3>
+          <p>Installable PWA for iOS & Android. Trigger goals, cards, subs, VAR, wipes, and penalty kicks directly from the touchline via QR pairing.</p>
+          <span class="path">/?mode=phone</span>
         </article>
         <article class="card reveal">
           <div class="icon">05</div>
-          <h3>Server-authoritative clock</h3>
-          <p>A drift-resistant match clock owned by the local server, so every screen shows the same time.</p>
+          <h3>Lineups & EA FC Cards</h3>
+          <p>Wave Pitch and cinematic PL Showcase modes, drag-and-drop Visual Grid Builder, custom jersey numbers (00–99+), and photo URL or local uploads.</p>
         </article>
         <article class="card reveal">
           <div class="icon">06</div>
-          <h3>Broadcast graphics suite</h3>
-          <p>Scorebug, tactical lineup slate, goal, card, substitution, VAR, lower third, stats and sponsor bug — plus channel bug, offside, replay, matchday intro and more.</p>
+          <h3>Full Graphics Suite</h3>
+          <p>Scorebug, goal/card/sub banners, VAR checks, offside, replay wipes, penalty shootout board, stats card, ticker, sponsor bug, and standings table.</p>
         </article>
         <article class="card reveal">
           <div class="icon">07</div>
-          <h3>Roster-driven modals</h3>
-          <p>Quick event modals built from your XI and bench, with multi-row substitutions and auto-swap.</p>
+          <h3>Broadcast Skins & Audio</h3>
+          <p>Switch between PL, LaLiga, UCL, or custom themes. Built-in Web Audio SFX synth (whistle, goal arpeggio, wipe) or upload your own stingers.</p>
         </article>
         <article class="card reveal">
           <div class="icon">08</div>
-          <h3>Media uploads &amp; skins</h3>
-          <p>Upload logos, stingers and sponsor media; assign channel bugs and switch between broadcast skins.</p>
+          <h3>Server-Authoritative Sync</h3>
+          <p>One normalized state object shared by every device with 30s heartbeats, automatic reconnect, and BroadcastChannel fallback.</p>
         </article>
         <article class="card reveal">
           <div class="icon">09</div>
-          <h3>Persistent match state</h3>
-          <p>Match data is saved to <code>match_state.json</code> and assets stay local — no cloud account needed.</p>
+          <h3>Local Persistence</h3>
+          <p>Match data saves atomically to <code>match_state.json</code> and uploaded logos/stingers stay in <code>assets/</code> — no internet required during kickoff.</p>
         </article>
       </div>
     </div>
@@ -473,9 +688,9 @@
   <section class="section" id="download">
     <div class="wrap">
       <div class="section-head reveal">
-        <span class="eyebrow">Get started</span>
-        <h2>Download &amp; setup</h2>
-        <p class="lede">Grab a desktop build from the latest release, or run the standalone server straight from source.</p>
+        <span class="eyebrow">Get started in 60 seconds</span>
+        <h2>Download & setup</h2>
+        <p class="lede">Grab a native desktop installer from GitHub Releases, or run the standalone server straight from source.</p>
       </div>
 
       <div class="tabs reveal" role="tablist" aria-label="Platform setup instructions">
@@ -498,7 +713,7 @@
           </li>
         </ol>
         <p class="tag" style="margin-top:22px">Option B · Debian package</p>
-        <div class="code-row"><code id="cmd-linux-c">sudo dpkg -i pitchcast-pro_*_amd64.deb &amp;&amp; sudo apt-get -f install</code><button class="copy" data-copy-target="cmd-linux-c" type="button">Copy</button></div>
+        <div class="code-row"><code id="cmd-linux-c">sudo dpkg -i pitchcast-pro_*_amd64.deb && sudo apt-get -f install</code><button class="copy" data-copy-target="cmd-linux-c" type="button">Copy</button></div>
         <p style="color:var(--muted);font-size:.92rem">Launch <b>PitchCast Pro</b> from your app menu. The desktop app starts the local server automatically.</p>
       </div>
 
@@ -525,15 +740,14 @@
       <div class="panel reveal" id="panel-dev" role="tabpanel" aria-labelledby="tab-dev" hidden>
         <h3>Standalone server / Electron dev mode</h3>
         <p style="color:var(--muted)">Requires Node.js 20+ and npm.</p>
-        <p class="tag">Install &amp; run from source</p>
-        <div class="code-row"><code id="cmd-dev-a">git clone https://github.com/dev-oryktos/pitchcast-pro.git &amp;&amp; cd pitchcast-pro &amp;&amp; npm install</code><button class="copy" data-copy-target="cmd-dev-a" type="button">Copy</button></div>
+        <p class="tag">Install & run from source</p>
+        <div class="code-row"><code id="cmd-dev-a">git clone https://github.com/dev-oryktos/pitchcast-pro.git && cd pitchcast-pro && npm install</code><button class="copy" data-copy-target="cmd-dev-a" type="button">Copy</button></div>
         <div class="code-row"><code id="cmd-dev-b">node server.js</code><button class="copy" data-copy-target="cmd-dev-b" type="button">Copy</button></div>
-        <p style="color:var(--muted);font-size:.92rem"><code>npm start</code> and <code>npm run server</code> are aliases for the same server. Open <code>http://localhost:3000/</code> afterwards.</p>
-        <p class="tag" style="margin-top:22px">Electron desktop (dev)</p>
+        <p class="tag" style="margin-top:20px">Electron desktop (dev)</p>
         <div class="code-row"><code id="cmd-dev-c">npm run desktop</code><button class="copy" data-copy-target="cmd-dev-c" type="button">Copy</button></div>
-        <p class="tag" style="margin-top:22px">Build packages locally</p>
-        <div class="code-row"><code id="cmd-dev-d">npm run build:linux &nbsp;|&nbsp; npm run build:win &nbsp;|&nbsp; npm run build:mac</code><button class="copy" data-copy-target="cmd-dev-d" type="button">Copy</button></div>
-        <div class="note info">Artifacts land in <code>dist/</code>. Windows and macOS packages are best built on their native OS or in the CI release workflow. The server binds to <code>0.0.0.0:3000</code> so phones on your LAN can reach it.</div>
+        <p class="tag" style="margin-top:20px">Build packages locally</p>
+        <div class="code-row"><code id="cmd-dev-d">npm run build:linux  |  npm run build:win  |  npm run build:mac</code><button class="copy" data-copy-target="cmd-dev-d" type="button">Copy</button></div>
+        <div class="note info">Artifacts land in <code>dist/</code>. The server binds to <code>0.0.0.0:3000</code> so phones on your LAN can connect immediately.</div>
       </div>
     </div>
   </section>
@@ -543,35 +757,33 @@
     <div class="wrap">
       <div class="section-head reveal">
         <span class="eyebrow">Match-day wiring</span>
-        <h2>OBS overlay &amp; phone remote</h2>
-        <p class="lede">Two extra browser views, both fed by the same local server and WebSocket state.</p>
+        <h2>OBS overlay & phone remote</h2>
+        <p class="lede">Copy these URLs into OBS Studio and your pitchside phone — both stay synced to the same match state.</p>
       </div>
 
       <div class="grid grid-2">
         <article class="card reveal">
           <div class="icon">OBS</div>
-          <h3>OBS Browser Source (local)</h3>
+          <h3>OBS Browser Source</h3>
           <p>In OBS Studio, add a <b>Browser Source</b> with this exact URL:</p>
           <div class="url-box"><code id="cmd-obs">http://localhost:3000/?obs=1</code><button class="copy" data-copy-target="cmd-obs" type="button">Copy</button></div>
           <ul>
             <li>Width <b>1920</b> · Height <b>1080</b></li>
-            <li>Overlay background is transparent</li>
+            <li>Transparent background out of the box</li>
             <li>Leave “Shutdown source when not visible” off unless you want a full reset</li>
           </ul>
-          <p style="margin-top:14px">Start PitchCast Pro (desktop app or <code>npm run server</code>), add the source, then drive graphics from the Director deck at <code>http://localhost:3000/</code>.</p>
         </article>
 
         <article class="card reveal">
           <div class="icon">PWA</div>
-          <h3>Phone remote (iOS / Android)</h3>
-          <p>On the same network as the PitchCast machine, open:</p>
-          <div class="url-box"><code id="cmd-phone">http://&lt;YOUR-LAN-IP&gt;:3000/?mode=phone</code><button class="copy" data-copy-target="cmd-phone" type="button">Copy</button></div>
-          <p style="font-size:.9rem">The Director deck shows the LAN pairing URL and QR code. Replace <code>&lt;YOUR-LAN-IP&gt;</code> with the machine's LAN address.</p>
+          <h3>Phone Spotter Remote</h3>
+          <p>On the same Wi-Fi network, scan the QR code inside the Director Deck or open:</p>
+          <div class="url-box"><code id="cmd-phone">http://<YOUR-LAN-IP>:3000/?mode=phone</code><button class="copy" data-copy-target="cmd-phone" type="button">Copy</button></div>
           <ul>
-            <li><b>iOS (Safari):</b> open the URL → <b>Share</b> → <b>Add to Home Screen</b> → launch “PitchCast”.</li>
-            <li><b>Android (Chrome):</b> open the URL → browser menu → <b>Install App</b> / <b>Add to Home screen</b>.</li>
+            <li><b>iOS (Safari):</b> Share → <b>Add to Home Screen</b></li>
+            <li><b>Android (Chrome):</b> Menu → <b>Install App</b></li>
           </ul>
-          <div class="note">The phone URL is only reachable on your local network. Keep the LAN-exposed server behind your own router/firewall — see the security note below.</div>
+          <div class="note">Only reachable on your local network. Keep LAN-exposed servers behind your own trusted router/firewall.</div>
         </article>
       </div>
     </div>
@@ -587,27 +799,23 @@
       <div class="reveal">
         <details>
           <summary>Does PitchCast Pro need internet access?</summary>
-          <p>No. The server, Director deck, OBS overlay and phone remote all run locally. Internet is only needed to download the release and, optionally, to build from source. The phone remote needs your local Wi-Fi network.</p>
+          <p>No. The server, Director deck, OBS overlay, Visual Studio and phone remote all run locally. Internet is only needed to download the release or fetch optional remote images.</p>
         </details>
         <details>
-          <summary>Why does my OBS source flicker or show nothing?</summary>
-          <p>Use the transparent source URL <code>http://localhost:3000/?obs=1</code> at 1920×1080, keep “Shutdown source when not visible” off, and hard-refresh the browser source after updating. If graphics seem missing, make sure you are running the latest source/build rather than an older installed package.</p>
+          <summary>Can I customize the match event graphics without coding?</summary>
+          <p>Yes. Open <code>/studio</code> to paste SVGs or PNGs from Figma or HTML from Google Stitch, pick an entrance animation preset, and assign it directly to Goal, Card, Sub, Scorebug, or Lower Third slots.</p>
         </details>
         <details>
-          <summary>Can I use more than one phone as a remote?</summary>
-          <p>Yes. Every connected client shares the same WebSocket state, and the Director deck shows presence. Open the phone URL on each device or install it as a PWA.</p>
+          <summary>Can I connect more than one phone as a spotter remote?</summary>
+          <p>Yes. Every connected client shares the same WebSocket state in real time, and the Director deck displays live device count.</p>
         </details>
         <details>
-          <summary>Where are my match data and uploads stored?</summary>
-          <p>Match state is persisted to <code>match_state.json</code> and uploaded assets are stored locally in <code>assets/</code>. When launched via the desktop app, these live under the app's user-data directory.</p>
-        </details>
-        <details>
-          <summary>Which platforms are supported?</summary>
-          <p>Desktop builds target Ubuntu/Linux (<code>.AppImage</code>, <code>.deb</code>), Windows (<code>.exe</code>) and macOS (<code>.dmg</code>). Standalone server mode works anywhere Node.js 20+ runs. Windows and macOS builds may be unsigned — see the setup tabs.</p>
+          <summary>Where are my match data and uploaded assets stored?</summary>
+          <p>Match state is saved to <code>match_state.json</code> and uploaded media stays local in <code>assets/</code> under the app's user-data directory.</p>
         </details>
         <details>
           <summary>Is there a warranty or support guarantee?</summary>
-          <p>No. PitchCast Pro is provided “AS IS” under the MIT License, without warranty of any kind. See the disclaimer below and <code>SECURITY.md</code> in the repository. You are responsible for your network, backups and builds.</p>
+          <p>No. PitchCast Pro is provided “AS IS” under the MIT License, without warranty of any kind. See the disclaimer below and <code>SECURITY.md</code> in the repository.</p>
         </details>
       </div>
     </div>
@@ -617,9 +825,9 @@
   <section class="section" id="disclaimer" style="padding-top:0">
     <div class="wrap">
       <div class="disclaimer reveal">
-        <h2>⚠ Disclaimer of Warranties &amp; Limitation of Liability</h2>
-        <p>PitchCast Pro is open-source software provided <strong>“AS IS”</strong> under the <strong>MIT License</strong>, without warranty of any kind, express or implied. The authors and maintainers are <strong>not liable</strong> for any claim, damages, data loss, stream downtime, security incidents, or other liability — including exploits carried out manually or with automated / AI-assisted tools — arising from the use of this software.</p>
-        <p>You are solely responsible for securing your local network, the LAN-exposed server at <code>http://&lt;LAN-IP&gt;:3000</code>, your backups, and the builds you choose to run. Use at your own risk.</p>
+        <h2>⚠ Disclaimer of Warranties & Limitation of Liability</h2>
+        <p>PitchCast Pro is open-source software provided <strong>“AS IS”</strong> under the <strong>MIT License</strong>, without warranty of any kind, express or implied. The authors and maintainers are <strong>not liable</strong> for any claim, damages, data loss, stream downtime, security incidents, or other liability arising from the use of this software.</p>
+        <p>You are solely responsible for securing your local network, the LAN-exposed server at <code>http://<LAN-IP>:3000</code>, your backups, and the builds you choose to run.</p>
       </div>
     </div>
   </section>
@@ -659,6 +867,58 @@
       });
     }
 
+    // Interactive hero broadcast simulator
+    var hScore = 1, aScore = 0, seconds = 42 * 60 + 18, running = true;
+    var skins = ['PL', 'UCL', 'LaLiga'], skinIdx = 0;
+    var elH = document.getElementById('sim-h');
+    var elA = document.getElementById('sim-a');
+    var elClock = document.getElementById('sim-clock');
+    var elBug = document.getElementById('sim-scorebug');
+    var elBanner = document.getElementById('sim-banner');
+    var elBannerSub = document.getElementById('sim-banner-sub');
+    var bannerTimer = null;
+
+    function fmtClock(sec) {
+      var m = Math.floor(sec / 60), s = sec % 60;
+      return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + ' · 1ST';
+    }
+    function triggerGoal(side) {
+      if (side === 'h') { hScore++; elH.textContent = hScore; }
+      else { aScore++; elA.textContent = aScore; }
+      elBannerSub.textContent = (side === 'h' ? 'HOME TEAM' : 'AWAY TEAM') + ' · ' + fmtClock(seconds).split(' ')[0];
+      elBanner.classList.add('show');
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(function () { elBanner.classList.remove('show'); }, 1800);
+    }
+    document.getElementById('btn-goal-h').addEventListener('click', function () { triggerGoal('h'); });
+    document.getElementById('btn-goal-a').addEventListener('click', function () { triggerGoal('a'); });
+    document.getElementById('btn-clock').addEventListener('click', function () {
+      running = !running;
+      this.textContent = running ? '⏸ Clock' : '▶ Clock';
+      this.classList.toggle('active', running);
+    });
+    document.getElementById('btn-skin').addEventListener('click', function () {
+      skinIdx = (skinIdx + 1) % skins.length;
+      var s = skins[skinIdx];
+      this.textContent = '🎨 Skin: ' + s;
+      elBug.classList.toggle('skin-ucl', s === 'UCL');
+      elBug.classList.toggle('skin-laliga', s === 'LaLiga');
+    });
+    window.setInterval(function () {
+      if (!running) return;
+      seconds++;
+      elClock.textContent = fmtClock(seconds);
+    }, 1000);
+
+    // Card hover spotlight glow
+    document.querySelectorAll('.card').forEach(function (card) {
+      card.addEventListener('pointermove', function (e) {
+        var r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+        card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+      });
+    });
+
     // Download & setup tabs
     var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"][data-tab]'));
     function selectTab(tab) {
@@ -691,8 +951,12 @@
         var text = target.textContent.trim();
         var done = function () {
           var old = button.textContent;
-          button.textContent = 'Copied!';
-          window.setTimeout(function () { button.textContent = old; }, 1600);
+          button.textContent = '✓ Copied';
+          button.classList.add('copied');
+          window.setTimeout(function () {
+            button.textContent = old;
+            button.classList.remove('copied');
+          }, 1600);
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).then(done, function () { button.textContent = 'Select & copy'; });
@@ -707,7 +971,7 @@
       });
     });
 
-    // Active nav link + reveal on scroll
+    // Scroll reveal + active nav
     var revealItems = Array.prototype.slice.call(document.querySelectorAll('.reveal'));
     if ('IntersectionObserver' in window) {
       var revealObserver = new IntersectionObserver(function (entries) {
@@ -717,7 +981,7 @@
             revealObserver.unobserve(entry.target);
           }
         });
-      }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
+      }, { rootMargin: '0px 0px -6% 0px', threshold: 0.05 });
       revealItems.forEach(function (item) { revealObserver.observe(item); });
 
       var navAnchors = Array.prototype.slice.call(document.querySelectorAll('.nav-links a[href^="#"]'));
