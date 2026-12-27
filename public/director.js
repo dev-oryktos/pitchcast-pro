@@ -2439,13 +2439,21 @@ function patternFor(side) {
   return KIT_PATTERNS.has(p) ? p : 'solid';
 }
 function managerName(side) { return String(state[side]?.manager || state.manager?.[side] || ''); }
+// Preserve exact custom jersey numbers (e.g. "00", "0", "99", "007");
+// only fall back to the caller's default when the field is truly empty.
+function jerseyNum(p, fallback = '') {
+  const raw = p?.num ?? p?.number;
+  if (raw === '' || raw == null) return String(fallback);
+  const s = String(raw).trim();
+  return s === '' ? String(fallback) : s;
+}
 function normPlayer(p = {}, i = 0, side = 'home') {
   const num = p.num ?? p.number ?? '';
   const customX = Number(p.customX);
   const customY = Number(p.customY);
   return {
     id: p.id,
-    num: num === '' || num == null ? '' : String(num),
+    num: num === '' || num == null ? '' : String(num).trim(),
     name: String(p.name ?? ''),
     pos: normalizePos(p.pos ?? p.position ?? ''),
     photo: String(p.photo ?? p.img ?? p.image ?? '').trim(),
@@ -2493,7 +2501,7 @@ function substitutionPatch(side, changes) {
     const outgoing = xi[outIndex], incoming = bench[inIndex];
     xi[outIndex] = {
       ...outgoing, id: outgoing.id,
-      num: incoming.num || outgoing.num,
+      num: jerseyNum(incoming, jerseyNum(outgoing)),
       name: incoming.name || outgoing.name,
       pos: incoming.pos || outgoing.pos,
       photo: String(incoming.photo || outgoing.photo || '').trim(),
@@ -3155,7 +3163,7 @@ function renderLineupRows() {
     const side=container.dataset.lineup;
     const players=roster(side);
     container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:32px minmax(0,1fr) 76px minmax(0,1fr) 26px 26px 26px;gap:4px">
-      <input class="num" data-player="${side}" data-index="${i}" data-key="num" value="${esc(p.num||'')}" placeholder="#">
+      <input class="num" type="text" inputmode="numeric" maxlength="3" data-player="${side}" data-index="${i}" data-key="num" value="${esc(jerseyNum(p, ''))}" placeholder="#">
       <input data-player="${side}" data-index="${i}" data-key="name" value="${esc(p.name||'')}" placeholder="Player name">
       <select data-player="${side}" data-index="${i}" data-key="pos" title="Position">${positionOptions(p.pos||'CM')}</select>
       <input data-player="${side}" data-index="${i}" data-key="photo" value="${esc(p.photo||'')}" placeholder="Photo URL (optional)" title="Photo URL">
@@ -3168,7 +3176,7 @@ function renderLineupRows() {
     const side=container.dataset.bench;
     const players=benchRoster(side);
     container.innerHTML=players.map((p,i)=>`<div class="player-row" style="grid-template-columns:32px minmax(0,1fr) 76px 26px 26px;gap:4px">
-      <input class="num" data-bench-player="${side}" data-index="${i}" data-key="num" value="${esc(p.num||'')}" placeholder="#">
+      <input class="num" type="text" inputmode="numeric" maxlength="3" data-bench-player="${side}" data-index="${i}" data-key="num" value="${esc(jerseyNum(p, ''))}" placeholder="#">
       <input data-bench-player="${side}" data-index="${i}" data-key="name" value="${esc(p.name||'')}" placeholder="Bench player name">
       <select data-bench-player="${side}" data-index="${i}" data-key="pos" title="Position">${positionOptions(p.pos||'CM')}</select>
       <button class="btn sm" data-upload-bench="${side}" data-index="${i}" title="Upload bench player photo" style="padding:0;width:28px;height:30px">📁</button>
@@ -3734,7 +3742,7 @@ function togglePenaltyBoard(){
    ============================================================ */
 let rosterPicker=null;
 function rosterTile(p,i,selected,prefix){
-  const num=p.num||p.number||i+1;
+  const num=jerseyNum(p,i+1);
   const name=p.name||'Player';
   return `<button class="roster-tile${selected?' selected':''}" data-roster="${prefix}-${i}" aria-pressed="${selected}"><b>#${esc(num)}${p.pos?' · '+esc(p.pos):''}</b><span>${esc(name)}</span></button>`;
 }
@@ -3779,7 +3787,7 @@ function openRosterEventModal(kind,side,type='yellow',presetReason=''){
       </div>
       <div class="roster-note">${isSub?'Build 1–3 substitution pairs. Pick an OUT player (XI) then an IN player (Bench), then add the row.':'Tap a player from the XI or bench. A custom name takes priority over the grid.'}</div>
       ${rosterColumns}
-      <div class="roster-custom"><input id="roster-custom" placeholder="Or type a custom player name" value="${esc(customVal)}"><input id="roster-custom-num" placeholder="#" maxlength="3" value="${esc(customNumVal)}"></div>
+      <div class="roster-custom"><input id="roster-custom" placeholder="Or type a custom player name" value="${esc(customVal)}"><input id="roster-custom-num" type="text" inputmode="numeric" placeholder="#" maxlength="3" value="${esc(customNumVal)}"></div>
       ${extra?`<div style="margin-top:12px">${extra}</div>`:''}
       <div class="roster-actions"><span class="tiny muted" id="roster-status">${isSub?'Select an OUT (XI) and IN (Bench).':'Tap one player to continue.'}</span><button class="btn primary" id="roster-confirm" disabled>${isSub?'Push Sub Card':'Trigger graphic'}</button></div>
     </div>`;
@@ -3869,7 +3877,7 @@ function openRosterEventModal(kind,side,type='yellow',presetReason=''){
         const inKey=[...sel.keys()].find(k=>k.startsWith('bench-'));
         const cEl=$('#roster-custom',overlay); const nEl=$('#roster-custom-num',overlay);
         if(!outKey || (!inKey && !(cEl && cEl.value.trim())) || subPairs.length>=3) return;
-        const ref=(p)=>({num:p.num||p.number,name:p.name,pos:p.pos||p.position});
+        const ref=(p)=>({num:jerseyNum(p),name:p.name,pos:p.pos||p.position});
         const outP=resolve(outKey);
         let inP = inKey ? resolve(inKey) : null;
         if(!inP && cEl?.value.trim()) inP={num:nEl?.value||'',name:cEl.value.trim()};
@@ -3886,7 +3894,7 @@ function openRosterEventModal(kind,side,type='yellow',presetReason=''){
       const numEl=$('#roster-custom-num',overlay);
       const customName=(customEl?.value||'').trim();
       const numInput=(numEl?.value||'').trim();
-      const ref=(p)=>({num:p?.num||p?.number||'',name:p?.name||'',pos:p?.pos||p?.position||''});
+      const ref=(p)=>({num:jerseyNum(p),name:p?.name||'',pos:p?.pos||p?.position||''});
       const customRef=()=>({num:numInput,name:customName});
       if(isSub){
         const autoSwap = $('#roster-auto-swap',overlay)?.checked !== false;
@@ -4091,6 +4099,28 @@ function commitTeamLogoField(el) {
   if (url !== current) sync.update({ logos: { [side]: url }, [side]: { logoUrl: url } });
 }
 
+function commitJerseyNumberField(el) {
+  if (!el || el.tagName !== 'INPUT' || el.dataset?.key !== 'num') return;
+  // Save the exact typed string (including "00", "0", "99"); never coerce or
+  // reset to the row index. Dedupe against current roster state to avoid loops.
+  const value = String(el.value ?? '').trim();
+  if (el.dataset.player) {
+    const side = el.dataset.player, index = Number(el.dataset.index);
+    const xi = roster(side).map(p => ({ ...p }));
+    if (xi[index] && String(xi[index].num ?? '') !== value) {
+      xi[index].num = value;
+      commitRoster(side, xi, benchRoster(side));
+    }
+  } else if (el.dataset.benchPlayer) {
+    const side = el.dataset.benchPlayer, index = Number(el.dataset.index);
+    const bench = benchRoster(side).map(p => ({ ...p }));
+    if (bench[index] && String(bench[index].num ?? '') !== value) {
+      bench[index].num = value;
+      commitRoster(side, roster(side), bench);
+    }
+  }
+}
+
 function commitPhotoUrlField(el) {
   if (!el || el.tagName !== 'INPUT' || el.dataset?.key !== 'photo') return;
   const value = String(el.value || '').trim();
@@ -4130,6 +4160,9 @@ function wireDirector(){
   window.addEventListener('blur', () => { selectDropdownOpen = false; pointerDownActive = false; });
   document.addEventListener('focusout', (e) => {
     const target = e.target;
+    if (target?.dataset?.key === 'num') {
+      setTimeout(() => { if (target.isConnected) commitJerseyNumberField(target); }, 0);
+    }
     if (target?.dataset?.key === 'photo') {
       setTimeout(() => { if (target.isConnected) commitPhotoUrlField(target); }, 0);
     }
@@ -4391,6 +4424,7 @@ function wireDirector(){
   document.addEventListener('change',e=>{
     const t=e.target;
     if(t.dataset?.key === 'photo'){ commitPhotoUrlField(t); return; }
+    if(t.dataset?.key === 'num'){ commitJerseyNumberField(t); return; }
     if(t.dataset?.player){
       const side=t.dataset.player,index=Number(t.dataset.index),key=t.dataset.key;
       const xi=roster(side).map(p=>({...p}));
@@ -4588,7 +4622,7 @@ function renderLineupBuilder() {
   const players = resolveLineupPositions(roster(lbActiveSide), formationFor(lbActiveSide));
   host.innerHTML = players.map((p, i) => `
     <div class="lb-node" data-lb-idx="${i}" style="left:${p.x}%;top:${p.y}%">
-      <b>${esc(p.num || i + 1)}</b>
+      <b>${esc(jerseyNum(p, i + 1))}</b>
       <small>${esc(p.pos || 'XI')}</small>
       <span>${esc(p.name || 'Player')}</span>
     </div>`).join('');

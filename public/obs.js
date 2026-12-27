@@ -208,13 +208,21 @@ function patternFor(side){
 function managerName(side){
   return String(state[side]?.manager || state.manager?.[side] || '');
 }
+// Preserve exact custom jersey numbers (e.g. "00", "0", "99", "007");
+// only fall back to the caller's default when the field is truly empty.
+function jerseyNum(p,fallback=''){
+  const raw=p?.num ?? p?.number;
+  if(raw===''||raw==null) return String(fallback);
+  const s=String(raw).trim();
+  return s===''?String(fallback):s;
+}
 function normPlayer(p={},i=0,side='home'){
   const num=p.num ?? p.number ?? '';
   const customX = Number(p.customX);
   const customY = Number(p.customY);
   return {
     id:p.id,
-    num:num===''||num==null?'':String(num),
+    num:num===''||num==null?'':String(num).trim(),
     name:String(p.name??''),
     pos:normalizePos(p.pos??p.position??''),
     photo:String(p.photo || p.img || p.image || ''),
@@ -267,7 +275,7 @@ function substitutionPatch(side,changes){
     xi[outIndex]={
       ...outgoing,
       id: outgoing.id,
-      num:incoming.num||outgoing.num,
+      num:jerseyNum(incoming, jerseyNum(outgoing)),
       name:incoming.name||outgoing.name,
       pos:incoming.pos||outgoing.pos,
       photo:incoming.photo||outgoing.photo||'',
@@ -391,8 +399,7 @@ function overlayExiting(key){
 function overlayExitClass(key){ return overlayExiting(key)?' exiting':''; }
 function displayPlayer(ref,fallback='Player'){
   if(isObj(ref)){
-    const num=ref.num??ref.number??'';
-    return {num:String(num||''),name:String(ref.name||fallback)};
+    return {num:jerseyNum(ref),name:String(ref.name||fallback)};
   }
   const text=String(ref??'').trim();
   const match=text.match(/^#?(\d+)\s+(.+)$/);
@@ -940,7 +947,7 @@ function lineupPlayers(side) {
   const style = state.lineupCardStyle === 'jerseys' ? 'jerseys' : 'cards';
 
   return players.map((p, i) => {
-    const num = p.num || i + 1;
+    const num = jerseyNum(p, i + 1);
     const name = p.name || 'Player';
     const pos = normalizePos(p.pos || '');
     const photo = p.photo || p.img || p.image || '';
@@ -962,7 +969,7 @@ function lineupPlayers(side) {
     return `<div class="pitch-player ${w.cls}" style="left:${p.x}%;top:${p.y}%;--i:${i};--wave-delay:${delay}ms;--team:${esc(c.primary)};--team2:${esc(c.secondary)}">
       <div class="fc-mini-card">
         <div class="fc-mini-top">
-          <div class="fc-mini-pos">${esc(pos || 'XI')}</div>
+          <div class="fc-mini-id"><span class="fc-mini-num">#${esc(num)}</span><span class="fc-mini-pos">${esc(pos || 'XI')}</span></div>
           ${badge(side, 'fc-mini-crest')}
         </div>
         <div class="fc-mini-body">
@@ -979,7 +986,7 @@ function lineupPlayers(side) {
   }).join('');
 }
 function benchRows(side){
-  return benchRoster(side).map(p=>`<div class="bench-row"><b>${esc(p.num||'')}</b><span>${esc(p.name||'—')}</span></div>`).join('')
+  return benchRoster(side).map(p=>`<div class="bench-row"><b>${esc(jerseyNum(p, ''))}</b><span>${esc(p.name||'—')}</span></div>`).join('')
     || '<div class="bench-row empty">No substitutes listed</div>';
 }
 function lineupTeam(side, compact = false) {
@@ -1051,7 +1058,7 @@ function groupSquadByLine(side){
   return { gk, def, mid, fwd, xi };
 }
 function plHeroCard(p,i){
-  const num = p.num || i + 1;
+  const num = jerseyNum(p, i + 1);
   const name = p.name || 'Player';
   const pos = String(p.pos || 'XI').toUpperCase();
   const cap = p.captain ? ' (C)' : '';
@@ -1105,12 +1112,12 @@ function gfxLineupShowcase(cfg){
       const photo = p.photo || p.img || p.image || '';
       const inner = photo
         ? `<img class="pl-ov-photo" src="${esc(photo)}" alt="" loading="eager" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
-        : `<div class="pl-ov-num">${esc(p.num||i+1)}</div>`;
+        : `<div class="pl-ov-num">${esc(jerseyNum(p, i+1))}</div>`;
       return `
       <div class="pl-ov-card" style="left:${Number.isFinite(Number(p.x))?p.x:50}%;top:${Number.isFinite(Number(p.y))?p.y:50}%">
         ${inner}
         <div class="pl-ov-pos">${esc(String(p.pos||'XI').toUpperCase())}</div>
-        <div class="pl-ov-name">#${esc(p.num||i+1)} ${esc(p.name||'Player')}</div>
+        <div class="pl-ov-name">#${esc(jerseyNum(p, i+1))} ${esc(p.name||'Player')}</div>
       </div>`;
     }).join('');
     body = `<div class="pl-overview">
