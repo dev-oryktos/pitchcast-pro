@@ -4101,9 +4101,11 @@ function commitTeamLogoField(el) {
 
 function commitJerseyNumberField(el) {
   if (!el || el.tagName !== 'INPUT' || el.dataset?.key !== 'num') return;
-  // Save the exact typed string (including "00", "0", "99"); never coerce or
-  // reset to the row index. Dedupe against current roster state to avoid loops.
-  const value = String(el.value ?? '').trim();
+  // Save the exact digit string (including "00", "20", "99", "100"); never
+  // truncate to one digit, coerce, or reset to the row index. Dedupe against
+  // current roster state to avoid loops.
+  const value = String(el.value ?? '').replace(/\D/g, '').slice(0, 3);
+  if (el.value !== value) el.value = value;
   if (el.dataset.player) {
     const side = el.dataset.player, index = Number(el.dataset.index);
     const xi = roster(side).map(p => ({ ...p }));
@@ -4221,6 +4223,9 @@ function wireDirector(){
   /* ===== P2: Director Hotkeys (only in Director mode) ===== */
   const HOTKEY_GUARD = 'input, textarea, select, [contenteditable="true"]';
   document.addEventListener('keydown', e => {
+    // Never intercept keystrokes while typing (e.g. "2" in a jersey # field
+    // used to be swallowed by case '2' → setLineupView('away'), turning "20" into "0").
+    if (e.isComposing || e.target?.closest?.(HOTKEY_GUARD)) return;
     const side = e.shiftKey ? 'away' : ($('#bc-side')?.value === 'away' ? 'away' : 'home');
     const k = String(e.key || '').toLowerCase();
     if(k === ' '){
