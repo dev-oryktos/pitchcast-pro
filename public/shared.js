@@ -7,7 +7,7 @@
 
   const SEARCH = new URLSearchParams(location.search);
   const IS_OBS = SEARCH.get('obs') === '1';
-  const IS_PHONE = SEARCH.get('mode') === 'phone';
+  const IS_PHONE = SEARCH.get('mode') === 'phone' || (!IS_OBS && /\/phone\.html?$/.test(location.pathname));
   const IS_FILE = location.protocol === 'file:';
   const MODE = IS_OBS ? 'obs' : IS_PHONE ? 'phone' : 'director';
   const STORAGE_KEY = 'pitchcast_pro_state_v1';
@@ -36,7 +36,7 @@
   };
 
   const SC_TYPES = ['heading', 'text', 'score', 'image', 'shape', 'ticker', 'rect', 'title', 'badge', 'logo', 'line'];
-  const SC_ANIMS = ['none', 'fade', 'slide-up', 'slide-left', 'pop'];
+  const SC_ANIMS = ['none', 'fade', 'slide-up', 'slide-left', 'slide-right', 'slide-down', 'pop', 'zoom', 'flip'];
   const SC_ANCHORS = ['center', 'top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'];
   const SLOT_OVERRIDE_KEYS = ['scorebug', 'goal', 'card', 'sub', 'lowerThird', 'stats'];
 
@@ -407,6 +407,7 @@
       borderColor: String(raw.borderColor || '#38bdf8').slice(0, 60),
       shadow: !!raw.shadow,
       anim: SC_ANIMS.includes(raw.anim) ? raw.anim : 'fade',
+      animDur: Math.max(100, Math.min(5000, Math.round(num(raw.animDur ?? raw.animDuration ?? 500, 500)))), 
     };
   }
   function normalizeStudioScene(scene, index = 0) {

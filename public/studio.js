@@ -18,10 +18,7 @@
   const IS_OBS = false;
   const IS_PHONE = false;
   function minuteNow(){ return `${Math.floor((Number(state.clockSeconds)||0)/60)+1}'`; }
-  function visualTemplates(){ return Array.isArray(state.visualTemplates) ? state.visualTemplates : []; }
-  function makeVisualId(){ return 'vt_'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
-  function assetUrlOf(a){ return a?.url || `/assets/${encodeURIComponent(a?.filename||a?.id||a?.name||'')}`; }
-  let assetLibrary = [];
+  // (legacy template/asset-library helpers removed: no matching DOM/callers in studio page)
 
 /* ============================================================
    VISUAL CMS — FIGMA-STYLE STUDIO (pixel-locked 1920x1080 JSON canvas).
@@ -32,12 +29,31 @@ const SC_TYPES = ['heading','text','score','image','shape','ticker','rect','titl
 const SC_HTML_MAX = 20000;
 const SC_DATA_URL_MAX = 2000000;
 if (Array.isArray(PC.SC_TYPES) && !PC.SC_TYPES.includes('html')) PC.SC_TYPES.push('html');
-const SC_ANIMS = ['none','fade','slide-up','slide-left','pop'];
+const SC_ANIMS = ['none','fade','slide-up','slide-left','slide-right','slide-down','pop','zoom','flip'];
 const SC_ANCHORS = ['center','top-left','top-center','top-right','bottom-left','bottom-center','bottom-right'];
 const SLOT_OVERRIDE_KEYS = ['scorebug','goal','card','sub','lowerThird','stats'];
+const SLOT_LABELS = { scorebug:'Scorebug', goal:'Goal Graphic', card:'Yellow / Red Card', sub:'Substitution', lowerThird:'Lower Third', stats:'Stats Card' };
+const ANIM_LABELS = { none:'None', fade:'Fade', 'slide-left':'Slide Left', 'slide-right':'Slide Right', 'slide-up':'Slide Up', 'slide-down':'Slide Down', pop:'Pop / Zoom', zoom:'Pop / Zoom', flip:'Flip' };
+const DUR_PRESETS = [
+  { label:'Fast (0.3s)', ms:300 },
+  { label:'Normal (0.5s)', ms:500 },
+  { label:'Smooth (0.8s)', ms:800 },
+  { label:'Dramatic (1.2s)', ms:1200 },
+];
 const FG_TOOLS = { v:'v', r:'r', t:'t', i:'i', l:'l', b:'b', h:'h' };
 const FG_HOTKEY_GUARD = 'input, textarea, select, [contenteditable="true"]';
-const FG_BINDING_CHIPS = ['{{home.name}}','{{away.name}}','{{scores.home}}','{{scores.away}}','{{clock}}','{{period}}','{{custom.*}}'];
+const FG_BINDING_CHIPS = [
+  { label:'Home Name', token:'{{home.name}}' },
+  { label:'Away Name', token:'{{away.name}}' },
+  { label:'Home Score', token:'{{scores.home}}' },
+  { label:'Away Score', token:'{{scores.away}}' },
+  { label:'Clock', token:'{{clock}}' },
+  { label:'Period', token:'{{period}}' },
+  { label:'Player Name', token:'{{event.player}}' },
+  { label:'Jersey #', token:'{{event.number}}' },
+  { label:'Minute', token:'{{event.minute}}' },
+  { label:'Custom Field', token:'{{custom.*}}' },
+];
 let ggDraft = { id:'', name:'Studio scene', canvas:{ width:1920, height:1080, bg:'transparent', anchor:'center' }, elements:[] };
 let studioDraft = ggDraft; // required draft-only scene state (never synced until explicit Show/Save)
 let ggSelected = null;
@@ -59,6 +75,150 @@ const STUDIO_HISTORY_MAX = 40;
 let cvDraft = null;
 let cvDraftKey = '';
 
+function studioToast(msg){
+  let el = $('#fg-toast');
+  if(!el){ el = document.createElement('div'); el.id='fg-toast'; el.className='fg-toast'; document.body.appendChild(el); }
+  el.textContent = String(msg||'');
+  el.classList.add('show');
+  clearTimeout(studioToast._t);
+  studioToast._t = setTimeout(()=>el.classList.remove('show'), 1800);
+}
+
+function sanitizePastedHtml(html){
+  return String(html || '')
+    .replace(/<script[^>]*>[\s\S]*?<\/script\s*>/gi, '')
+    .replace(/<script[^>]*\/?\s*>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\b(href|src|action|xlink:href)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, '$1="#"');
+}
+
+function addHtmlSnippetLayer(snippet, name){
+  const clean = sanitizePastedHtml(snippet).trim().slice(0, SC_HTML_MAX);
+  if(!clean) return false;
+  const cw = ggDraft.canvas?.width || 1920, ch = ggDraft.canvas?.height || 1080;
+  // Auto-fit to artboard so the user sees it immediately; they can resize after.
+  addSceneElement('html', {
+    name: String(name || 'Stitch / HTML Design').slice(0, 60),
+    html: clean,
+    x: 0, y: 0, w: cw, h: ch,
+    bg: 'transparent', anim: 'fade', animDur: 500,
+  });
+  return true;
+}
+
+function looksLikeHtmlSnippet(text){
+  const t = String(text || '').trim();
+  if (!t) return false;
+  if (/<svg\b[\s\S]*<\/svg>/i.test(t)) return false; // SVG handled separately
+  return /<(div|section|article|header|footer|main|aside|nav|span|p|h[1-6]|img|figure|button|a|ul|ol|li|table|style|link|canvas|iframe|html|body|!doctype)\b/i.test(t);
+}
+
+function openPasteDesignModal(prefill=''){
+  const modal = $('#fg-paste-modal');
+  const input = $('#fg-paste-input');
+  const status = $('#fg-paste-status');
+  if (status) status.textContent = '';
+  if (input) { input.value = String(prefill || ''); }
+  modal?.classList.add('show');
+  modal?.setAttribute('aria-hidden','false');
+  setTimeout(() => input?.focus(), 30);
+}
+function closePasteDesignModal(){
+  const modal = $('#fg-paste-modal');
+  modal?.classList.remove('show');
+  modal?.setAttribute('aria-hidden','true');
+  const status = $('#fg-paste-status'); if (status) status.textContent = '';
+}
+
+async function importPastedDesignText(raw){
+  const text = String(raw || '').trim();
+  const status = $('#fg-paste-status');
+  if(!text){ if(status) status.textContent = 'Paste an SVG, image, image URL, or HTML/CSS snippet first.'; return false; }
+
+  // 1) SVG (Figma "Copy as SVG")
+  const svgMatch = text.match(/<svg\b[\s\S]*?<\/svg>/i);
+  if (svgMatch) {
+    const svg = sanitizeSvgMarkup(svgMatch[0]);
+    if (!/<svg\b[\s\S]*<\/svg>/i.test(svg)) { if(status) status.textContent = 'Could not read that SVG.'; return false; }
+    const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    addCenteredImageLayer(url, svgNaturalSize(svg), 'Figma SVG');
+    studioToast('Imported Figma SVG as an image layer');
+    if (status) status.textContent = 'SVG imported as a crisp, resizable image layer.';
+    return true;
+  }
+
+  // 2) Image/data URL
+  const dataImg = text.match(/data:image\/[a-z0-9.+-]+;[^\s"'<>]+/i);
+  const urlMatch = text.match(PASTED_IMAGE_URL_RE);
+  const imgUrl = dataImg ? dataImg[0] : (urlMatch ? urlMatch[0].replace(/&amp;/g,'&') : '');
+  if (imgUrl) {
+    const dims = await imageNaturalSize(imgUrl);
+    const name = imgUrl.startsWith('data:') ? 'Pasted image' : (decodeURIComponent((imgUrl.split('/').pop() || 'Image URL').split('?')[0]).replace(/\.[^.]+$/, '').slice(0, 60) || 'Image URL');
+    addCenteredImageLayer(imgUrl, dims, name);
+    studioToast(`Imported image: ${name}`);
+    if (status) status.textContent = 'Image imported as a resizable layer.';
+    return true;
+  }
+
+  // 3) HTML/CSS snippet (Google Stitch / Figma-to-code / generic)
+  if (looksLikeHtmlSnippet(text)) {
+    const ok = addHtmlSnippetLayer(text, 'Stitch / HTML Design');
+    if (ok) {
+      studioToast('Imported HTML/CSS design as a sandboxed layer');
+      if (status) status.textContent = 'HTML/CSS imported as a sandboxed layer that auto-fits the artboard.';
+      return true;
+    }
+  }
+
+  if (status) status.textContent = 'Did not recognize that. Paste Figma SVG, an image, or an HTML/CSS snippet.';
+  return false;
+}
+
+async function importPastedDesignFile(file){
+  if(!file) return false;
+  const status = $('#fg-paste-status');
+  const name = (file.name || 'pasted-image').replace(/\.[^.]+$/, '').slice(0, 60) || 'Pasted image';
+  const type = String(file.type || '').toLowerCase();
+
+  // SVG file
+  if (type.includes('svg') || /\.svg$/i.test(file.name||'')) {
+    try {
+      const svg = sanitizeSvgMarkup(await file.text());
+      if (!/<svg\b[\s\S]*<\/svg>/i.test(svg)) throw new Error('Invalid SVG');
+      const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      addCenteredImageLayer(url, svgNaturalSize(svg), name || 'Figma SVG');
+      studioToast('Imported SVG design');
+      if (status) status.textContent = 'SVG imported as a crisp, resizable image layer.';
+      return true;
+    } catch (err) {
+      if (status) status.textContent = 'Could not import that SVG file.';
+      return false;
+    }
+  }
+
+  // Raster image: upload to /api/assets, fallback to data URL
+  let url = '';
+  try {
+    const fd = new FormData();
+    fd.append('file', file, file.name || 'pasted-image.png');
+    const r = await fetch('/api/assets', { method:'POST', body:fd });
+    const data = await r.json().catch(() => null);
+    url = (r.ok && (data?.asset?.url || data?.url)) || '';
+  } catch (_) {}
+  let measureUrl = '';
+  if (!url) {
+    try { url = await fileToDataUrl(file); } catch (_) {}
+  } else if (typeof URL.createObjectURL === 'function') {
+    measureUrl = URL.createObjectURL(file);
+  }
+  if (!url) { if (status) status.textContent = 'Image import failed.'; return false; }
+  const dims = await imageNaturalSize(measureUrl || url);
+  if (measureUrl) URL.revokeObjectURL?.(measureUrl);
+  addCenteredImageLayer(url, dims, name);
+  studioToast(`Imported image: ${name}`);
+  if (status) status.textContent = 'Image imported as a resizable layer.';
+  return true;
+}
 function studioScenes(){ return Array.isArray(state.studioScenes) ? state.studioScenes : []; }
 function normalizeStudioSceneWithHtml(scene){
   const s = normalizeStudioScene(scene);
@@ -114,6 +274,7 @@ function normalizeSceneElement(el, i){
     borderColor: String(raw.borderColor || '#38bdf8').slice(0,60),
     shadow: !!raw.shadow,
     anim: SC_ANIMS.includes(raw.anim) ? raw.anim : 'fade',
+    animDur: Math.max(100, Math.min(5000, Math.round(num(raw.animDur ?? raw.animDuration ?? 500, 500)))),
   };
 }
 
@@ -431,6 +592,7 @@ function syncInspectorFromSelection(){
   set('sc-el-fs', el.fontSize); set('sc-el-fw', el.fontWeight); set('sc-el-radius', el.radius);
   set('sc-el-bw', el.borderWidth); set('sc-el-bc', el.borderColor || '#38bdf8');
   set('sc-el-anim', el.anim || 'fade');
+  set('sc-el-animdur', String(Number(el.animDur || 500)));
   const bgp = $('#sc-el-bg-picker'); if (bgp) bgp.value = hexOr(el.bg, '#2c2c2c');
   const cp = $('#sc-el-color-picker'); if (cp) cp.value = hexOr(el.color, '#ffffff');
   const bcp = $('#sc-el-bc-picker'); if (bcp) bcp.value = hexOr(el.borderColor, '#0d99ff');
@@ -512,7 +674,7 @@ function renderSceneInspector(force = false){
     <div class="fg-sec">
       <div class="fg-sec-head">Typography</div>
       <div class="fg-field"><label>Content (supports {{...}})</label><textarea id="sc-el-text" class="fg-textarea" rows="3" placeholder="{{home.name}} vs {{away.name}}">${esc(el.text || '')}</textarea></div>
-      <div class="fg-field"><label>Insert binding</label><div class="fg-token-chips">${FG_BINDING_CHIPS.map(t => `<button type="button" class="fg-chip" data-fg-token="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
+      <div class="fg-field"><label>Insert data</label><div class="fg-token-chips">${FG_BINDING_CHIPS.map(t => `<button type="button" class="fg-chip" data-fg-token="${esc(t.token)}" title="Inserts ${esc(t.token)}">${esc(t.label)}</button>`).join('')}</div></div>
       <div class="fg-grid-2">
         <div class="fg-field"><label>Font size</label><input id="sc-el-fs" class="fg-input" type="number" min="8" max="240" value="${el.fontSize}"></div>
         <div class="fg-field"><label>Weight</label><select id="sc-el-fw" class="fg-select">${fgSelectOptions([400,500,600,700,800,900], el.fontWeight)}</select></div>
@@ -530,7 +692,7 @@ function renderSceneInspector(force = false){
     <div class="fg-sec">
       <div class="fg-sec-head">HTML / CSS Embed</div>
       <div class="fg-field"><label>Custom HTML snippet (supports {{...}})</label><textarea id="sc-el-html" class="fg-textarea" rows="8" spellcheck="false" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;line-height:1.45;resize:vertical" placeholder="<div style='color:#fff'>{{home.name}}</div>">${esc(el.html || '')}</textarea></div>
-      <div class="fg-field"><label>Insert binding</label><div class="fg-token-chips">${FG_BINDING_CHIPS.map(t => `<button type="button" class="fg-chip" data-fg-token="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
+      <div class="fg-field"><label>Insert data</label><div class="fg-token-chips">${FG_BINDING_CHIPS.map(t => `<button type="button" class="fg-chip" data-fg-token="${esc(t.token)}" title="Inserts ${esc(t.token)}">${esc(t.label)}</button>`).join('')}</div></div>
     </div>` : ''}
     <div class="fg-sec">
       <div class="fg-sec-head">Fill / Stroke / Effects</div>
@@ -540,7 +702,9 @@ function renderSceneInspector(force = false){
         <div class="fg-field"><label>Border color</label><div class="fg-color-line"><input id="sc-el-bc-picker" class="fg-swatch" type="color" value="${esc(hexOr(el.borderColor, '#0d99ff'))}"><input id="sc-el-bc" class="fg-input" value="${esc(el.borderColor || '#38bdf8')}"></div></div>
       </div>
       <label class="fg-toggle"><input type="checkbox" id="sc-el-shadow"${el.shadow ? ' checked' : ''}> Drop shadow</label>
-      <div class="fg-field"><label>Entry animation</label><select id="sc-el-anim" class="fg-select">${fgSelectOptions(SC_ANIMS, el.anim || 'fade')}</select></div>
+      <div class="fg-field"><label>Enter Animation</label><select id="sc-el-anim" class="fg-select">${SC_ANIMS.map(a => `<option value="${esc(a)}"${(el.anim||'fade')===a?' selected':''}>${esc(ANIM_LABELS[a] || a)}</option>`).join('')}</select></div>
+      <div class="fg-field"><label>Duration</label><select id="sc-el-animdur" class="fg-select">${DUR_PRESETS.map(d => `<option value="${d.ms}"${Number(el.animDur||500)===d.ms?' selected':''}>${esc(d.label)}</option>`).join('')}${DUR_PRESETS.some(d=>d.ms===Number(el.animDur||500))?'':`<option value="${Number(el.animDur||500)}" selected>Custom (${Math.round((Number(el.animDur||500))/100)/10}s)</option>`}</select></div>
+      <button type="button" class="fg-btn" id="sc-el-preview-anim" style="align-self:flex-start">▶ Preview Animation</button>
     </div>
     <div class="fg-actions">
       <button type="button" class="fg-btn" id="sc-el-dup">Duplicate (Ctrl+D)</button>
@@ -606,16 +770,32 @@ function renderSlotOverrides(){
   const scenes = studioScenes();
   const ov = normalizeSlotOverrides(state.slotOverrides);
   const slots = [
-    { k:'scorebug', label: slotLabel('scorebug') || 'Scorebug' },
-    { k:'goal', label: slotLabel('goal') || 'Goal' },
-    { k:'card', label: slotLabel('card') || 'Card' },
-    { k:'sub', label: slotLabel('sub') || 'Sub' },
-    { k:'lowerThird', label: slotLabel('lowerThird') || 'Lower Third' },
-    { k:'stats', label: 'Stats' },
+    { k:'scorebug', label: 'Scorebug' },
+    { k:'goal', label: 'Goal Graphic' },
+    { k:'card', label: 'Yellow / Red Card' },
+    { k:'sub', label: 'Substitution' },
+    { k:'stats', label: 'Stats Card' },
+    { k:'lowerThird', label: 'Lower Third' },
   ];
-  box.innerHTML = slots.map(s => {
+  const draftName = esc(ggDraft.name || 'Current scene');
+  box.innerHTML = `
+    <div class="fg-slot-row" style="gap:6px">
+      <label style="font-size:11px;color:#d8d8d8;font-weight:700">Replace a match event graphic</label>
+      <select class="fg-select" id="sc-slot-target">
+        ${slots.map(s => `<option value="${esc(s.k)}">${esc(s.label)}</option>`).join('')}
+        <option value="none">Standalone Overlay (None)</option>
+      </select>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="fg-btn fg-btn-primary" id="sc-save-use-event" title="Save this scene and use it for the selected event">Save &amp; Use for Event</button>
+        <button type="button" class="fg-btn" id="sc-reset-event-default" title="Use the built-in default graphic for the selected event">Reset Event to Default</button>
+      </div>
+      <div class="fg-status-note" id="sc-slot-status">Saves “${draftName}” and assigns it to the selected event.</div>
+    </div>
+    <div style="height:1px;background:#3a3a3a;margin:8px 0"></div>
+    <div class="fg-status-note" style="margin-bottom:6px;color:#bdbdbd">Current assignments</div>
+  ` + slots.map(s => {
     const opts = `<option value="">Built-in Default</option>` + scenes.map(sc => `<option value="${esc(sc.id)}"${ov[s.k] === sc.id ? ' selected' : ''}>${esc(sc.name || sc.id)}</option>`).join('');
-    return `<div class="fg-slot-row"><label>${esc(s.label)} slot</label><select class="fg-select" data-slot-override="${esc(s.k)}">${opts}</select></div>`;
+    return `<div class="fg-slot-row"><label>${esc(s.label)}</label><select class="fg-select" data-slot-override="${esc(s.k)}">${opts}</select></div>`;
   }).join('');
 }
 function renderCustomLabels(){
@@ -713,77 +893,9 @@ function moveGgElement(index, col, row){
   renderSceneCanvas(); renderSceneInspector(true);
 }
 function loadGridDraft(d, selectFirst){ return loadSceneDraft(d, selectFirst); }
-function sampleGrid(){ return footballStarterScene(); }
 function triggerGridDraft(){ triggerStudioScene(); }
 function renderGcEditor(){ return renderSceneCanvas(); }
 function renderGgElementEditor(){ return renderSceneInspector(true); }
-function addSampleTemplates(){
-  if(visualTemplates().length){ const s=$('#cms-template-status'); if(s) s.textContent='Templates already exist — yours were left untouched.'; return; }
-  const logo = channelLogoUrl();
-  sync.update({visualTemplates:[
-    {id:makeVisualId(),kind:'card',name:'Matchday Pre-Match Intro',data:{style:'title-card',tag:'MATCHDAY',title:'{{home.name}} vs {{away.name}}',sub:'Kick-off {{custom.kickoff}} · {{custom.stadium}}',logoUrl:logo,color:'#4cc9ff',bg:'#0b1120',duration:8000}},
-    {id:makeVisualId(),kind:'grid',name:'Half-Time Score Card',data:{name:'Half-Time Score Card',background:'rgba(7,11,20,.96)',animation:'pop',animationMs:650,elements:[
-      {id:'el1',type:'shape',label:'Panel',content:'',x:20,y:24,w:60,h:52,fontSize:24,color:'#ffffff',bg:'rgba(15,23,42,.94)',radius:24,opacity:100,anim:'fade',url:''},
-      {id:'el2',type:'heading',label:'Half time',content:'HALF-TIME',x:20,y:28,w:60,h:10,fontSize:42,color:'#38bdf8',bg:'transparent',radius:0,opacity:100,anim:'slide-up',url:''},
-      {id:'el3',type:'score',label:'Score',content:'{{scores.home}} - {{scores.away}}',x:20,y:42,w:60,h:18,fontSize:120,color:'#f8fafc',bg:'transparent',radius:0,opacity:100,anim:'pop',url:''},
-      {id:'el4',type:'text',label:'Teams',content:'{{home.name}}  vs  {{away.name}}',x:20,y:62,w:60,h:8,fontSize:34,color:'#cbd5e1',bg:'transparent',radius:0,opacity:100,anim:'fade',url:''}
-    ]}},
-    {id:makeVisualId(),kind:'card',name:'Full-Time Result Slate',data:{style:'full-time',tag:'FULL-TIME',title:'{{home.name}} {{scores.home}} - {{scores.away}} {{away.name}}',sub:'Full-time result · {{custom.title}}',logoUrl:logo,color:'#4cc9ff',bg:'#0b1120',duration:9000}},
-    {id:makeVisualId(),kind:'card',name:'Man of the Match Card',data:{style:'lower-third',tag:'MAN OF THE MATCH',title:'Player Name #10',sub:'Position: Midfielder · Rating: 8.9',logoUrl:logo,color:'#f59e0b',bg:'#111827',duration:8000}},
-    {id:makeVisualId(),kind:'card',name:'Next Fixture Promo',data:{style:'title-card',tag:'NEXT FIXTURE',title:'{{home.name}} vs {{away.name}}',sub:'{{custom.kickoff}} · {{custom.stadium}} · {{custom.title}}',logoUrl:logo,color:'#22c55e',bg:'#0b1120',duration:8000}},
-    {id:makeVisualId(),kind:'card',name:'Goal Scorers Summary',data:{style:'lower-third',tag:'GOAL SCORERS',title:'{{home.name}} scorers',sub:"Add scorers & minutes (e.g. 12' Smith, 67' Jones)",logoUrl:logo,color:'#4cc9ff',bg:'#0b1120',duration:9000}}
-  ]});
-}
-function exportTemplates(){
-  const data=JSON.stringify(visualTemplates(),null,2);
-  try{
-    const blob=new Blob([data],{type:'application/json'});
-    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='pitchcast-templates.json'; a.click();
-    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-    const s=$('#cms-template-status'); if(s) s.textContent='Templates downloaded.';
-  }catch(err){ const s=$('#cms-template-status'); if(s) s.textContent=`Download failed: ${err.message}`; }
-}
-async function importTemplateFile(file){
-  if(!file) return;
-  const status=$('#cms-template-status');
-  try{
-    const parsed=JSON.parse(await file.text());
-    const list=Array.isArray(parsed)?parsed:[parsed];
-    const clean=list.filter(t=>t&&typeof t==='object').map(t=>({
-      id:String(t.id||makeVisualId()),
-      kind:t.kind==='grid'?'grid':'card',
-      name:String(t.name||'Imported template'),
-      data:(t.data&&typeof t.data==='object')?t.data:t
-    }));
-    if(!clean.length) throw new Error('No templates found in that file');
-    sync.update({visualTemplates:[...visualTemplates(),...clean]});
-    if(status) status.textContent=`Imported ${clean.length} template${clean.length===1?'':'s'}.`;
-  }catch(err){ if(status) status.textContent=`Import failed: ${err.message}`; }
-}
-function renderCmsAssetLibrary(){
-  const box=$('#cms-asset-library'); if(!box) return;
-  const select=$('#cms-card-logo');
-  if(select){
-    const current=select.value;
-    select.innerHTML=`<option value="">No logo</option>`+assetLibrary.map(a=>`<option value="${esc(assetUrlOf(a))}">${esc(a.name||a.id||'asset')}</option>`).join('');
-    select.value=assetLibrary.some(a=>assetUrlOf(a)===current)?current:'';
-  }
-}
-async function uploadCmsAsset(){
-  const input=$('#cms-asset-file'), status=$('#cms-asset-status');
-  const file=input?.files?.[0];
-  if(!file){ if(status) status.textContent='Choose a picture or logo first.'; return; }
-  if(status) status.textContent=`Uploading ${file.name}…`;
-  try{
-    const fd=new FormData(); fd.append('file',file);
-    const r=await fetch('/api/assets',{method:'POST',body:fd});
-    const data=await r.json().catch(()=>null);
-    if(!r.ok||!data?.url) throw new Error(data?.error||`Upload failed (${r.status})`);
-    if(input) input.value='';
-    await refreshAssetUrls();
-    if(status) status.textContent=`Uploaded ${data.name||file.name}.`;
-  }catch(err){ if(status) status.textContent=`Upload failed: ${err.message}`; }
-}
 
 /* ---- Tools & element creation ---- */
 function setFgTool(tool){
@@ -899,7 +1011,7 @@ async function handleStudioPaste(e){
     addCenteredImageLayer(url, svgNaturalSize(svg), 'Figma SVG');
     const s = $('#cms-template-status');
     if (s) s.textContent = 'Pasted Figma SVG into draft — press Show on OBS to publish.';
-    toast('Pasted Figma SVG into draft');
+    studioToast('Imported Figma SVG (paste)');
     return;
   }
   let files = Array.from(cd.files || []).filter(f => f && String(f.type || '').toLowerCase().startsWith('image/'));
@@ -928,7 +1040,7 @@ async function handleStudioPaste(e){
     }
     if (!url) {
       const s = $('#cms-template-status'); if (s) s.textContent = 'Image paste failed.';
-      toast('Image paste failed');
+      studioToast('Image paste failed');
       return;
     }
     const dims = await imageNaturalSize(measureUrl || url);
@@ -937,7 +1049,18 @@ async function handleStudioPaste(e){
     addCenteredImageLayer(url, dims, name);
     const s = $('#cms-template-status');
     if (s) s.textContent = `Pasted ${name} into draft — press Show on OBS to publish.`;
-    toast(`Pasted ${name} into draft`);
+    studioToast(`Imported image: ${name}`);
+    return;
+  }
+  // HTML/CSS snippet (Google Stitch / code paste) — sandboxed HTML layer auto-fit to artboard
+  if (looksLikeHtmlSnippet(text)) {
+    e.preventDefault();
+    const ok = addHtmlSnippetLayer(text, 'Stitch / HTML Design');
+    if (ok) {
+      const s = $('#cms-template-status');
+      if (s) s.textContent = 'Pasted HTML/CSS design into draft as a sandboxed layer — press Show on OBS to publish.';
+      studioToast('Imported HTML/CSS design (paste)');
+    }
     return;
   }
   const urlMatch = text.match(PASTED_IMAGE_URL_RE);
@@ -949,7 +1072,7 @@ async function handleStudioPaste(e){
     addCenteredImageLayer(url, dims, name);
     const s = $('#cms-template-status');
     if (s) s.textContent = `Pasted image URL (${name}) into draft — press Show on OBS to publish.`;
-    toast(`Pasted image URL: ${name}`);
+    studioToast(`Imported image URL: ${name}`);
   }
 }
 
@@ -976,6 +1099,7 @@ function updateSelectedFromInspector(){
   if (get('sc-el-bc')) el.borderColor = String(val('sc-el-bc') || '#0d99ff').slice(0,60);
   if (get('sc-el-shadow')) el.shadow = !!get('sc-el-shadow').checked;
   if (get('sc-el-anim')) el.anim = SC_ANIMS.includes(val('sc-el-anim')) ? val('sc-el-anim') : 'fade';
+  if (get('sc-el-animdur')) el.animDur = Math.max(100, Math.min(5000, Math.round(Number(val('sc-el-animdur')) || 500)));
   clampElToCanvas(el);
 }
 function alignSelected(mode){
@@ -991,25 +1115,6 @@ function alignSelected(mode){
   renderSceneCanvas(); renderSceneInspector(true);
   updateStudioStatusBar();
   studioHistorySnapshot();
-}
-function distributeSelected(axis){
-  const els = (ggDraft.elements || []).filter(e => !e.hidden && !e.locked);
-  if (els.length < 3) return;
-  const sorted = els.slice().sort((a, b) => axis === 'h' ? (a.x - b.x) : (a.y - b.y));
-  if (axis === 'h') {
-    const left = sorted[0].x, right = sorted[sorted.length - 1].x + sorted[sorted.length - 1].w;
-    const totalW = sorted.reduce((s, e) => s + e.w, 0);
-    const gap = (right - left - totalW) / (sorted.length - 1);
-    let x = left;
-    for (const el of sorted){ el.x = Math.round(x); x += el.w + gap; clampElToCanvas(el); }
-  } else {
-    const top = sorted[0].y, bottom = sorted[sorted.length - 1].y + sorted[sorted.length - 1].h;
-    const totalH = sorted.reduce((s, e) => s + e.h, 0);
-    const gap = (bottom - top - totalH) / (sorted.length - 1);
-    let y = top;
-    for (const el of sorted){ el.y = Math.round(y); y += el.h + gap; clampElToCanvas(el); }
-  }
-  renderSceneCanvas(); renderSceneInspector(true); updateStudioStatusBar(); studioHistorySnapshot();
 }
 function nudgeZ(dir){
   const el = selectedEl(); if (!el) return;
@@ -1143,6 +1248,33 @@ function canvasPointFromEvent(e){
   return { x: (e.clientX - rect.left) / scale, y: (e.clientY - rect.top) / scale };
 }
 
+function previewSelectedAnimation(){
+  const el = selectedEl();
+  if (!el) { studioToast('Select a layer first'); return; }
+  if (el.anim === 'none') { studioToast('Set an animation (Enter Animation) first'); return; }
+  const idx = ggSelected;
+  const node = document.querySelector(`#sc-canvas .sc-el[data-sc-idx="${idx}"]`);
+  if (!node) return;
+  const anim = el.anim;
+  const dur = Number(el.animDur || 500);
+  node.classList.add('anim-preview');
+  node.style.setProperty('--sc-prev-anim', `anim-${anim}`);
+  node.style.setProperty('--sc-prev-dur', `${dur}ms`);
+  const cleanup = () => {
+    node.classList.remove('anim-preview');
+    node.style.removeProperty('--sc-prev-anim');
+    node.style.removeProperty('--sc-prev-dur');
+  };
+  if (node.animate) {
+    try {
+      const a = node.animate([[0,1],[1,1]], {duration: dur, easing:'linear'});
+      if (a.onfinish) a.onfinish = cleanup; else setTimeout(cleanup, dur + 50);
+    } catch (_) { setTimeout(cleanup, dur + 50); }
+  } else {
+    setTimeout(cleanup, dur + 50);
+  }
+}
+
 function wireVisualCms(){
   setFgTool('v');
 
@@ -1160,6 +1292,22 @@ function wireVisualCms(){
   $('#sc-save')?.addEventListener('click', saveStudioScene);
   $('#sc-show')?.addEventListener('click', triggerStudioScene);
   $('#sc-hide')?.addEventListener('click', hideStudioScene);
+
+  $('#fg-paste-design')?.addEventListener('click', () => openPasteDesignModal());
+  $('#fg-paste-close')?.addEventListener('click', closePasteDesignModal);
+  $('#fg-paste-cancel')?.addEventListener('click', closePasteDesignModal);
+  $('#fg-paste-backdrop')?.addEventListener('click', closePasteDesignModal);
+  $('#fg-paste-apply')?.addEventListener('click', async () => {
+    const ok = await importPastedDesignText($('#fg-paste-input')?.value || '');
+    if (ok) closePasteDesignModal();
+  });
+  $('#fg-paste-file')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const ok = await importPastedDesignFile(file);
+    e.target.value = '';
+    if (ok) closePasteDesignModal();
+  });
   $('#sc-export')?.addEventListener('click', exportScene);
   $('#sc-import-file')?.addEventListener('change', e => { importSceneFile(e.target.files?.[0]); e.target.value = ''; });
   $('#sc-name')?.addEventListener('change', () => { ggFormToDraft(); updateStudioStatusBar(); studioHistorySnapshot(); });
@@ -1231,6 +1379,7 @@ function wireVisualCms(){
     if (align){ alignSelected(align.dataset.align); return; }
     if (e.target.closest('#sc-el-delete')){ deleteSelected(); return; }
     if (e.target.closest('#sc-el-dup')){ duplicateSelected(); return; }
+    if (e.target.closest('#sc-el-preview-anim')){ previewSelectedAnimation(); return; }
     if (e.target.closest('#sc-el-channel-logo')){
       const el = selectedEl(); const url = channelLogoUrl();
       if (el && url){ el.url = url; renderSceneCanvas(); renderSceneInspector(true); studioHistorySnapshot(); }
@@ -1365,6 +1514,50 @@ function wireVisualCms(){
     const next = normalizeSlotOverrides(state.slotOverrides);
     next[key] = sel.value || null;
     sync.update({ slotOverrides: next });
+    studioToast(next[key] ? `Assigned scene to ${SLOT_LABELS[key] || key}` : `${SLOT_LABELS[key] || key} reset to built-in default`);
+  });
+  $('#sc-slot-overrides')?.addEventListener('click', e => {
+    const useBtn = e.target.closest('#sc-save-use-event');
+    const resetBtn = e.target.closest('#sc-reset-event-default');
+    if (!useBtn && !resetBtn) return;
+    const key = String($('#sc-slot-target')?.value || 'none');
+    const status = $('#sc-slot-status');
+    if (resetBtn) {
+      if (key === 'none') {
+        sync.update({ activeStudioScene: null });
+        if (status) status.textContent = 'Standalone overlay cleared.';
+        studioToast('Standalone overlay cleared');
+        return;
+      }
+      const next = normalizeSlotOverrides(state.slotOverrides);
+      next[key] = null;
+      sync.update({ slotOverrides: next });
+      if (status) status.textContent = `${SLOT_LABELS[key] || key} will use the built-in default graphic.`;
+      studioToast(`${SLOT_LABELS[key] || key}: using built-in default`);
+      renderSlotOverrides();
+      // restore selection
+      const sel = $('#sc-slot-target'); if (sel) sel.value = key;
+      return;
+    }
+    // Save & Use for Event
+    ggFormToDraft();
+    if (!ggDraft.id) ggDraft.id = makeSceneId();
+    const scene = normalizeStudioSceneWithHtml(ggDraft);
+    const scenes = [...studioScenes().filter(s => s.id !== scene.id), scene];
+    if (key === 'none') {
+      sync.update({ studioScenes: scenes, activeStudioScene: scene });
+      if (status) status.textContent = `Saved “${scene.name}” as a standalone overlay.`;
+      studioToast('Saved and showing as standalone overlay');
+    } else {
+      const next = normalizeSlotOverrides(state.slotOverrides);
+      next[key] = scene.id;
+      sync.update({ studioScenes: scenes, slotOverrides: next });
+      if (status) status.textContent = `Saved “${scene.name}” and assigned to ${SLOT_LABELS[key] || key}.`;
+      studioToast(`Saved & assigned to ${SLOT_LABELS[key] || key}`);
+    }
+    renderSceneList();
+    renderSlotOverrides();
+    const sel = $('#sc-slot-target'); if (sel) sel.value = key;
   });
   $('#sc-save-labels')?.addEventListener('click', () => {
     const labels = normalizeCustomLabels({

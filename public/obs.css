@@ -1921,10 +1921,26 @@ input[type=range]{accent-color:var(--accent);padding:0;height:38px}
 .anim-slide-up{animation:scSlideUp var(--sc-dur,700ms) cubic-bezier(.16,.9,.22,1) both;animation-delay:var(--sc-delay,0ms)}
 .anim-slide-left{animation:scSlideLeft var(--sc-dur,700ms) cubic-bezier(.16,.9,.22,1) both;animation-delay:var(--sc-delay,0ms)}
 .anim-pop{animation:scPop var(--sc-dur,700ms) cubic-bezier(.16,.9,.22,1) both;animation-delay:var(--sc-delay,0ms)}
+.anim-slide-right{animation:scSlideRight var(--sc-dur,700ms) cubic-bezier(.16,.9,.22,1) both}
+.anim-slide-down{animation:scSlideDown var(--sc-dur,700ms) cubic-bezier(.16,.9,.22,1) both}
+.anim-zoom{animation:scZoomIn var(--sc-dur,500ms) cubic-bezier(.16,.9,.22,1) both}
+.anim-flip{animation:scFlip var(--sc-dur,500ms) cubic-bezier(.16,.9,.22,1) both}
+   .anim-slide-right{animation:scSlideRight var(--sc-dur,700ms) cubic-bezier(.16,.9,.22,1) both}
+   .anim-slide-down{animation:scSlideDown var(--sc-dur,700ms) cubic-bezier(.16,.9,.22,1) both}
+   .anim-zoom{animation:scZoomIn var(--sc-dur,500ms) cubic-bezier(.16,.9,.22,1) both}
+   .anim-flip{animation:scFlip var(--sc-dur,500ms) cubic-bezier(.16,.9,.22,1) both}
 @keyframes scFade{from{opacity:0}to{opacity:1}}
 @keyframes scSlideUp{from{opacity:0;transform:translateY(70px)}to{opacity:1;transform:translateY(0)}}
 @keyframes scSlideLeft{from{opacity:0;transform:translateX(-90px)}to{opacity:1;transform:translateX(0)}}
-@keyframes scPop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+@keyframes scSlideRight{from{opacity:0;transform:translateX(100%)}to{opacity:1;transform:translateX(0)}}
+
+@keyframes scSlideDown{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:translateY(0)}}
+
+@keyframes scZoomIn{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
+
+@keyframes scZoomOut{from{transform:scale(1.2);opacity:0}to{transform:scale(1);opacity:1}}
+
+@keyframes scFlip{from{transform:rotate(180deg);opacity:0}to{transform:rotate(0);opacity:1}}@keyframes scPop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
 
 /* ========== SKIN DESIGN SYSTEMS (PL / LALIGA / UCL / CUSTOM) ========== */
 /* Dynamic skin-aware keyframes */

@@ -65,8 +65,9 @@
   const PC = window.PitchCast;
   const { $, $$, esc, fmtClock, abbrev, isObj, hasOwn, clamp, getTeam, kit,
     applySkin, normalizePenalties, computePenaltyStatus, getLiveClockSec,
-    sync, toast, setRender, hydrateForPage, startClockLoop, registerServiceWorker,
-    IS_PHONE } = PC;
+    sync, toast, setRender, hydrateForPage, startClockLoop, registerServiceWorker } = PC;
+  // This is the phone remote page; treat /phone.html as phone mode even without ?mode=phone.
+  const IS_PHONE = true;
   Object.defineProperty(globalThis, 'state', { configurable: true, get: () => PC.state, set: (v) => { PC.state = v; } });
 
   const EVENT_LOG_TYPES = ['goal','yellow','red','doubleYellow','sub','offside'];
@@ -300,7 +301,8 @@ function phoneTemplate(){
       <div class="phone-section"><h3>Cards</h3><div class="phone-grid"><button class="phone-big" data-phone-event="yellow-home">🟨 ${esc(abbrev('home'))}</button><button class="phone-big" data-phone-event="yellow-away">🟨 ${esc(abbrev('away'))}</button><button class="phone-big bad" data-phone-event="red-home">🟥 ${esc(abbrev('home'))}</button><button class="phone-big bad" data-phone-event="red-away">🟥 ${esc(abbrev('away'))}</button></div></div>
       <div class="phone-section"><h3>Subs & review</h3><div class="phone-grid"><button class="phone-big" data-phone-event="sub-home">🔁 ${esc(abbrev('home'))} sub</button><button class="phone-big" data-phone-event="sub-away">🔁 ${esc(abbrev('away'))} sub</button><button class="phone-big" data-phone-event="var">📺 VAR check</button><button class="phone-big" data-phone-event="clear">✕ Clear graphics</button></div></div>
       <div class="phone-section"><h3>Broadcast graphics</h3><div class="phone-grid"><button class="phone-big" data-phone-event="double-yellow-home">🟨🟥 ${esc(abbrev('home'))} 2nd yellow</button><button class="phone-big" data-phone-event="double-yellow-away">🟨🟥 ${esc(abbrev('away'))} 2nd yellow</button><button class="phone-big" data-phone-event="offside-home">🚩 ${esc(abbrev('home'))} offside</button><button class="phone-big" data-phone-event="offside-away">🚩 ${esc(abbrev('away'))} offside</button><button class="phone-big" data-phone-event="replay">⏪ Replay wipe</button><button class="phone-big" data-phone-event="live-wipe">🔴 Live wipe</button><button class="phone-big" data-phone-event="highlight-wipe">✨ Highlight wipe</button><button class="phone-big" data-phone-event="matchday">🏟️ Intro</button><button class="phone-big" data-phone-event="referee">📋 Officials</button><button class="phone-big" data-phone-event="fixtures">📅 Fixtures</button><button class="phone-big" data-phone-event="form">📈 Form</button><button class="phone-big" data-phone-event="standings">🏆 Table</button><button class="phone-big" data-phone-event="channelbug">🔴 Channel bug</button></div></div>
-      <div class="phone-section"><h3>Extra time &amp; penalties</h3><div class="phone-grid"><button class="phone-big" data-match-phase="ET1">1st extra time</button><button class="phone-big" data-match-phase="ET2">2nd extra time</button><button class="phone-big" data-match-phase="PENS">Shootout</button><button class="phone-big" id="phone-penalties-toggle">🎯 Toggle penalty board</button></div><div class="phone-grid" style="margin-top:8px"><button class="phone-big good" data-pen-step="home">+ ${esc(abbrev('home'))} ✓</button><button class="phone-big bad" data-pen-step="home-miss">${esc(abbrev('home'))} ✕</button><button class="phone-big good" data-pen-step="away">+ ${esc(abbrev('away'))} ✓</button><button class="phone-big bad" data-pen-step="away-miss">${esc(abbrev('away'))} ✕</button><button class="phone-big" data-pen-step="undo">Undo kick</button><button class="phone-big" data-pen-step="reset">Reset pens</button></div></div>
+      <div class="phone-section"><h3>Match event log</h3><div class="tiny muted" id="phone-event-log-status" style="margin-bottom:8px">Undo the last logged match event (goal/card/sub/offside).</div><div class="phone-grid"><button class="phone-big bad" id="phone-undo-last">↶ Undo Last Event</button></div></div>
+      <div class="phone-section"><h3>Extra time &amp; penalties</h3><div class="phone-grid"><button class="phone-big" data-match-phase="ET1">1st extra time</button><button class="phone-big" data-match-phase="ET2">2nd extra time</button><button class="phone-big" data-match-phase="PENS">Shootout</button><button class="phone-big" id="phone-penalties-toggle">🎯 Toggle penalty board</button></div><div class="phone-grid" style="margin-top:8px"><button class="phone-big good" data-pen-step="home">+ ${esc(abbrev('home'))} ✓</button><button class="phone-big bad" data-pen-step="home-miss">${esc(abbrev('home'))} ✕</button><button class="phone-big good" data-pen-step="away">+ ${esc(abbrev('away'))} ✓</button><button class="phone-big bad" data-pen-step="away-miss">${esc(abbrev('away'))} ✕</button><button class="phone-big" data-pen-step="undo">Undo kick</button><button class="phone-big" data-pen-step="reset">Reset pens</button></div><div class="tiny muted" id="pen-status" style="margin-top:8px;min-height:1.2em"></div></div>
       <div class="phone-section"><h3>3-Row Bottom Strip</h3><div class="phone-grid"><button class="phone-big good" id="phone-ticker-show">Show ticker</button><button class="phone-big bad" id="phone-ticker-hide">Hide ticker</button></div></div>
       <div class="phone-section"><h3>Lineup output</h3><div class="phone-grid"><button class="phone-big" id="phone-lineup-mode">Mode: ${state.lineupDisplayMode==='showcase'?'PL Showcase':'Wave Pitch'}</button><button class="phone-big" data-lineup-view="home">Home XI</button><button class="phone-big" data-lineup-view="away">Away XI</button><button class="phone-big bad" data-lineup-view="hide">Hide</button></div></div>
       <div class="phone-section"><h3>Overlay switches</h3><div class="phone-grid"><button class="phone-big" id="phone-lineup">Tactical pitch</button><button class="phone-big" id="phone-stats">Stats card</button></div></div>
@@ -322,6 +324,12 @@ function renderPhone(){
   const ldm=$('#lineup-display-mode'); if(ldm && document.activeElement!==ldm) ldm.value=state.lineupDisplayMode==='showcase'?'showcase':'wave';
   const ls = state.lineupDisplayMode==='showcase' ? 'showcase' : 'pitch';
   $$('[data-lineup-style]').forEach(b=>b.classList.toggle('active', b.dataset.lineupStyle===ls));
+  const log = Array.isArray(state.eventLog) ? state.eventLog : [];
+  const last = log[0];
+  const status = last
+    ? `Last: ${({goal:'Goal',yellow:'Yellow',red:'Red',doubleYellow:'2nd yellow',sub:'Sub',offside:'Offside'}[last.type]||'Event')} · ${abbrev(last.side)}${last.player?.name?` · ${last.player.name}`:''} (${last.minute||"'"})`
+    : 'Undo the last logged match event (goal/card/sub/offside).';
+  set('#phone-event-log-status', status);
 }
 
 /* ============================================================
@@ -667,6 +675,46 @@ function undoLastPenalty() {
   if (!list.length) return;
   list.pop();
   sync.update({ penalties: { ...pen, [prevSide]: list, turn: prevSide } });
+}
+
+function undoLastEvent(){
+  const log = Array.isArray(state.eventLog) ? state.eventLog : [];
+  if(!log.length){ toast('Nothing to undo — event log is empty.'); return; }
+  const entry = log[0], snap = isObj(entry.snapshot) ? entry.snapshot : {};
+  const patch = { eventLog: log.slice(1) };
+  if(entry.type === 'goal'){
+    if(isObj(snap.scores)) patch.scores = { ...(state.scores||{}), ...snap.scores };
+    if(isObj(snap.stats)){
+      patch.stats = {
+        ...(state.stats||{}),
+        shots: { ...(state.stats?.shots||{}), ...(snap.stats.shots||{}) },
+        shotsOnTarget: { ...(state.stats?.shotsOnTarget||{}), ...(snap.stats.shotsOnTarget||{}) },
+        sot: { ...(state.stats?.sot||state.stats?.shotsOnTarget||{}), ...(snap.stats.sot||{}) },
+      };
+    }
+  }
+  if(['yellow','red','doubleYellow','sub'].includes(entry.type) && Array.isArray(snap.xi)){
+    const side = entry.side === 'away' ? 'away' : 'home';
+    const xi = snap.xi.map(p=>({...p}));
+    const bench = Array.isArray(snap.bench) ? snap.bench.map(p=>({...p})) : benchRoster(side);
+    patch[side] = { ...(state[side]||{}), xi, bench };
+    patch.lineups = { ...(state.lineups||{}), [side]: xi.map(legacyPlayer) };
+    patch.bench = { ...(state.bench||{}), [side]: bench.map(legacyPlayer) };
+    if(isObj(snap.redCards)) patch.redCards = { ...(state.redCards||{home:0,away:0}), ...snap.redCards };
+    if(isObj(snap.stats)){
+      patch.stats = {
+        ...(state.stats||{}),
+        yellowCards: { ...(state.stats?.yellowCards||{home:0,away:0}), ...(snap.stats.yellowCards||{}) },
+        redCards: { ...(state.stats?.redCards||{home:0,away:0}), ...(snap.stats.redCards||{}) },
+      };
+    }
+  }
+  patch.activeOverlay = null;
+  patch.activeOverlayTriggers = { ...(state.activeOverlayTriggers||{}), goal:null, card:null, substitution:null, offside:null };
+  patch.activeOverlays = { ...(state.activeOverlays||{}), eventBanner:null };
+  sync.update(patch);
+  const label = {goal:'Goal',yellow:'Yellow card',red:'Red card',doubleYellow:'2nd yellow',sub:'Substitution',offside:'Offside'}[entry.type] || 'Event';
+  toast(`Undid ${label}${entry.player?.name ? ` · ${entry.player.name}` : ''}`);
 }
 
 function resetPenalties() {
@@ -1026,6 +1074,7 @@ function wirePhone(){
   $('#phone-lineup')?.addEventListener('click',toggleLineup);
   $('#phone-stats')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{stats:!state.activeOverlayTriggers?.stats}}));
   $('#phone-penalties-toggle')?.addEventListener('click',()=>togglePenaltyBoard());
+  $('#phone-undo-last')?.addEventListener('click', undoLastEvent);
   $('#phone-ticker-show')?.addEventListener('click',()=>sync.update({ticker:{...(state.ticker||{}),visible:true},activeOverlays:{ticker:true}}));
   $('#phone-ticker-hide')?.addEventListener('click',()=>sync.update({ticker:{...(state.ticker||{}),visible:false},activeOverlays:{ticker:false}}));
   $('#phone-lineup-mode')?.addEventListener('click',()=>{

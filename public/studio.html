@@ -47,6 +47,7 @@
           </button>
         </div>
         <button type="button" class="fg-btn" id="fg-add-html" title="Add HTML / CSS embed layer">+ HTML</button>
+        <button type="button" class="fg-btn fg-btn-primary" id="fg-paste-design" title="Paste a Figma or Google Stitch design (SVG, image, or HTML/CSS)">+ Paste Figma / Stitch</button>
       </div>
       <div class="fg-tb-center">
         <label class="fg-badge-sr" for="sc-name" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Scene name</label>
@@ -116,6 +117,41 @@
       </main>
 
       <aside class="fg-inspector" id="sc-inspector"></aside>
+    </div>
+  </div>
+</div>
+
+<!-- No-code "Paste Design" modal (Figma / Stitch) -->
+<div class="fg-modal" id="fg-paste-modal" aria-hidden="true">
+  <div class="fg-modal-backdrop" id="fg-paste-backdrop"></div>
+  <div class="fg-modal-card" role="dialog" aria-modal="true" aria-labelledby="fg-paste-title">
+    <div class="fg-modal-head">
+      <div>
+        <div class="fg-modal-title" id="fg-paste-title">Paste Figma / Stitch Design</div>
+        <div class="fg-modal-sub">No code needed. Paste a design and we’ll add it to your canvas.</div>
+      </div>
+      <button type="button" class="fg-icon-btn" id="fg-paste-close" title="Close">×</button>
+    </div>
+    <div class="fg-modal-body">
+      <label class="fg-field" style="gap:6px">
+        <span style="font-size:11px;color:#d6d6d6;font-weight:700">Paste here (SVG, image, or HTML/CSS)</span>
+        <textarea id="fg-paste-input" class="fg-textarea fg-paste-input" rows="8" spellcheck="false" placeholder="• Figma: select a frame → Copy/Paste as SVG (or Copy as PNG then paste here)&#10;• Google Stitch: copy the HTML + CSS snippet and paste it here&#10;• You can also paste an image or an image URL"></textarea>
+      </label>
+      <div class="fg-paste-help">
+        <div><strong>SVG</strong> from Figma becomes a crisp, resizable image layer.</div>
+        <div><strong>PNG / screenshot</strong> is uploaded and added as an image layer.</div>
+        <div><strong>HTML + CSS</strong> from Stitch is sandboxed and auto-fits the artboard.</div>
+      </div>
+      <div class="fg-paste-actions">
+        <label class="fg-btn fg-import-label" title="Upload a PNG/JPG/SVG image file">
+          Upload image file
+          <input type="file" id="fg-paste-file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif">
+        </label>
+        <div style="flex:1"></div>
+        <button type="button" class="fg-btn" id="fg-paste-cancel">Cancel</button>
+        <button type="button" class="fg-btn fg-btn-primary" id="fg-paste-apply">Import Design</button>
+      </div>
+      <div class="fg-status-note" id="fg-paste-status" aria-live="polite"></div>
     </div>
   </div>
 </div>

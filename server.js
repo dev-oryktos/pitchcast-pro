@@ -1058,6 +1058,27 @@ let savePending = false;
 const clients = new Map();
 const overlayTimers = new Map();
 
+function isCriticalStatePatch(patch, type) {
+  if (type === 'TRIGGER_EVENT') return true;
+  if (!isPlainObject(patch)) return false;
+  // Score/period/clock controls and event-log mutations should hit disk immediately.
+  if (isPlainObject(patch.scores) || patch.period != null) return true;
+  if (isPlainObject(patch.redCards) || isPlainObject(patch.penalties)) return true;
+  if (Array.isArray(patch.eventLog)) return true;
+  if (isPlainObject(patch.stats)) return true;
+  if (isPlainObject(patch.activeOverlayTriggers)) {
+    for (const k of ['goal', 'card', 'substitution', 'penalties']) {
+      if (hasOwn(patch.activeOverlayTriggers, k)) return true;
+    }
+  }
+  for (const side of SIDES) {
+    const s = patch[side];
+    if (isPlainObject(s) && (Array.isArray(s.xi) || Array.isArray(s.bench))) return true;
+  }
+  if (isPlainObject(patch.lineups) || isPlainObject(patch.bench)) return true;
+  return false;
+}
+
 async function saveMatchState(force = false) {
   const snapshot = JSON.stringify(matchState);
   if (!force && snapshot === lastSavedSnapshot) return;
@@ -1797,6 +1818,10 @@ function attachWsHandlers() {
 
       const applied = applyMessage(message);
       if (!applied) return;
+      // Keep the 5s loop for frequent edits, but flush critical match events immediately.
+      if (isCriticalStatePatch(message.payload, message.type)) {
+        void saveMatchState();
+      }
 
       broadcastToOthers(ws, {
         type: message.type,
