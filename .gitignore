@@ -14,11 +14,11 @@ assets/*
 !assets/screenshots/
 !assets/screenshots/.gitkeep
 
-# Local-only AI agent instructions and development progress notes.
+# Local-only agent instructions and development progress notes.
 # These stay on disk for development but must never be committed.
+# AGENTS.md is tracked: it holds the permanent Git Commit Policy.
 CLAUDE.md
 PROGRESS.md
-AGENTS.md
 PROGRESS_LEDGER.md
 opencode.md
 progress.md
