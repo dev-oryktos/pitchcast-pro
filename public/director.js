@@ -4562,6 +4562,8 @@ function wireDirector(){
     });
   });
   $('#asset-library')?.addEventListener('click',e=>{
+    const del=e.target.closest?.('[data-delete-asset]');
+    if(del){ deleteAsset(del.dataset.deleteAsset); return; }
     const b=e.target.closest?.('[data-asset-assign]'); if(!b) return;
     assignAssetUrl(b.dataset.assetAssign,b.dataset.assetUrl);
     const s=$('#asset-upload-status'); if(s) s.textContent='Asset assigned from the library.';
@@ -4753,8 +4755,72 @@ function renderAssetLibrary(){
       ? `<video src="${esc(url)}" autoplay muted loop playsinline preload="metadata"></video>`
       : isImage?`<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<div class="asset-thumb-icon">📁</div>`;
     const btn=(action,label)=>`<button class="btn sm" data-asset-assign="${action}" data-asset-url="${esc(url)}">${label}</button>`;
-    return `<div class="asset-item"><div class="asset-thumb">${thumb}</div><div class="asset-name" title="${esc(name)}">${esc(name)}</div><div class="asset-actions">${btn('homeLogo','Home logo')}${btn('awayLogo','Away logo')}${btn('goalHome','Goal H')}${btn('goalAway','Goal A')}${btn('sponsorBug','Sponsor')}${btn('competitionLogo','Comp logo')}</div></div>`;
+    const filename=String(a.filename||a.id||a.name||'');
+    const del=filename?`<button class="btn sm bad icon-btn asset-delete-btn" data-delete-asset="${esc(filename)}" title="Remove ${esc(name)}" aria-label="Remove ${esc(name)}">🗑</button>`:'';
+    return `<div class="asset-item"><div class="asset-thumb">${thumb}</div><div class="asset-name" title="${esc(name)}">${esc(name)}</div><div class="asset-actions">${btn('homeLogo','Home logo')}${btn('awayLogo','Away logo')}${btn('goalHome','Goal H')}${btn('goalAway','Goal A')}${btn('sponsorBug','Sponsor')}${btn('competitionLogo','Comp logo')}${del}</div></div>`;
   }).join('');
+}
+function assetMatchesUrl(value,url){
+  const v=String(value||'');
+  return !!v && (v===url || (!url.startsWith('data:') && v.endsWith(`/assets/${encodeURIComponent(filenameForAsset(url))}`)));
+}
+function filenameForAsset(url){
+  const name=(String(url||'').split('/assets/')[1]||'').split('?')[0];
+  try{ return decodeURIComponent(name); }
+  catch{ return name; }
+}
+function clearDeletedAssetSlots(url){
+  const patch={};
+  const clearNested=(group,key)=>{
+    if(isObj(state[group]) && assetMatchesUrl(state[group][key],url)){
+      patch[group]={...(patch[group]||{}),[key]:''};
+    }
+  };
+  clearNested('logos','home');
+  clearNested('logos','away');
+  clearNested('home','logoUrl');
+  clearNested('away','logoUrl');
+  const ea=state.eventAssets||{}, ac=state.assetsConfig||{};
+  const goal=isObj(ea.goalStinger)?ea.goalStinger:{};
+  if(assetMatchesUrl(goal.home,url)||assetMatchesUrl(ac.goalStingerUrl,url)){
+    patch.eventAssets={goalStinger:{...(ea.goalStinger||{}),home:''}};
+    patch.assetsConfig={goalStingerUrl:''};
+  }else if(assetMatchesUrl(goal.away,url)){
+    patch.eventAssets={goalStinger:{...(ea.goalStinger||{}),away:''}};
+  }
+  const sb=isObj(ea.sponsorBug)?ea.sponsorBug:{};
+  if(assetMatchesUrl(sb.url,url)||assetMatchesUrl(ac.sponsorBugUrl,url)){
+    patch.eventAssets={...(patch.eventAssets||{}),sponsorBug:{...sb,url:'',visible:false}};
+    patch.assetsConfig={...(patch.assetsConfig||{}),sponsorBugUrl:'',sponsorVisible:false};
+  }
+  const chan=ea.competitionLogo||ac.channelLogoUrl||'';
+  if(assetMatchesUrl(chan,url)){
+    patch.eventAssets={...(patch.eventAssets||{}),competitionLogo:''};
+    patch.assetsConfig={...(patch.assetsConfig||{}),channelLogoUrl:''};
+    const logoInput=$('#preset-logo');
+    if(logoInput && assetMatchesUrl(logoInput.value,url)) logoInput.value='';
+  }
+  if(Object.keys(patch).length) sync.update(patch);
+}
+async function deleteAsset(filename){
+  const name=String(filename||'');
+  if(!name || name.includes('/') || name.includes('\\') || name==='.' || name==='..') return;
+  const entry=assetLibrary.find(a=>String(a.filename||a.id||a.name)===name);
+  const url=entry?assetUrlOf(entry):`/assets/${encodeURIComponent(name)}`;
+  try{
+    const r=await fetch(`/api/assets/${encodeURIComponent(name)}`,{method:'DELETE'});
+    const data=await r.json().catch(()=>null);
+    if(!r.ok) throw new Error(data?.error||`HTTP ${r.status}`);
+  }catch(err){
+    toast(`Could not remove ${name}: ${err?.message||'delete failed'}`);
+    return;
+  }
+  assetLibrary=assetLibrary.filter(a=>String(a.filename||a.id||a.name)!==name);
+  clearDeletedAssetSlots(url);
+  const list=$('#asset-urls');
+  if(list) list.innerHTML=assetLibrary.map(a=>`<option value="${esc(assetUrlOf(a))}"></option>`).join('');
+  renderAssetLibrary();
+  toast(`Removed asset ${entry?.name||name}`);
 }
 function renderPresetList(){
   const box=$('#preset-list'); if(!box) return;

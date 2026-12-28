@@ -252,7 +252,9 @@ input[type=color]{padding:3px;height:38px}
 .asset-thumb img,.asset-thumb video{width:100%;height:100%;object-fit:contain}
 .asset-thumb-icon{font-size:20px;opacity:.5}
 .asset-name{flex:1;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.asset-actions{display:flex;gap:6px}
+.asset-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.asset-delete-btn{width:28px;height:26px;padding:0;border-radius:6px;font-size:13px;line-height:1;background:rgba(255,77,94,.14);border-color:rgba(255,77,94,.35);color:#ff9aa5}
+.asset-delete-btn:hover{background:rgba(255,77,94,.28);color:#fff}
 
 .preset-item{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid var(--line);margin-bottom:8px}
 .preset-copy{flex:1;min-width:0}
