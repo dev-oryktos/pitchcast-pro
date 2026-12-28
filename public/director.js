@@ -2464,6 +2464,7 @@ function normPlayer(p = {}, i = 0, side = 'home') {
     captain: !!p.captain,
     yellow: Math.max(0, Number(p.yellow) || 0),
     red: Math.max(0, Number(p.red) || 0),
+    stats: PC.normalizePlayerStats(p.stats),
   };
 }
 function roster(side) {
@@ -2474,7 +2475,7 @@ function benchRoster(side) {
   const raw = (state[side]?.bench?.length ? state[side].bench : (state.bench?.[side] || []));
   return raw.map((p, i) => normPlayer(p, i, side));
 }
-function legacyPlayer(p) { return { number: p.num, name: p.name, position: p.pos }; }
+function legacyPlayer(p) { return { number: p.num, name: p.name, position: p.pos, stats: PC.normalizePlayerStats(p.stats) }; }
 function rosterPatch(side, xi, bench) {
   const cleanXi = xi.slice(0, 11).map(p => ({ ...p }));
   const cleanBench = bench.map(p => ({ ...p }));
@@ -2508,8 +2509,9 @@ function substitutionPatch(side, changes) {
       captain: !!incoming.captain,
       yellow: Number(incoming.yellow) || 0,
       red: Number(incoming.red) || 0,
+      stats: PC.normalizePlayerStats(incoming.stats),
     };
-    bench[inIndex] = { ...outgoing, id: incoming.id || outgoing.id, captain: false };
+    bench[inIndex] = { ...outgoing, id: incoming.id || outgoing.id, captain: false, stats: PC.normalizePlayerStats(outgoing.stats) };
     touched = true;
   }
   return touched ? rosterPatch(side, xi, bench) : {};
@@ -2679,6 +2681,19 @@ function directorTemplate(){
             </div>
           </div>
 
+          <div class="dir-section" style="margin-bottom:0">
+            <details class="dir-details" id="fixture-drawer" style="margin:0">
+              <summary>📅 Match Queue / Fixtures <span class="tiny muted" id="fixture-count"></span></summary>
+              <div class="tiny muted" style="margin:0 0 8px">Save the current Home/Away teams, kits, formations, XI and bench as a fixture. Load switches to it in one click and resets score to 0-0, clock to 00:00 and the event log.</div>
+              <div class="row wrap" style="gap:6px;align-items:center">
+                <input id="fixture-new-name" placeholder="Fixture label (optional)" style="width:200px">
+                <button type="button" class="btn sm primary" id="fixture-save">💾 Save Current Fixture</button>
+                <span class="tiny muted" id="fixture-status">Stored on this browser.</span>
+              </div>
+              <div id="fixture-list" class="team-preset-list"></div>
+            </details>
+          </div>
+
           <div class="dir-section">
             <h3>Score &amp; clock</h3>
             <div class="section-hint">Control the live score, match clock, period, and stoppage time.</div>
@@ -2758,6 +2773,23 @@ function directorTemplate(){
           </div>
 
           <div class="dir-section">
+            <details class="dir-details" id="lt-playlist-drawer" style="margin:0">
+              <summary>🎙️ Lower-Third Playlist <span class="tiny muted" id="lt-playlist-count"></span></summary>
+              <div class="tiny muted" style="margin:0 0 8px">Save reusable title + subtitle graphics. Click <strong>Load</strong> to put one live on OBS instantly.</div>
+              <div class="grid3" style="gap:6px">
+                <div class="field"><label>Title</label><input id="lt-playlist-title" placeholder="Player / presenter name"></div>
+                <div class="field"><label>Subtitle</label><input id="lt-playlist-sub" placeholder="Role or club"></div>
+                <div class="field"><label>Tag (optional)</label><input id="lt-playlist-tag" placeholder="MATCHDAY"></div>
+              </div>
+              <div class="row wrap" style="gap:6px;margin-top:8px;align-items:center">
+                <button type="button" class="btn sm primary" id="lt-playlist-add">+ Add to Playlist</button>
+                <span class="tiny muted" id="lt-playlist-status">Stored on this browser.</span>
+              </div>
+              <div id="lt-playlist-list" class="team-preset-list"></div>
+            </details>
+          </div>
+
+          <div class="dir-section">
             <div class="event-log-panel" style="margin-top:0">
               <div class="event-log-head">
                 <h3 style="margin:0">Match event log <span class="tiny muted">· latest 40</span></h3>
@@ -2824,7 +2856,12 @@ function directorTemplate(){
             <h3>League table editor (manual)</h3>
             <div class="section-hint">Add, edit and remove rows here. The table on OBS is controlled only by these rows.</div>
             <div id="standings-editor"></div>
-            <div class="row wrap" style="margin-top:8px"><button class="btn sm" id="standings-add">+ Add club</button><button class="btn sm primary" data-broadcast-trigger="standings">Show table on OBS</button></div>
+            <div class="row wrap" style="margin-top:8px;align-items:center">
+              <button class="btn sm" id="standings-add">+ Add club</button>
+              <button class="btn sm good" id="standings-apply-result">✅ Apply Result to Standings</button>
+              <button class="btn sm primary" data-broadcast-trigger="standings">Show table on OBS</button>
+              <span class="tiny muted" id="standings-apply-status"></span>
+            </div>
           </div>
 
           <div class="dir-section">
@@ -2955,6 +2992,149 @@ function directorTemplate(){
           <div class="sep"></div>
           <button class="btn" id="toggle-stats">Show HT / FT stats card</button>
           <div class="sep"></div>
+          <div class="dir-toolbar-box" id="player-stats-panel" style="margin-bottom:14px">
+            <div class="row wrap" style="justify-content:space-between;align-items:center;gap:8px">
+              <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Player Stats &amp; Spotlight</strong>
+              <div class="row" style="gap:6px;align-items:center">
+                <button type="button" class="btn sm active" data-ps-side="home">Home</button>
+                <button type="button" class="btn sm" data-ps-side="away">Away</button>
+              </div>
+            </div>
+            <div class="tiny muted" style="margin:4px 0 8px">Select a squad player and edit match stats. Values save straight to the squad roster.</div>
+            <div class="field" style="margin-bottom:6px">
+              <label for="ps-player-select">Player</label>
+              <select id="ps-player-select"></select>
+            </div>
+            <div class="tiny muted" id="ps-player-summary" style="margin-bottom:8px"></div>
+            <div id="ps-stats-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:6px"></div>
+            <div class="row wrap" style="margin-top:10px;gap:8px;align-items:center">
+              <button type="button" class="btn sm primary" id="ps-trigger-card">Trigger Player Card</button>
+              <button type="button" class="btn sm" id="ps-hide-card">Hide Card</button>
+              <label class="check tiny" style="gap:4px;margin:0"><input type="checkbox" id="ps-auto-hide"> Auto-hide</label>
+              <select id="ps-duration" style="width:78px" title="Auto-hide duration">
+                <option value="8000">8s</option>
+                <option value="10000">10s</option>
+                <option value="15000">15s</option>
+                <option value="20000">20s</option>
+                <option value="30000">30s</option>
+              </select>
+            </div>
+            <div class="sep" style="margin:12px 0 10px"></div>
+            <div class="row wrap" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+              <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Compare Players</strong>
+              <span class="tiny muted">1 Home vs 1 Away</span>
+            </div>
+            <div class="grid2" style="gap:8px">
+              <div class="field" style="margin:0">
+                <label for="pc-home-select">Home player</label>
+                <select id="pc-home-select"></select>
+              </div>
+              <div class="field" style="margin:0">
+                <label for="pc-away-select">Away player</label>
+                <select id="pc-away-select"></select>
+              </div>
+            </div>
+            <div class="row wrap" style="margin-top:10px;gap:8px;align-items:center">
+              <button type="button" class="btn sm primary" id="pc-show-compare">Show Comparison</button>
+              <button type="button" class="btn sm" id="pc-hide-compare">Hide Comparison</button>
+              <label class="check tiny" style="gap:4px;margin:0"><input type="checkbox" id="pc-auto-hide"> Auto-hide</label>
+              <select id="pc-duration" style="width:78px" title="Comparison auto-hide duration">
+                <option value="8000">8s</option>
+                <option value="10000">10s</option>
+                <option value="15000">15s</option>
+                <option value="20000">20s</option>
+                <option value="30000">30s</option>
+              </select>
+            </div>
+          </div>
+          <div class="dir-toolbar-box" id="analytics-cards-panel" style="margin-bottom:14px">
+            <div class="row wrap" style="justify-content:space-between;align-items:center;gap:8px">
+              <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Analytics Cards (One-Click)</strong>
+              <div class="row" style="gap:6px;align-items:center">
+                <label class="check tiny" style="gap:4px;margin:0"><input type="checkbox" id="an-auto-hide"> Auto-hide</label>
+                <select id="an-duration" style="width:78px" title="Analytics auto-hide duration">
+                  <option value="8000">8s</option>
+                  <option value="10000">10s</option>
+                  <option value="15000">15s</option>
+                  <option value="20000">20s</option>
+                  <option value="30000">30s</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="sep" style="margin:10px 0"></div>
+            <div class="row wrap" style="justify-content:space-between;align-items:center;gap:6px">
+              <strong style="font-size:11px;letter-spacing:.06em;text-transform:uppercase">Match Momentum Bar</strong>
+              <div class="row" style="gap:6px;align-items:center">
+                <label class="tiny muted" for="an-mom-count">Buckets</label>
+                <select id="an-mom-count" style="width:62px">
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                  <option value="10">10</option>
+                </select>
+                <button type="button" class="btn sm" id="an-mom-zero" title="Zero all buckets">Zero</button>
+              </div>
+            </div>
+            <div class="tiny muted" style="margin:3px 0 6px">-100 = Away pressure · +100 = Home pressure across 0–90'.</div>
+            <div id="an-mom-buckets" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px"></div>
+            <div class="row wrap" style="margin-top:8px;gap:8px">
+              <button type="button" class="btn sm primary" id="an-show-momentum">Show Momentum Bar</button>
+              <button type="button" class="btn sm" id="an-hide-momentum">Hide</button>
+            </div>
+
+            <div class="sep" style="margin:12px 0 10px"></div>
+            <div class="row wrap" style="justify-content:space-between;align-items:center;gap:6px">
+              <strong style="font-size:11px;letter-spacing:.06em;text-transform:uppercase">xG &amp; Shot Map Summary</strong>
+              <button type="button" class="btn sm" id="an-xg-auto" title="Sum player xG from both squads">Auto xG from squad</button>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:6px">
+              <div style="border:1px solid rgba(128,128,128,.25);border-radius:8px;padding:7px 9px">
+                <div class="tiny" style="font-weight:800;margin-bottom:4px">HOME</div>
+                <div class="row" style="gap:8px;flex-wrap:wrap">
+                  <label class="tiny muted">xG <input type="number" min="0" step="0.01" data-xgs-side="home" data-xgs-field="xg" style="width:66px"></label>
+                  <label class="tiny muted">Big Ch. <input type="number" min="0" step="1" data-xgs-side="home" data-xgs-field="bigChances" style="width:54px"></label>
+                  <label class="tiny muted">In Box <input type="number" min="0" step="1" data-xgs-side="home" data-xgs-field="shotsInBox" style="width:54px"></label>
+                </div>
+                <div class="tiny muted" id="an-conv-home" style="margin-top:4px">Conversion: 0%</div>
+              </div>
+              <div style="border:1px solid rgba(128,128,128,.25);border-radius:8px;padding:7px 9px">
+                <div class="tiny" style="font-weight:800;margin-bottom:4px">AWAY</div>
+                <div class="row" style="gap:8px;flex-wrap:wrap">
+                  <label class="tiny muted">xG <input type="number" min="0" step="0.01" data-xgs-side="away" data-xgs-field="xg" style="width:66px"></label>
+                  <label class="tiny muted">Big Ch. <input type="number" min="0" step="1" data-xgs-side="away" data-xgs-field="bigChances" style="width:54px"></label>
+                  <label class="tiny muted">In Box <input type="number" min="0" step="1" data-xgs-side="away" data-xgs-field="shotsInBox" style="width:54px"></label>
+                </div>
+                <div class="tiny muted" id="an-conv-away" style="margin-top:4px">Conversion: 0%</div>
+              </div>
+            </div>
+            <div class="row wrap" style="margin-top:8px;gap:8px">
+              <button type="button" class="btn sm primary" id="an-show-xg">Show xG Summary</button>
+              <button type="button" class="btn sm" id="an-hide-xg">Hide</button>
+            </div>
+
+            <div class="sep" style="margin:12px 0 10px"></div>
+            <div class="row wrap" style="justify-content:space-between;align-items:center;gap:6px">
+              <strong style="font-size:11px;letter-spacing:.06em;text-transform:uppercase">Top Performers / MOTM</strong>
+              <div class="row" style="gap:4px">
+                <button type="button" class="btn sm active" data-motm-mode="auto">Auto top 3</button>
+                <button type="button" class="btn sm" data-motm-mode="manual">Manual</button>
+              </div>
+            </div>
+            <div id="an-motm-manual" style="margin-top:6px;display:none">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px">
+                <div class="field" style="margin:0"><label for="motm-pick-0">#1 MOTM</label><select id="motm-pick-0" data-motm-pick="0"></select></div>
+                <div class="field" style="margin:0"><label for="motm-pick-1">#2 Runner-up</label><select id="motm-pick-1" data-motm-pick="1"></select></div>
+                <div class="field" style="margin:0"><label for="motm-pick-2">#3 Third</label><select id="motm-pick-2" data-motm-pick="2"></select></div>
+              </div>
+            </div>
+            <div class="tiny muted" id="an-motm-preview" style="margin-top:6px"></div>
+            <div class="row wrap" style="margin-top:8px;gap:8px">
+              <button type="button" class="btn sm primary" id="an-show-top">Show Top Performers</button>
+              <button type="button" class="btn sm" id="an-hide-top">Hide</button>
+            </div>
+          </div>
           <div class="dir-toolbar-box">
             <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Full-Time Match Report</strong>
             <div class="tiny muted" style="margin:4px 0 10px">Generate a ready-to-share summary from the score, event log and stats snapshot.</div>
@@ -3019,6 +3199,19 @@ function directorTemplate(){
             <div class="field"><label>Visibility</label><div class="row"><button class="btn sm" id="sponsor-bug-toggle">Show sponsor bug</button><span class="tiny muted">Hidden in OBS until shown.</span></div></div>
           </div>
           <div class="sponsor-preview" id="sponsor-preview"><span class="empty">No sponsor bug assigned yet.</span></div>
+          <div class="dir-toolbar-box" style="margin-top:10px">
+            <div class="row wrap" style="gap:8px;align-items:center;justify-content:space-between">
+              <div>
+                <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Sponsor Rotation</strong>
+                <div class="tiny muted">Cycle uploaded sponsor / channel bug URLs on a timer.</div>
+              </div>
+              <div class="row" style="gap:6px;align-items:center">
+                <label class="check tiny" style="gap:4px"><input type="checkbox" id="sponsor-rotation-toggle"> Rotate</label>
+                <select id="sponsor-rotation-interval" style="width:88px"><option value="15">15s</option><option value="30" selected>30s</option><option value="60">60s</option></select>
+              </div>
+            </div>
+            <div class="tiny muted" id="sponsor-rotation-status" style="margin-top:6px"></div>
+          </div>
           <div class="sep"></div>
           <h3>Audio / SFX Stingers (OBS only)</h3>
           <div class="tiny muted" style="margin:-4px 0 10px">Plays only inside the OBS Browser Source. Custom MP3/WAV URLs are optional — built-in Web Audio stingers work with no files.</div>
@@ -3184,6 +3377,603 @@ function statFields(){
   return labels.map(([key,label])=>`<div class="field"><label>${label} — H / A</label><div class="grid2"><input type="number" data-stat="${key}" data-side="home"><input type="number" data-stat="${key}" data-side="away"></div></div>`).join('');
 }
 
+/* ---- Player match stats editor + spotlight card lifecycle ---- */
+const PLAYER_STAT_FIELDS = [
+  ['goals','Goals',1],
+  ['assists','Assists',1],
+  ['shots','Shots',1],
+  ['shotsOnTarget','Shots on Target',1],
+  ['passes','Passes',1],
+  ['passesCompleted','Passes Comp.',1],
+  ['tackles','Tackles',1],
+  ['interceptions','Interceptions',1],
+  ['fouls','Fouls',1],
+  ['yellow','Yellow',1],
+  ['red','Red',1],
+  ['xg','xG',0.1],
+  ['minutesPlayed','Minutes Played',1],
+  ['rating','Rating /10',0.1,10],
+];
+const SPOTLIGHT_OVERLAY_KEYS = ['playerCard', 'playerCompare', 'momentum', 'xgSummary', 'topPerformers'];
+const spotlightTimers = new Map();
+let psSide = 'home';
+const psSelectedKey = { home: 'xi:0', away: 'xi:0' };
+const cmpSelectedKey = { home: 'xi:8', away: 'xi:8' };
+
+function spotlightNullMap(){
+  const out = {};
+  for(const k of SPOTLIGHT_OVERLAY_KEYS) out[k] = null;
+  return out;
+}
+function clearSpotlightTimer(key){
+  const entry = spotlightTimers.get(key);
+  if(!entry) return;
+  clearTimeout(entry.exitTimer);
+  clearTimeout(entry.clearTimer);
+  spotlightTimers.delete(key);
+}
+function clearSpotlightTimersFor(keys){
+  if(Array.isArray(keys)) keys.forEach(clearSpotlightTimer);
+  else [...spotlightTimers.keys()].forEach(clearSpotlightTimer);
+}
+function psAutoHidePref(){
+  try { return localStorage.getItem('pitchcast-ps-autohide') !== '0'; } catch { return true; }
+}
+function psDurationPref(){
+  try {
+    const v = Number(localStorage.getItem('pitchcast-ps-duration'));
+    return [8000,10000,15000,20000,30000].includes(v) ? v : 10000;
+  } catch { return 10000; }
+}
+function psEntry(side = psSide, key = psSelectedKey[side]){
+  const s = side === 'away' ? 'away' : 'home';
+  const xi = roster(s), bench = benchRoster(s);
+  const parts = String(key || '').split(':');
+  let pool = parts[0] === 'bench' ? 'bench' : 'xi';
+  let index = Number(parts[1]);
+  let list = pool === 'bench' ? bench : xi;
+  if(!Number.isInteger(index) || index < 0 || index >= list.length){
+    if(xi.length){ pool = 'xi'; index = 0; list = xi; }
+    else if(bench.length){ pool = 'bench'; index = 0; list = bench; }
+    else return null;
+    psSelectedKey[s] = `${pool}:0`;
+  }
+  return { side: s, pool, index, player: list[index] };
+}
+function psPlayerOptionsHtml(side){
+  const s = side === 'away' ? 'away' : 'home';
+  const opt = (p, pool, i) => {
+    const k = `${pool}:${i}`;
+    const num = jerseyNum(p, '');
+    const label = `${num ? '#' + num + ' ' : ''}${p.name || 'Player ' + (i + 1)}${p.pos ? ' (' + p.pos + ')' : ''}${pool === 'bench' ? ' · Bench' : ''}`;
+    return `<option value="${esc(k)}">${esc(label)}</option>`;
+  };
+  const xi = roster(s), bench = benchRoster(s);
+  let html = '';
+  if(xi.length) html += `<optgroup label="Starting XI">${xi.map((p,i)=>opt(p,'xi',i)).join('')}</optgroup>`;
+  if(bench.length) html += `<optgroup label="Bench">${bench.map((p,i)=>opt(p,'bench',i)).join('')}</optgroup>`;
+  return html || '<option value="">No players in squad</option>';
+}
+function updatePlayerStatValue(side, pool, index, statKey, rawValue){
+  const def = PLAYER_STAT_FIELDS.find(d => d[0] === statKey);
+  if(!def) return false;
+  const xi = roster(side).map(p => ({ ...p }));
+  const bench = benchRoster(side).map(p => ({ ...p }));
+  const list = pool === 'bench' ? bench : xi;
+  const target = list[index];
+  if(!target) return false;
+  const num = Number(rawValue);
+  let val = Number.isFinite(num) ? Math.max(0, num) : 0;
+  if(def[3] != null) val = Math.min(def[3], val);
+  if(def[2] === 1) val = Math.round(val);
+  const stats = PC.normalizePlayerStats({ ...(target.stats || {}), [statKey]: val });
+  list[index] = { ...target, stats };
+  commitRoster(side, xi, bench);
+  return true;
+}
+function showSpotlightTrigger(key, payload, opts = {}){
+  clearSpotlightTimer(key);
+  const autoHide = opts.autoHide !== false;
+  const duration = Math.max(3000, Math.min(60000, Number(opts.duration) || 10000));
+  const startedAt = Date.now();
+  const trigger = { ...payload, active: true, startedAt, hold: !autoHide, duration, exiting: false };
+  const triggers = { [key]: trigger };
+  const others = Array.isArray(opts.exclusive) ? opts.exclusive.filter(k => k !== key) : [];
+  for(const other of others){ clearSpotlightTimer(other); triggers[other] = null; }
+  sync.update({ activeOverlayTriggers: triggers });
+  if(!autoHide) return trigger;
+  const exitTimer = setTimeout(() => {
+    const cur = state.activeOverlayTriggers?.[key];
+    if(!cur || cur.startedAt !== startedAt || cur.exiting) return;
+    sync.update({ activeOverlayTriggers: { [key]: { ...cur, exiting: true } } });
+  }, Math.max(500, duration - 550));
+  const clearTimer = setTimeout(() => {
+    spotlightTimers.delete(key);
+    const cur = state.activeOverlayTriggers?.[key];
+    if(!cur || cur.startedAt !== startedAt) return;
+    sync.update({ activeOverlayTriggers: { [key]: null } });
+  }, duration);
+  spotlightTimers.set(key, { exitTimer, clearTimer });
+  return trigger;
+}
+function hideSpotlightTrigger(key, immediate = false){
+  clearSpotlightTimer(key);
+  const cur = state.activeOverlayTriggers?.[key];
+  if(!cur) return;
+  if(immediate){
+    sync.update({ activeOverlayTriggers: { [key]: null } });
+    return;
+  }
+  if(!cur.exiting) sync.update({ activeOverlayTriggers: { [key]: { ...cur, exiting: true } } });
+  const startedAt = cur.startedAt;
+  const clearTimer = setTimeout(() => {
+    spotlightTimers.delete(key);
+    const now = state.activeOverlayTriggers?.[key];
+    if(!now || now.startedAt !== startedAt) return;
+    sync.update({ activeOverlayTriggers: { [key]: null } });
+  }, 480);
+  spotlightTimers.set(key, { exitTimer: null, clearTimer });
+}
+function triggerPlayerCard(){
+  const entry = psEntry();
+  if(!entry){ toast('No player available — add squad players in Lineups first.'); return; }
+  const { side, player: p } = entry;
+  const team = getTeam(side);
+  const stats = PC.normalizePlayerStats(p.stats);
+  const autoHideEl = $('#ps-auto-hide');
+  const autoHide = autoHideEl ? autoHideEl.checked : psAutoHidePref();
+  const duration = Number($('#ps-duration')?.value) || psDurationPref();
+  showSpotlightTrigger('playerCard', {
+    side,
+    minute: minuteNow(),
+    player: { num: jerseyNum(p, ''), name: String(p.name || 'Player'), pos: String(p.pos || ''), photo: String(p.photo || '') },
+    stats,
+    passPct: PC.playerPassPct(stats),
+    team: { name: team.name, code: team.code, primary: team.primary, secondary: team.secondary, logoUrl: team.logoUrl },
+  }, { autoHide, duration, exclusive: SPOTLIGHT_OVERLAY_KEYS });
+  toast(`Player Card live on OBS: ${p.name || 'Player'}`);
+}
+function pcAutoHidePref(){
+  try { return localStorage.getItem('pitchcast-pc-autohide') !== '0'; } catch { return true; }
+}
+function pcDurationPref(){
+  try {
+    const v = Number(localStorage.getItem('pitchcast-pc-duration'));
+    return [8000,10000,15000,20000,30000].includes(v) ? v : 10000;
+  } catch { return 10000; }
+}
+function cmpEntry(side){
+  const s = side === 'away' ? 'away' : 'home';
+  const xi = roster(s), bench = benchRoster(s);
+  const parts = String(cmpSelectedKey[s] || '').split(':');
+  let pool = parts[0] === 'bench' ? 'bench' : 'xi';
+  let index = Number(parts[1]);
+  let list = pool === 'bench' ? bench : xi;
+  if(!Number.isInteger(index) || index < 0 || index >= list.length){
+    const preferred = xi.length > 8 ? 8 : 0;
+    if(xi.length){ pool = 'xi'; index = preferred; list = xi; }
+    else if(bench.length){ pool = 'bench'; index = 0; list = bench; }
+    else return null;
+    cmpSelectedKey[s] = `${pool}:${index}`;
+  }
+  return { side: s, pool, index, player: list[index] };
+}
+function cmpSidePayload(entry){
+  const { side, player: p } = entry;
+  const team = getTeam(side);
+  const stats = PC.normalizePlayerStats(p.stats);
+  return {
+    player: { num: jerseyNum(p, ''), name: String(p.name || 'Player'), pos: String(p.pos || ''), photo: String(p.photo || '') },
+    stats,
+    passPct: PC.playerPassPct(stats),
+    team: { name: team.name, code: team.code, primary: team.primary, secondary: team.secondary, logoUrl: team.logoUrl },
+  };
+}
+function triggerPlayerCompare(){
+  const home = cmpEntry('home'), away = cmpEntry('away');
+  if(!home || !away){ toast('Select one Home and one Away squad player (add players in Lineups first).'); return; }
+  const autoHide = $('#pc-auto-hide') ? $('#pc-auto-hide').checked : pcAutoHidePref();
+  const duration = Number($('#pc-duration')?.value) || pcDurationPref();
+  showSpotlightTrigger('playerCompare', {
+    minute: minuteNow(),
+    home: cmpSidePayload(home),
+    away: cmpSidePayload(away),
+  }, { autoHide, duration, exclusive: SPOTLIGHT_OVERLAY_KEYS });
+  toast(`Comparison live: ${home.player.name || 'Home'} vs ${away.player.name || 'Away'}`);
+}
+function renderComparePanelControls(){
+  const autoEl = $('#pc-auto-hide');
+  if(autoEl && document.activeElement !== autoEl) autoEl.checked = pcAutoHidePref();
+  const durEl = $('#pc-duration');
+  if(durEl){
+    if(document.activeElement !== durEl) durEl.value = String(pcDurationPref());
+    durEl.disabled = !(autoEl ? autoEl.checked : pcAutoHidePref());
+  }
+  for(const side of ['home', 'away']){
+    const select = $(side === 'home' ? '#pc-home-select' : '#pc-away-select');
+    if(!select) continue;
+    const xi = roster(side), bench = benchRoster(side);
+    const sig = side + '|' + xi.map(p => `${jerseyNum(p)}:${p.name}:${p.pos}`).join(',') + '|' + bench.map(p => `${jerseyNum(p)}:${p.name}:${p.pos}`).join(',');
+    if(select.dataset.sig !== sig && document.activeElement !== select && !selectDropdownOpen){
+      select.innerHTML = psPlayerOptionsHtml(side);
+      select.dataset.sig = sig;
+    }
+    const entry = cmpEntry(side);
+    const want = entry ? `${entry.pool}:${entry.index}` : '';
+    if(document.activeElement !== select && select.value !== want) select.value = want;
+  }
+}
+function anAutoHidePref(){
+  try { return localStorage.getItem('pitchcast-an-autohide') !== '0'; } catch { return true; }
+}
+function anDurationPref(){
+  try {
+    const v = Number(localStorage.getItem('pitchcast-an-duration'));
+    return [8000,10000,15000,20000,30000].includes(v) ? v : 15000;
+  } catch { return 15000; }
+}
+function anCandidates(){
+  const out = [];
+  for(const side of ['home', 'away']){
+    const xi = roster(side), bench = benchRoster(side);
+    xi.forEach((p, i) => out.push({ side, pool: 'xi', index: i, key: `${side}:xi:${i}`, player: p }));
+    bench.forEach((p, i) => out.push({ side, pool: 'bench', index: i, key: `${side}:bench:${i}`, player: p }));
+  }
+  return out;
+}
+function anTopPerformers(an){
+  return PC.rankTopPerformers(anCandidates(), an.motm);
+}
+function commitMomentumBucket(index, rawValue){
+  const an = PC.normalizeAnalytics(state.analytics);
+  const buckets = an.momentum.buckets.slice();
+  if(!Number.isInteger(index) || index < 0 || index >= buckets.length) return;
+  const n = Number(rawValue);
+  buckets[index] = Math.round(clamp(Number.isFinite(n) ? n : 0, -100, 100));
+  sync.update({ analytics: { momentum: { buckets } } });
+}
+function commitXgSummaryField(side, field, rawValue){
+  if(side !== 'home' && side !== 'away') return;
+  if(!['xg', 'bigChances', 'shotsInBox'].includes(field)) return;
+  const n = Number(rawValue);
+  const base = Number.isFinite(n) ? Math.max(0, n) : 0;
+  const val = field === 'xg' ? Math.round(base * 100) / 100 : Math.round(base);
+  sync.update({ analytics: { xgSummary: { [side]: { [field]: val } } } });
+}
+function triggerAnalyticsCard(kind){
+  const an = PC.normalizeAnalytics(state.analytics);
+  const autoHide = $('#an-auto-hide') ? $('#an-auto-hide').checked : anAutoHidePref();
+  const duration = Number($('#an-duration')?.value) || anDurationPref();
+  let payload = null;
+  let label = '';
+  if(kind === 'momentum'){
+    payload = { minute: minuteNow(), buckets: an.momentum.buckets };
+    label = 'Momentum Bar';
+  } else if(kind === 'xgSummary'){
+    payload = { minute: minuteNow(), home: an.xgSummary.home, away: an.xgSummary.away };
+    label = 'xG & Shot Summary';
+  } else if(kind === 'topPerformers'){
+    const top = anTopPerformers(an);
+    if(!top.length){ toast('No squad players yet — add players in Lineups first.'); return; }
+    payload = { minute: minuteNow(), mode: an.motm.mode, manualKeys: an.motm.manualKeys };
+    label = an.motm.mode === 'manual' ? 'Top Performers (Manual)' : 'Top Performers / MOTM';
+  }
+  if(!payload) return;
+  showSpotlightTrigger(kind, payload, { autoHide, duration, exclusive: SPOTLIGHT_OVERLAY_KEYS });
+  toast(`${label} live on OBS`);
+}
+function motmOptionsHtml(){
+  const opt = (p, s, pool, i) => {
+    const k = `${s}:${pool}:${i}`;
+    const num = jerseyNum(p, '');
+    const label = `${num ? '#' + num + ' ' : ''}${p.name || 'Player ' + (i + 1)}${p.pos ? ' (' + p.pos + ')' : ''}${pool === 'bench' ? ' · Bench' : ''}`;
+    return `<option value="${esc(k)}">${esc(label)}</option>`;
+  };
+  const group = (s, title) => {
+    const xi = roster(s), bench = benchRoster(s);
+    let h = `<optgroup label="${title}">`;
+    h += xi.map((p, i) => opt(p, s, 'xi', i)).join('');
+    if(bench.length) h += bench.map((p, i) => opt(p, s, 'bench', i)).join('');
+    return h + '</optgroup>';
+  };
+  return `<option value="">Auto-fill slot</option>` + group('home', 'Home Squad') + group('away', 'Away Squad');
+}
+function renderAnalyticsPanel(){
+  const panel = $('#analytics-cards-panel');
+  if(!panel) return;
+  const an = PC.normalizeAnalytics(state.analytics);
+  const autoEl = $('#an-auto-hide');
+  if(autoEl && document.activeElement !== autoEl) autoEl.checked = anAutoHidePref();
+  const durEl = $('#an-duration');
+  if(durEl){
+    if(document.activeElement !== durEl) durEl.value = String(anDurationPref());
+    durEl.disabled = !(autoEl ? autoEl.checked : anAutoHidePref());
+  }
+  const buckets = an.momentum.buckets;
+  const countEl = $('#an-mom-count');
+  if(countEl && document.activeElement !== countEl) countEl.value = String(buckets.length);
+  const grid = $('#an-mom-buckets');
+  if(grid){
+    const editingInside = !!(document.activeElement && grid.contains(document.activeElement));
+    if(grid.dataset.count !== String(buckets.length)){
+      if(!editingInside){
+        const n = buckets.length;
+        grid.innerHTML = buckets.map((v, i) => {
+          const s = Math.round((i * 90) / n), e = Math.round(((i + 1) * 90) / n);
+          return `<div style="display:flex;align-items:center;gap:6px;padding:4px 7px;border:1px solid rgba(128,128,128,.25);border-radius:8px">
+            <span class="tiny mono" style="min-width:44px;font-weight:700">${s}–${e}'</span>
+            <input type="range" min="-100" max="100" step="5" value="${v}" data-mom-range="${i}" style="flex:1;min-width:50px" title="Intensity (-100 Away to +100 Home)">
+            <input type="number" min="-100" max="100" step="1" value="${v}" data-mom-num="${i}" style="width:58px;min-width:0;padding:3px 4px;text-align:right" title="Bucket intensity">
+          </div>`;
+        }).join('');
+        grid.dataset.count = String(n);
+      }
+    }
+    $$('[data-mom-num]', grid).forEach(el => {
+      if(document.activeElement === el) return;
+      const i = Number(el.dataset.momNum), v = buckets[i] ?? 0;
+      if(el.value !== String(v)) el.value = String(v);
+    });
+    $$('[data-mom-range]', grid).forEach(el => {
+      if(document.activeElement === el) return;
+      const i = Number(el.dataset.momRange), v = buckets[i] ?? 0;
+      if(el.value !== String(v)) el.value = String(v);
+    });
+  }
+  const xg = an.xgSummary;
+  $$('[data-xgs-side][data-xgs-field]', panel).forEach(el => {
+    if(document.activeElement === el) return;
+    const side = el.dataset.xgsSide, field = el.dataset.xgsField;
+    const v = xg[side]?.[field] ?? 0;
+    if(el.value !== String(v)) el.value = String(v);
+  });
+  for(const side of ['home', 'away']){
+    const el = $(side === 'home' ? '#an-conv-home' : '#an-conv-away');
+    if(!el) continue;
+    const goals = Number(state.scores?.[side]) || 0;
+    const shots = Number(state.stats?.shots?.[side]) || 0;
+    const conv = shots > 0 ? Math.min(100, Math.round((goals / shots) * 100)) : 0;
+    const txt = `Conversion: ${conv}% (${goals} goals / ${shots} shots)`;
+    if(el.textContent !== txt) el.textContent = txt;
+  }
+  $$('[data-motm-mode]', panel).forEach(b => b.classList.toggle('active', b.dataset.motmMode === an.motm.mode));
+  const manualWrap = $('#an-motm-manual');
+  if(manualWrap) manualWrap.style.display = an.motm.mode === 'manual' ? 'block' : 'none';
+  const squadSig = ['home', 'away'].map(s => `${s}:` + [...roster(s), ...benchRoster(s)].map(p => `${jerseyNum(p)}:${p.name}:${p.pos}`).join(',')).join('|');
+  $$('[data-motm-pick]', panel).forEach(sel => {
+    if(sel.dataset.sig !== squadSig && document.activeElement !== sel && !selectDropdownOpen){
+      sel.innerHTML = motmOptionsHtml();
+      sel.dataset.sig = squadSig;
+    }
+    const idx = Number(sel.dataset.motmPick);
+    const want = an.motm.manualKeys[idx] || '';
+    if(document.activeElement !== sel && sel.value !== want) sel.value = want;
+  });
+  const prev = $('#an-motm-preview');
+  if(prev){
+    const top = anTopPerformers(an);
+    const txt = top.length
+      ? `${an.motm.mode === 'auto' ? 'Auto' : 'Selected'}: ${top.map((c, i) => `${i + 1}. ${c.player.name || 'Player'} (${c.stats.rating.toFixed(1)})`).join(' · ')}`
+      : 'No squad players yet — add players in the Lineups tab.';
+    if(prev.textContent !== txt) prev.textContent = txt;
+  }
+}
+function wireAnalyticsPanel(){
+  const panel = $('#analytics-cards-panel');
+  if(!panel) return;
+  panel.addEventListener('input', (e) => {
+    const el = e.target;
+    if(!el || el.dataset.momRange == null) return;
+    const i = Number(el.dataset.momRange);
+    const paired = panel.querySelector(`[data-mom-num="${i}"]`);
+    if(paired) paired.value = el.value;
+  });
+  panel.addEventListener('click', (e) => {
+    const modeBtn = e.target.closest('[data-motm-mode]');
+    if(modeBtn){
+      const mode = modeBtn.dataset.motmMode === 'manual' ? 'manual' : 'auto';
+      const an = PC.normalizeAnalytics(state.analytics);
+      let manualKeys = an.motm.manualKeys.slice(0, 3);
+      while(manualKeys.length < 3) manualKeys.push('');
+      if(mode === 'manual'){
+        const autoTop = PC.rankTopPerformers(anCandidates(), { mode: 'auto', manualKeys: [] });
+        manualKeys = manualKeys.map((k, i) => k || (autoTop[i] ? autoTop[i].key : ''));
+      }
+      sync.update({ analytics: { motm: { mode, manualKeys } } });
+      renderAnalyticsPanel();
+      return;
+    }
+    if(e.target.closest('#an-mom-zero')){
+      const an = PC.normalizeAnalytics(state.analytics);
+      sync.update({ analytics: { momentum: { buckets: an.momentum.buckets.map(() => 0) } } });
+      renderAnalyticsPanel();
+      return;
+    }
+    if(e.target.closest('#an-xg-auto')){
+      const sumXg = (s) => [...roster(s), ...benchRoster(s)].reduce((acc, p) => acc + (Number(p.stats?.xg) || 0), 0);
+      const hx = Math.round(sumXg('home') * 100) / 100, ax = Math.round(sumXg('away') * 100) / 100;
+      sync.update({ analytics: { xgSummary: { home: { xg: hx }, away: { xg: ax } } } });
+      renderAnalyticsPanel();
+      toast(`Squad xG applied: Home ${hx.toFixed(2)} · Away ${ax.toFixed(2)}`);
+      return;
+    }
+    if(e.target.closest('#an-show-momentum')){ triggerAnalyticsCard('momentum'); return; }
+    if(e.target.closest('#an-hide-momentum')){ hideSpotlightTrigger('momentum'); return; }
+    if(e.target.closest('#an-show-xg')){ triggerAnalyticsCard('xgSummary'); return; }
+    if(e.target.closest('#an-hide-xg')){ hideSpotlightTrigger('xgSummary'); return; }
+    if(e.target.closest('#an-show-top')){ triggerAnalyticsCard('topPerformers'); return; }
+    if(e.target.closest('#an-hide-top')){ hideSpotlightTrigger('topPerformers'); }
+  });
+  panel.addEventListener('change', (e) => {
+    const el = e.target;
+    if(!el) return;
+    if(el.dataset.momNum != null || el.dataset.momRange != null){
+      const i = Number(el.dataset.momNum != null ? el.dataset.momNum : el.dataset.momRange);
+      commitMomentumBucket(i, el.value);
+      renderAnalyticsPanel();
+      return;
+    }
+    if(el.dataset.xgsSide && el.dataset.xgsField){
+      commitXgSummaryField(el.dataset.xgsSide, el.dataset.xgsField, el.value);
+      renderAnalyticsPanel();
+      return;
+    }
+    if(el.id === 'an-mom-count'){
+      const nextCount = Math.round(clamp(Number(el.value) || 8, 6, 10));
+      const an = PC.normalizeAnalytics(state.analytics);
+      const cur = an.momentum.buckets.slice();
+      const next = cur.slice(0, nextCount);
+      while(next.length < nextCount) next.push(0);
+      sync.update({ analytics: { momentum: { buckets: next } } });
+      renderAnalyticsPanel();
+      return;
+    }
+    if(el.dataset.motmPick != null){
+      const idx = Number(el.dataset.motmPick);
+      const an = PC.normalizeAnalytics(state.analytics);
+      const manualKeys = an.motm.manualKeys.slice(0, 3);
+      while(manualKeys.length < 3) manualKeys.push('');
+      manualKeys[idx] = String(el.value || '');
+      sync.update({ analytics: { motm: { mode: 'manual', manualKeys } } });
+      renderAnalyticsPanel();
+      return;
+    }
+    if(el.id === 'an-auto-hide'){
+      try { localStorage.setItem('pitchcast-an-autohide', el.checked ? '1' : '0'); } catch {}
+      renderAnalyticsPanel();
+      return;
+    }
+    if(el.id === 'an-duration'){
+      try { localStorage.setItem('pitchcast-an-duration', String(Number(el.value) || 15000)); } catch {}
+      renderAnalyticsPanel();
+    }
+  });
+}
+function renderPlayerStatsPanel(){
+  const panel = $('#player-stats-panel');
+  if(!panel) return;
+  $$('[data-ps-side]', panel).forEach(b => b.classList.toggle('active', b.dataset.psSide === psSide));
+  const autoEl = $('#ps-auto-hide');
+  if(autoEl && document.activeElement !== autoEl) autoEl.checked = psAutoHidePref();
+  const durEl = $('#ps-duration');
+  if(durEl){
+    if(document.activeElement !== durEl) durEl.value = String(psDurationPref());
+    durEl.disabled = !(autoEl ? autoEl.checked : psAutoHidePref());
+  }
+  const entry = psEntry();
+  const select = $('#ps-player-select');
+  if(select){
+    const s = psSide;
+    const xi = roster(s), bench = benchRoster(s);
+    const sig = s + '|' + xi.map(p => `${jerseyNum(p)}:${p.name}:${p.pos}`).join(',') + '|' + bench.map(p => `${jerseyNum(p)}:${p.name}:${p.pos}`).join(',');
+    if(select.dataset.sig !== sig && document.activeElement !== select && !selectDropdownOpen){
+      select.innerHTML = psPlayerOptionsHtml(s);
+      select.dataset.sig = sig;
+    }
+    const want = entry ? `${entry.pool}:${entry.index}` : '';
+    if(document.activeElement !== select && select.value !== want) select.value = want;
+  }
+  const summary = $('#ps-player-summary');
+  if(summary){
+    const txt = entry
+      ? (() => {
+          const p = entry.player, st = PC.normalizePlayerStats(p.stats);
+          return `${psSide === 'away' ? 'Away' : 'Home'} · ${entry.pool === 'xi' ? 'XI' : 'Bench'} · #${jerseyNum(p, '-')} ${p.name || 'Player'} (${p.pos || '—'}) · Pass ${PC.playerPassPct(st)}% · Rating ${st.rating}`;
+        })()
+      : 'No players in this squad yet — add players in the Lineups tab.';
+    if(summary.textContent !== txt) summary.textContent = txt;
+  }
+  const grid = $('#ps-stats-grid');
+  if(grid){
+    if(grid.dataset.built !== '1'){
+      grid.innerHTML = PLAYER_STAT_FIELDS.map(([key, label, step, max]) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 7px;border:1px solid rgba(128,128,128,.25);border-radius:8px">
+        <span style="font-size:11px;font-weight:700;min-width:0">${esc(label)}</span>
+        <span style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+          <input type="number" min="0"${max != null ? ` max="${max}"` : ''} step="${step}" data-pstat="${key}" value="0" style="width:62px;min-width:0;padding:3px 5px;text-align:right">
+          <button type="button" class="btn sm" data-pstat-inc="${key}" title="+1 ${esc(label)}" style="padding:3px 6px;min-width:28px">+1</button>
+        </span>
+      </div>`).join('');
+      grid.dataset.built = '1';
+    }
+    const st = PC.normalizePlayerStats(entry?.player?.stats);
+    $$('[data-pstat]', grid).forEach(el => {
+      if(document.activeElement === el) return;
+      const v = st[el.dataset.pstat] ?? 0;
+      if(el.value !== String(v)) el.value = String(v);
+    });
+  }
+  renderComparePanelControls();
+  renderAnalyticsPanel();
+}
+function wirePlayerStatsPanel(){
+  const panel = $('#player-stats-panel');
+  if(!panel) return;
+  panel.addEventListener('click', (e) => {
+    const sideBtn = e.target.closest('[data-ps-side]');
+    if(sideBtn){
+      psSide = sideBtn.dataset.psSide === 'away' ? 'away' : 'home';
+      psEntry();
+      renderPlayerStatsPanel();
+      return;
+    }
+    const incBtn = e.target.closest('[data-pstat-inc]');
+    if(incBtn){
+      const entry = psEntry();
+      const key = incBtn.dataset.pstatInc;
+      if(entry && key){
+        const next = (Number(entry.player.stats?.[key]) || 0) + 1;
+        updatePlayerStatValue(entry.side, entry.pool, entry.index, key, next);
+        renderPlayerStatsPanel();
+      }
+      return;
+    }
+    if(e.target.closest('#ps-trigger-card')){ triggerPlayerCard(); return; }
+    if(e.target.closest('#ps-hide-card')){ hideSpotlightTrigger('playerCard'); return; }
+    if(e.target.closest('#pc-show-compare')){ triggerPlayerCompare(); return; }
+    if(e.target.closest('#pc-hide-compare')){ hideSpotlightTrigger('playerCompare'); }
+  });
+  panel.addEventListener('change', (e) => {
+    const el = e.target;
+    if(!el) return;
+    if(el.id === 'ps-player-select'){
+      psSelectedKey[psSide] = el.value;
+      renderPlayerStatsPanel();
+      return;
+    }
+    if(el.dataset?.pstat){
+      const entry = psEntry();
+      if(entry) updatePlayerStatValue(entry.side, entry.pool, entry.index, el.dataset.pstat, el.value);
+      renderPlayerStatsPanel();
+      return;
+    }
+    if(el.id === 'ps-auto-hide'){
+      try { localStorage.setItem('pitchcast-ps-autohide', el.checked ? '1' : '0'); } catch {}
+      renderPlayerStatsPanel();
+      return;
+    }
+    if(el.id === 'ps-duration'){
+      try { localStorage.setItem('pitchcast-ps-duration', String(Number(el.value) || 10000)); } catch {}
+      renderPlayerStatsPanel();
+      return;
+    }
+    if(el.id === 'pc-home-select' || el.id === 'pc-away-select'){
+      const side = el.id === 'pc-home-select' ? 'home' : 'away';
+      cmpSelectedKey[side] = el.value;
+      renderComparePanelControls();
+      return;
+    }
+    if(el.id === 'pc-auto-hide'){
+      try { localStorage.setItem('pitchcast-pc-autohide', el.checked ? '1' : '0'); } catch {}
+      renderComparePanelControls();
+      return;
+    }
+    if(el.id === 'pc-duration'){
+      try { localStorage.setItem('pitchcast-pc-duration', String(Number(el.value) || 10000)); } catch {}
+      renderComparePanelControls();
+    }
+  });
+}
+
 const DIRECTOR_EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 const CLOCK_ONLY_KEYS = new Set(['serverNow', 'clockSeconds', 'clockSec', 'clockBaseSec', 'clockBaseSeconds', 'clockStartedAt', 'clockRunning', 'updatedAt']);
 let selectDropdownOpen = false;
@@ -3343,6 +4133,7 @@ function renderDirector(){
   const autoUpdate=$('#auto-update-lineup'); if(autoUpdate) autoUpdate.checked=state.autoUpdateLineup!==false;
   const autoStats=$('#auto-stats-goal'); if(autoStats) autoStats.checked=state.autoStatsOnGoal!==false;
   $$('[data-stat]').forEach(el=>{ const v=state.stats?.[el.dataset.stat]?.[el.dataset.side]; if(document.activeElement!==el) el.value=v??0; });
+  renderPlayerStatsPanel();
   if (directorEditorBusy()) {
     // An input/textarea/select (or an open select dropdown) owns the user's
     // focus; never replace the Lineups/Squad DOM via innerHTML.
@@ -3610,17 +4401,73 @@ function renderStandingsEditor(){
     });
     return;
   }
-  box.innerHTML=rows.map((r,i)=>`<div class="standings-editor-row">
+  box.innerHTML=rows.map((r,i)=>{
+    const detail=[r.w??'',r.d??'',r.l??'',r.gf??'',r.ga??''].some(v=>v!=='')?` · W${r.w??0} D${r.d??0} L${r.l??0} · GF${r.gf??0} GA${r.ga??0}`:'';
+    return `<div class="standings-editor-row" title="${esc(String(r.team||'')+detail)}">
     <input data-standings-row="${i}" data-standings-key="team" value="${esc(r.team)}" placeholder="Club">
     <input data-standings-row="${i}" data-standings-key="p" value="${esc(r.p)}" placeholder="P">
     <input data-standings-row="${i}" data-standings-key="gd" value="${esc(r.gd)}" placeholder="GD">
     <input data-standings-row="${i}" data-standings-key="pts" value="${esc(r.pts)}" placeholder="PTS">
     <button class="remove" data-standings-remove="${i}" title="Remove row">×</button>
-  </div>`).join('');
+  </div>`;
+  }).join('');
   box.dataset.count=String(rows.length);
 }
 function commitStandings(rows){
-  sync.update({standings:{rows:rows.slice(0,20).map(r=>({team:String(r.team||''),p:String(r.p??''),gd:String(r.gd??''),pts:String(r.pts??'')}))}});
+  sync.update({standings:{rows:rows.slice(0,20).map(r=>{
+    const out={team:String(r.team||''),p:String(r.p??''),gd:String(r.gd??''),pts:String(r.pts??'')};
+    ['w','d','l','gf','ga'].forEach(k=>{ if(r[k]!==undefined && r[k]!==null && r[k]!=='') out[k]=String(r[k]); });
+    return out;
+  })}});
+}
+function normStandingsTeam(s){
+  return String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+}
+function applyResultToStandings(){
+  const names=reportTeamNames();
+  const hs=Math.max(0,Math.floor(Number(state.scores?.home)||0));
+  const as=Math.max(0,Math.floor(Number(state.scores?.away)||0));
+  const rows=standingsRows().map(r=>({...r}));
+  const hKey=normStandingsTeam(names.home), aKey=normStandingsTeam(names.away);
+  const hAbbr=normStandingsTeam(abbrev('home')), aAbbr=normStandingsTeam(abbrev('away'));
+  const findRow=(name,abbrName)=>rows.find(r=>normStandingsTeam(r.team)===name)
+    || (abbrName?rows.find(r=>normStandingsTeam(r.team)===abbrName):null);
+  const updateRow=(r,gf,ga)=>{
+    const p0=Math.max(0,Math.floor(Number(r.p)||0));
+    let w0=Number(r.w), d0=Number(r.d), l0=Number(r.l), gf0=Number(r.gf), ga0=Number(r.ga);
+    if([w0,d0,l0,gf0,ga0].some(n=>!Number.isFinite(n)||n<0)){
+      const pts0=Math.max(0,Math.floor(Number(r.pts)||0));
+      const gd0=Math.floor(Number(r.gd)||0);
+      const wins=Math.min(p0,Math.floor(pts0/3));
+      const draws=Math.min(p0-wins,pts0-wins*3);
+      w0=wins; d0=draws; l0=Math.max(0,p0-wins-draws);
+      gf0=Math.max(0,gd0); ga0=Math.max(0,-gd0);
+    }
+    r.w=String(w0+(gf>ga?1:0));
+    r.d=String(d0+(gf===ga?1:0));
+    r.l=String(l0+(gf<ga?1:0));
+    r.gf=String(gf0+gf);
+    r.ga=String(ga0+ga);
+    r.p=String(p0+1);
+    const gd=(gf0+gf)-(ga0+ga);
+    r.gd=gd>0?`+${gd}`:String(gd);
+    r.pts=String(Number(r.w)*3+Number(r.d));
+  };
+  let hRow=findRow(hKey,hAbbr);
+  if(!hRow){ hRow={team:names.home,p:'0',gd:'0',pts:'0',w:'0',d:'0',l:'0',gf:'0',ga:'0'}; rows.push(hRow); }
+  let aRow=findRow(aKey,aAbbr);
+  if(aRow===hRow) aRow=null;
+  if(!aRow){ aRow={team:names.away,p:'0',gd:'0',pts:'0',w:'0',d:'0',l:'0',gf:'0',ga:'0'}; rows.push(aRow); }
+  updateRow(hRow,hs,as);
+  updateRow(aRow,as,hs);
+  rows.sort((x,y)=>(Number(y.pts)||0)-(Number(x.pts)||0)
+    || (Number(y.gd)||0)-(Number(x.gd)||0)
+    || (Number(y.gf)||0)-(Number(x.gf)||0)
+    || String(x.team||'').localeCompare(String(y.team||'')));
+  commitStandings(rows);
+  const summary=`Applied ${hs}-${as} (${names.home} vs ${names.away}) · table updated`;
+  const status=$('#standings-apply-status'); if(status) status.textContent=summary;
+  toast(summary);
 }
 function bcLines(id){
   const raw=bcVal(id);
@@ -3685,6 +4532,7 @@ function wipeAndClearOverlays() {
   clearTimeout(clearWipeTimer);
   clearTimeout(lineupHideTimer);
   lineupHideTimer = null;
+  clearSpotlightTimersFor();
   stopLineupShowcase();
   const name = String(state.channelName || 'LIVE').toUpperCase();
   sync.trigger({ type: 'replay', overlay: 'replay', label: name, duration: 1100 });
@@ -3696,7 +4544,7 @@ function wipeAndClearOverlays() {
         offside: null, liveWipe: null, highlightWipe: null, gridGraphic: null,
         penalties: null, matchday: null, referee: null, fixtures: null,
         form: null, standings: null, lineup: false, lineupShowcase: null,
-        stats: false, scoreboard: state.activeOverlayTriggers?.scoreboard !== false,
+        stats: false, ...spotlightNullMap(), scoreboard: state.activeOverlayTriggers?.scoreboard !== false,
       },
       activeOverlays: {
         scoreboard: state.activeOverlayTriggers?.scoreboard !== false,
@@ -3713,6 +4561,7 @@ function wipeAndClearOverlays() {
 }
 function clearOverlays(){
   clearTimeout(lineupHideTimer); lineupHideTimer=null;
+  clearSpotlightTimersFor();
   stopLineupShowcase();
   sync.update({
     activeOverlay:null,
@@ -3721,7 +4570,7 @@ function clearOverlays(){
       offside:null,replay:null,liveWipe:null,highlightWipe:null,
       gridGraphic:null,penalties:null,matchday:null,referee:null,
       fixtures:null,form:null,standings:null,lineup:false,
-      lineupShowcase:null,stats:false,
+      lineupShowcase:null,stats:false,...spotlightNullMap(),
       scoreboard:state.activeOverlayTriggers?.scoreboard!==false,
     },
     activeOverlays:{
@@ -4505,8 +5354,16 @@ function wireDirector(){
   $('#btn-reset-new-match')?.addEventListener('click',()=>{
     if(!confirm('Reset for a new match? This clears score, clock, added time, red cards, event log, penalties, stats, and active overlays. Team names/logos/theme/ticker/presets/standings will be kept.')) return;
     clearTimeout(lineupHideTimer); lineupHideTimer=null;
+    clearSpotlightTimersFor();
     stopLineupShowcase();
+    const freshXi = (s) => roster(s).map(p => ({ ...p, stats: PC.defaultPlayerStats() }));
+    const freshBench = (s) => benchRoster(s).map(p => ({ ...p, stats: PC.defaultPlayerStats() }));
+    const hXi = freshXi('home'), aXi = freshXi('away'), hB = freshBench('home'), aB = freshBench('away');
     sync.update({
+      home: { ...(state.home||{}), xi: hXi, bench: hB },
+      away: { ...(state.away||{}), xi: aXi, bench: aB },
+      lineups: { home: hXi.map(legacyPlayer), away: aXi.map(legacyPlayer) },
+      bench: { home: hB.map(legacyPlayer), away: aB.map(legacyPlayer) },
       scores:{home:0,away:0},
       clockSeconds:0, clockSec:0, clockBaseSec:0, clockBaseSeconds:0, clockStartedAt:null, clockRunning:false,
       period:'PRE', stoppageTime:0, addedTime:0,
@@ -4514,8 +5371,9 @@ function wireDirector(){
       eventLog:[],
       penalties:freshPenalties(),
       stats:{possession:{home:50,away:50},shots:{home:0,away:0},shotsOnTarget:{home:0,away:0},corners:{home:0,away:0},fouls:{home:0,away:0},offsides:{home:0,away:0},yellowCards:{home:0,away:0},redCards:{home:0,away:0},saves:{home:0,away:0}},
+      analytics: PC.defaultAnalytics(),
       activeOverlay:null,
-      activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,matchday:null,referee:null,fixtures:null,form:null,standings:null,lineup:false,lineupShowcase:false,stats:false,scoreboard:state.activeOverlayTriggers?.scoreboard!==false,channelBug:state.activeOverlayTriggers?.channelBug!==false},
+      activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,matchday:null,referee:null,fixtures:null,form:null,standings:null,lineup:false,lineupShowcase:false,stats:false,...spotlightNullMap(),scoreboard:state.activeOverlayTriggers?.scoreboard!==false,channelBug:state.activeOverlayTriggers?.channelBug!==false},
       activeOverlays:{scoreboard:state.activeOverlayTriggers?.scoreboard!==false,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:!!state.ticker?.visible,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null},
     });
     toast('New match reset complete. Theme, logos, ticker, presets and standings kept.');
@@ -4533,6 +5391,7 @@ function wireDirector(){
     rows.push({team:'New Club',p:'0',gd:'0',pts:'0'});
     commitStandings(rows);
   });
+  $('#standings-apply-result')?.addEventListener('click',applyResultToStandings);
   $('#standings-editor')?.addEventListener('click',(e)=>{
     const b=e.target.closest?.('[data-standings-remove]'); if(!b) return;
     const rows=standingsRows(); rows.splice(Number(b.dataset.standingsRemove),1); commitStandings(rows);
@@ -4549,6 +5408,9 @@ function wireDirector(){
   $('#btn-export-json')?.addEventListener('click',exportMatchJson);
   $('#btn-import-json')?.addEventListener('click',()=>$('#import-json-file')?.click());
   wireTeamPresets();
+  wireFixtures();
+  wireLowerThirdPlaylist();
+  wireSponsorRotation();
   wireMatchReport();
   $('#import-json-file')?.addEventListener('change',e=>{ importMatchJson(e.target.files?.[0]); e.target.value=''; });
   $('#player-photo-file')?.addEventListener('change',e=>{
@@ -4750,6 +5612,8 @@ function wireDirector(){
     }
     sync.update({stats:{[key]:{[side]:val}}});
   }));
+  wirePlayerStatsPanel();
+  wireAnalyticsPanel();
   $$('.skin-btn').forEach(b=>b.onclick=()=>sync.update({activeTheme:b.dataset.skin}));
   [['skin-bg','bg'],['skin-fg','fg'],['skin-accent','accent'],['skin-accent2','accent2']].forEach(([id,key])=>{
     $('#'+id)?.addEventListener('change',e=>sync.update({activeTheme:'custom',skin:{[key]:e.target.value}}));
@@ -4904,6 +5768,7 @@ function renderAssetLibrary(){
     const del=filename?`<button class="btn sm bad icon-btn asset-delete-btn" data-delete-asset="${esc(filename)}" title="Remove ${esc(name)}" aria-label="Remove ${esc(name)}">🗑</button>`:'';
     return `<div class="asset-item"><div class="asset-thumb">${thumb}</div><div class="asset-name" title="${esc(name)}">${esc(name)}</div><div class="asset-actions">${btn('homeLogo','Home logo')}${btn('awayLogo','Away logo')}${btn('goalHome','Goal H')}${btn('goalAway','Goal A')}${btn('sponsorBug','Sponsor')}${btn('competitionLogo','Comp logo')}${del}</div></div>`;
   }).join('');
+  renderSponsorRotationStatus();
 }
 function assetMatchesUrl(value,url){
   const v=String(value||'');
@@ -5422,6 +6287,290 @@ function wireTeamPresets(){
       toast(`Deleted ${p.name}`);
     }
   });
+}
+
+/* ---- Match Queue / Fixtures drawer (localStorage) ---- */
+const FIXTURE_KEY = 'pitchcast-fixtures-v1';
+let fixtures = [];
+function loadFixtures(){
+  try{
+    const raw=localStorage.getItem(FIXTURE_KEY);
+    const parsed=raw?JSON.parse(raw):[];
+    fixtures=Array.isArray(parsed)?parsed.filter(f=>f&&typeof f==='object'&&f.home&&f.away):[];
+  }catch{ fixtures=[]; }
+  return fixtures;
+}
+function persistFixtures(list){
+  fixtures=Array.isArray(list)?list:[];
+  try{ localStorage.setItem(FIXTURE_KEY, JSON.stringify(fixtures)); return true; }
+  catch{ toast('Could not save fixtures — browser storage is full or blocked.'); return false; }
+}
+function captureFixtureTeam(side){
+  const s=side==='away'?'away':'home';
+  const k=kit(s), logo=String(state.logos?.[s]||state[s]?.logoUrl||'');
+  return {
+    name:String(getTeam(s)?.name||state.teamNames?.[s]||(s==='home'?'Home':'Away')),
+    shortName:abbrev(s),
+    logoUrl:logo,
+    badge:logo,
+    primaryColor:safeHexColor(k.primary, '#1e40af'),
+    secondaryColor:safeHexColor(k.secondary, '#ffffff'),
+    kitPattern:patternFor(s),
+    manager:managerName(s),
+    formation:formationFor(s),
+    xi:roster(s).map(p=>({...p})),
+    bench:benchRoster(s).map(p=>({...p})),
+  };
+}
+function fixtureTeamMaps(side, t){
+  const s=side==='away'?'away':'home';
+  const label=s==='home'?'Home':'Away';
+  const name=String(t?.name||label);
+  const short=String(t?.shortName||'').toUpperCase().slice(0,3);
+  const logo=String(t?.logoUrl||t?.badge||'');
+  const primary=safeHexColor(t?.primaryColor);
+  const secondary=safeHexColor(t?.secondaryColor,'#ffffff');
+  const formation=String(t?.formation||'4-3-3');
+  const manager=String(t?.manager||'');
+  const base=rosterPatch(s, (Array.isArray(t?.xi)?t.xi:[]).map(x=>({...x})), (Array.isArray(t?.bench)?t.bench:[]).map(x=>({...x})));
+  return {
+    teamNames:{[s]:name},
+    abbreviations:{[s]:short},
+    logos:{[s]:logo},
+    kitColors:{[s]:{primary,secondary}},
+    kitPattern:{[s]:KIT_PATTERNS.has(t?.kitPattern)?t.kitPattern:'solid'},
+    manager:{[s]:manager},
+    formation:{[s]:formation},
+    lineupFormation:{[s]:formation},
+    lineups:base.lineups,
+    bench:base.bench,
+    [s]:{...base[s], name, abbr:short, logoUrl:logo, primaryColor:primary, secondaryColor:secondary, manager, formation},
+  };
+}
+function loadFixture(id){
+  const f=fixtures.find(x=>x.id===id);
+  if(!f) return;
+  if(!confirm(`Load fixture "${f.label}"?\n\nThis switches both teams and resets score to 0-0, clock to 00:00, and clears the event log.`)) return;
+  const patch={};
+  ['home','away'].forEach(side=>{
+    const part=fixtureTeamMaps(side, side==='home'?f.home:f.away);
+    Object.entries(part).forEach(([k,v])=>{
+      if(k==='home'||k==='away') patch[k]=v;
+      else patch[k]={...(patch[k]||{}), ...v};
+    });
+  });
+  Object.assign(patch, {
+    scores:{home:0,away:0},
+    clockSeconds:0, clockSec:0, clockBaseSec:0, clockBaseSeconds:0, clockStartedAt:null, clockRunning:false,
+    period:'PRE', stoppageTime:0, addedTime:0,
+    eventLog:[],
+    activeOverlay:null,
+    activeOverlayTriggers:{...(state.activeOverlayTriggers||{}), goal:null, card:null, substitution:null, lowerThird:null, var:null, offside:null, replay:null, penalties:null},
+  });
+  sync.update(patch);
+  toast(`Loaded fixture: ${f.label}`);
+}
+function renderFixtureList(){
+  const count=$('#fixture-count'); if(count) count.textContent=`· ${fixtures.length} saved`;
+  const box=$('#fixture-list'); if(!box) return;
+  if(!fixtures.length){
+    box.innerHTML='<div class="tiny muted">No queued fixtures yet — save the current match above.</div>';
+    return;
+  }
+  box.innerHTML=fixtures.map(f=>{
+    const h=f.home||{}, a=f.away||{};
+    return `<div class="team-preset-row">
+      <span class="team-preset-swatch" style="background:linear-gradient(135deg,${safeHexColor(h.primaryColor)} 50%,${safeHexColor(a.primaryColor)} 50%)"></span>
+      <div class="team-preset-info"><strong>${esc(f.label)}</strong><small>${esc(h.shortName||h.name||'Home')} vs ${esc(a.shortName||a.name||'Away')} · ${esc(h.formation||'4-3-3')} / ${esc(a.formation||'4-3-3')} · ${(h.xi||[]).length} / ${(a.xi||[]).length} XI</small></div>
+      <button type="button" class="btn sm primary" data-fixture-load="${esc(f.id)}">Load</button>
+      <button type="button" class="btn sm bad" data-fixture-del="${esc(f.id)}" title="Delete fixture">🗑</button>
+    </div>`;
+  }).join('');
+}
+function wireFixtures(){
+  loadFixtures();
+  renderFixtureList();
+  $('#fixture-save')?.addEventListener('click',()=>{
+    const input=$('#fixture-new-name');
+    const homeName=getTeam('home')?.name||state.teamNames?.home||'Home';
+    const awayName=getTeam('away')?.name||state.teamNames?.away||'Away';
+    const label=String(input?.value||'').trim() || `${homeName} vs ${awayName}`;
+    const fixture={ id:'fx_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7), label, savedAt:new Date().toISOString(), home:captureFixtureTeam('home'), away:captureFixtureTeam('away') };
+    const idx=fixtures.findIndex(f=>f.label.toLowerCase()===label.toLowerCase());
+    if(idx>=0){
+      if(!confirm(`Overwrite queued fixture "${fixtures[idx].label}"?`)) return;
+      fixture.id=fixtures[idx].id;
+      fixtures[idx]=fixture;
+    } else fixtures.push(fixture);
+    if(persistFixtures(fixtures)){
+      if(input) input.value='';
+      renderFixtureList();
+      const status=$('#fixture-status'); if(status) status.textContent=`Saved "${label}"`;
+      toast(`Queued fixture: ${label}`);
+    }
+  });
+  $('#fixture-list')?.addEventListener('click',e=>{
+    const load=e.target?.closest?.('[data-fixture-load]');
+    if(load){ loadFixture(load.dataset.fixtureLoad); return; }
+    const del=e.target?.closest?.('[data-fixture-del]');
+    if(del){
+      const f=fixtures.find(x=>x.id===del.dataset.fixtureDel);
+      if(!f || !confirm(`Delete queued fixture "${f.label}"?`)) return;
+      persistFixtures(fixtures.filter(x=>x.id!==f.id));
+      renderFixtureList();
+      toast(`Deleted fixture: ${f.label}`);
+    }
+  });
+}
+
+/* ---- Lower-Third Playlist + Sponsor Rotation ---- */
+const LOWER_THIRD_KEY = 'pitchcast-lower-thirds-v1';
+let lowerThirdItems = [];
+function loadLowerThirdItems(){
+  try{
+    const raw=localStorage.getItem(LOWER_THIRD_KEY);
+    const parsed=raw?JSON.parse(raw):[];
+    lowerThirdItems=Array.isArray(parsed)?parsed.filter(x=>x&&typeof x==='object'&&(x.title||x.sub)):[];
+  }catch{ lowerThirdItems=[]; }
+  return lowerThirdItems;
+}
+function persistLowerThirdItems(list){
+  lowerThirdItems=Array.isArray(list)?list:[];
+  try{ localStorage.setItem(LOWER_THIRD_KEY, JSON.stringify(lowerThirdItems)); return true; }
+  catch{ toast('Could not save lower thirds — browser storage is full or blocked.'); return false; }
+}
+function renderLowerThirdPlaylist(){
+  const count=$('#lt-playlist-count'); if(count) count.textContent=`· ${lowerThirdItems.length} saved`;
+  const box=$('#lt-playlist-list'); if(!box) return;
+  if(!lowerThirdItems.length){
+    box.innerHTML='<div class="tiny muted">No saved lower thirds yet — add a title and subtitle above.</div>';
+    return;
+  }
+  box.innerHTML=lowerThirdItems.map(item=>`<div class="team-preset-row">
+    <span class="team-preset-swatch" style="background:linear-gradient(135deg,rgba(76,201,255,.45),rgba(76,201,255,.12))"></span>
+    <div class="team-preset-info"><strong>${esc(item.title||'Lower third')}</strong><small>${esc(item.sub||'')}${item.tag?` · ${esc(item.tag)}`:''}</small></div>
+    <button type="button" class="btn sm primary" data-lt-load="${esc(item.id)}">Load</button>
+    <button type="button" class="btn sm bad" data-lt-del="${esc(item.id)}" title="Delete lower third">🗑</button>
+  </div>`).join('');
+}
+function triggerLowerThirdItem(id){
+  const item=lowerThirdItems.find(x=>x.id===id);
+  if(!item) return;
+  const set=(sel,v)=>{ const el=$(sel); if(el) el.value=v; };
+  set('#lt-playlist-title',item.title||'');
+  set('#lt-playlist-sub',item.sub||'');
+  set('#lt-playlist-tag',item.tag||'');
+  sync.trigger({type:'lowerThird',overlay:'lowerThird',tag:String(item.tag||'MATCHDAY'),title:String(item.title||''),sub:String(item.sub||''),duration:7000});
+  toast(`Lower third loaded: ${item.title||item.sub}`);
+}
+function wireLowerThirdPlaylist(){
+  loadLowerThirdItems();
+  renderLowerThirdPlaylist();
+  $('#lt-playlist-add')?.addEventListener('click',()=>{
+    const title=String($('#lt-playlist-title')?.value||'').trim();
+    const sub=String($('#lt-playlist-sub')?.value||'').trim();
+    const tag=String($('#lt-playlist-tag')?.value||'').trim();
+    if(!title && !sub){ toast('Add a title or subtitle first.'); return; }
+    const item={id:'lt_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7), title, sub, tag, savedAt:new Date().toISOString()};
+    const key=x=>`${x.title||''}|${x.sub||''}`.toLowerCase();
+    const idx=lowerThirdItems.findIndex(x=>key(x)===key(item));
+    if(idx>=0){
+      if(!confirm(`Overwrite saved lower third "${lowerThirdItems[idx].title||lowerThirdItems[idx].sub}"?`)) return;
+      item.id=lowerThirdItems[idx].id;
+      lowerThirdItems[idx]=item;
+    } else lowerThirdItems.push(item);
+    if(persistLowerThirdItems(lowerThirdItems)){
+      renderLowerThirdPlaylist();
+      const status=$('#lt-playlist-status'); if(status) status.textContent=`Saved "${title||sub}"`;
+      toast(`Saved lower third: ${title||sub}`);
+    }
+  });
+  $('#lt-playlist-list')?.addEventListener('click',e=>{
+    const load=e.target?.closest?.('[data-lt-load]');
+    if(load){ triggerLowerThirdItem(load.dataset.ltLoad); return; }
+    const del=e.target?.closest?.('[data-lt-del]');
+    if(del){
+      const item=lowerThirdItems.find(x=>x.id===del.dataset.ltDel);
+      if(!item || !confirm(`Delete lower third "${item.title||item.sub}"?`)) return;
+      persistLowerThirdItems(lowerThirdItems.filter(x=>x.id!==item.id));
+      renderLowerThirdPlaylist();
+      toast(`Deleted lower third: ${item.title||item.sub}`);
+    }
+  });
+}
+
+const SPONSOR_ROTATION_KEY = 'pitchcast-sponsor-rotation-v1';
+let sponsorRotateTimer = null;
+let sponsorRotationList = [];
+let sponsorRotateIndex = 0;
+function sponsorRotationUrls(){
+  const out=[];
+  const add=u=>{ const s=String(u||'').trim(); if(s && !out.includes(s)) out.push(s); };
+  assetLibrary.forEach(a=>add(assetUrlOf(a)));
+  add(state.assetsConfig?.sponsorBugUrl);
+  add(sponsorBugConfig().url);
+  add(state.assetsConfig?.channelLogoUrl);
+  add(state.eventAssets?.competitionLogo);
+  return out;
+}
+function renderSponsorRotationStatus(){
+  const el=$('#sponsor-rotation-status'); if(!el) return;
+  const live=sponsorRotationUrls();
+  const on=!!$('#sponsor-rotation-toggle')?.checked;
+  const secs=Number($('#sponsor-rotation-interval')?.value)||30;
+  el.textContent=on
+    ? `Rotating ${sponsorRotationList.length} URL${sponsorRotationList.length===1?'':'s'} every ${secs}s · ${live.length} uploaded/assigned available`
+    : `Off · ${live.length} sponsor / channel URL${live.length===1?'':'s'} available.`;
+}
+function applySponsorRotationUrl(url){
+  const sb=sponsorBugConfig();
+  sync.update({
+    eventAssets:{sponsorBug:{url, visible:true}},
+    assetsConfig:{sponsorBugUrl:url, sponsorVisible:true,
+      sponsorPosition:sb.position||state.assetsConfig?.sponsorPosition||'top-right',
+      sponsorScale:sb.scale||state.assetsConfig?.sponsorScale||100},
+  });
+}
+function stopSponsorRotation(){
+  if(sponsorRotateTimer){ clearInterval(sponsorRotateTimer); sponsorRotateTimer=null; }
+}
+function startSponsorRotation(applyNow=true){
+  stopSponsorRotation();
+  sponsorRotationList=sponsorRotationUrls();
+  const on=!!$('#sponsor-rotation-toggle')?.checked;
+  const secs=Math.max(5,Number($('#sponsor-rotation-interval')?.value)||30);
+  if(on && sponsorRotationList.length>1){
+    const current=sponsorBugConfig().url;
+    const idx=sponsorRotationList.indexOf(current);
+    sponsorRotateIndex=idx>=0?idx:0;
+    if(applyNow && !current) applySponsorRotationUrl(sponsorRotationList[sponsorRotateIndex]);
+    sponsorRotateTimer=setInterval(()=>{
+      if(sponsorRotationList.length<2){ stopSponsorRotation(); renderSponsorRotationStatus(); return; }
+      sponsorRotateIndex=(sponsorRotateIndex+1)%sponsorRotationList.length;
+      applySponsorRotationUrl(sponsorRotationList[sponsorRotateIndex]);
+      renderSponsorRotationStatus();
+    }, secs*1000);
+  }
+  renderSponsorRotationStatus();
+}
+function saveSponsorRotationPrefs(){
+  try{
+    localStorage.setItem(SPONSOR_ROTATION_KEY, JSON.stringify({
+      enabled:!!$('#sponsor-rotation-toggle')?.checked,
+      interval:Number($('#sponsor-rotation-interval')?.value)||30,
+    }));
+  }catch{}
+}
+function wireSponsorRotation(){
+  const toggle=$('#sponsor-rotation-toggle'), interval=$('#sponsor-rotation-interval');
+  try{
+    const prefs=JSON.parse(localStorage.getItem(SPONSOR_ROTATION_KEY)||'{}');
+    if(toggle) toggle.checked=!!prefs.enabled;
+    if(interval && [15,30,60].includes(Number(prefs.interval))) interval.value=String(prefs.interval);
+  }catch{}
+  toggle?.addEventListener('change',()=>{ saveSponsorRotationPrefs(); startSponsorRotation(); });
+  interval?.addEventListener('change',()=>{ saveSponsorRotationPrefs(); startSponsorRotation(); });
+  startSponsorRotation(false);
 }
 
 /* ---- One-Click Full-Time Match Report Export ---- */

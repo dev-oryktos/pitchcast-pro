@@ -111,6 +111,111 @@
     return out;
   }
 
+  /* ---- Per-player match stats (optional, non-breaking 0 defaults) ---- */
+  const PLAYER_STAT_KEYS = [
+    'goals', 'assists', 'shots', 'shotsOnTarget', 'passes', 'passesCompleted',
+    'tackles', 'interceptions', 'fouls', 'yellow', 'red', 'xg', 'minutesPlayed', 'rating',
+  ];
+  function defaultPlayerStats() {
+    const out = {};
+    for (const k of PLAYER_STAT_KEYS) out[k] = 0;
+    return out;
+  }
+  function normalizePlayerStats(raw) {
+    const src = isObj(raw) ? raw : {};
+    const out = defaultPlayerStats();
+    for (const k of PLAYER_STAT_KEYS) {
+      const n = Number(src[k]);
+      const v = Number.isFinite(n) ? Math.max(0, n) : 0;
+      if (k === 'xg') out[k] = Math.round(v * 100) / 100;
+      else if (k === 'rating') out[k] = Math.round(clamp(v, 0, 10) * 100) / 100;
+      else out[k] = Math.round(v);
+    }
+    return out;
+  }
+  function playerPassPct(stats) {
+    const s = normalizePlayerStats(stats);
+    return s.passes > 0 ? Math.min(100, Math.max(0, Math.round((s.passesCompleted / s.passes) * 100))) : 0;
+  }
+
+  /* ---- Match analytics cards config (momentum / xG summary / MOTM) ---- */
+  function defaultMomentumBuckets() {
+    return [25, -15, 40, 10, -30, 20, 35, -10];
+  }
+  function normalizeMomentumBuckets(raw) {
+    const src = Array.isArray(raw) ? raw.slice(0, 10).map((v) => v) : defaultMomentumBuckets();
+    while (src.length < 6) src.push(0);
+    return src.map((v) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.round(clamp(n, -100, 100)) : 0;
+    });
+  }
+  function normalizeXgSideStats(raw) {
+    const s = isObj(raw) ? raw : {};
+    const num = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.max(0, n) : 0; };
+    return {
+      xg: Math.round(num(s.xg) * 100) / 100,
+      bigChances: Math.round(num(s.bigChances)),
+      shotsInBox: Math.round(num(s.shotsInBox)),
+    };
+  }
+  function defaultAnalytics() {
+    return {
+      momentum: { buckets: defaultMomentumBuckets() },
+      xgSummary: {
+        home: { xg: 0, bigChances: 0, shotsInBox: 0 },
+        away: { xg: 0, bigChances: 0, shotsInBox: 0 },
+      },
+      motm: { mode: 'auto', manualKeys: ['', '', ''] },
+    };
+  }
+  function normalizeAnalytics(raw) {
+    const src = isObj(raw) ? raw : {};
+    const xg = isObj(src.xgSummary) ? src.xgSummary : {};
+    const motm = isObj(src.motm) ? src.motm : {};
+    const rawKeys = Array.isArray(motm.manualKeys) ? motm.manualKeys : [];
+    return {
+      momentum: { buckets: normalizeMomentumBuckets(isObj(src.momentum) ? src.momentum.buckets : null) },
+      xgSummary: { home: normalizeXgSideStats(xg.home), away: normalizeXgSideStats(xg.away) },
+      motm: {
+        mode: motm.mode === 'manual' ? 'manual' : 'auto',
+        manualKeys: [0, 1, 2].map((i) => (typeof rawKeys[i] === 'string' ? rawKeys[i] : '')),
+      },
+    };
+  }
+  function rankTopPerformers(candidates, motmCfg) {
+    const list = (Array.isArray(candidates) ? candidates : []).filter((c) => c && c.player).map((c) => ({
+      ...c,
+      stats: normalizePlayerStats(c.player.stats),
+    }));
+    const autoSorted = [...list].sort((a, b) =>
+      (b.stats.rating - a.stats.rating) ||
+      (b.stats.goals - a.stats.goals) ||
+      (b.stats.assists - a.stats.assists) ||
+      (b.stats.xg - a.stats.xg) ||
+      (String(a.side) === String(b.side) ? 0 : (a.side === 'home' ? -1 : 1)) ||
+      (a.index - b.index)
+    );
+    const cfg = isObj(motmCfg) ? motmCfg : {};
+    if (cfg.mode !== 'manual') return autoSorted.slice(0, 3);
+    const keys = Array.isArray(cfg.manualKeys) ? cfg.manualKeys : [];
+    const slots = [null, null, null];
+    const used = new Set();
+    for (let i = 0; i < 3; i++) {
+      const want = typeof keys[i] === 'string' ? keys[i] : '';
+      if (!want) continue;
+      const hit = list.find((c) => c.key === want && !used.has(c.key));
+      if (hit) { slots[i] = hit; used.add(hit.key); }
+    }
+    const fill = [...autoSorted];
+    for (let i = 0; i < 3; i++) {
+      if (slots[i]) continue;
+      while (fill.length && used.has(fill[0].key)) fill.shift();
+      if (fill.length) { slots[i] = fill.shift(); used.add(slots[i].key); }
+    }
+    return slots.filter(Boolean);
+  }
+
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -136,10 +241,10 @@
   }
 
   function defaultState() {
-    const hXI = [['1', 'Ederson', 'GK'], ['2', 'Walker', 'RB'], ['3', 'Dias', 'CB'], ['4', 'Stones', 'CB'], ['5', 'Ake', 'LB'], ['6', 'Rodri', 'DM'], ['7', 'Foden', 'CM'], ['8', 'De Bruyne', 'AM'], ['9', 'Haaland', 'ST'], ['10', 'Grealish', 'LW'], ['11', 'Sterling', 'RW']].map(([num, name, pos]) => ({ num, name, pos, photo: '' }));
-    const aXI = [['1', 'Courtois', 'GK'], ['2', 'Carvajal', 'RB'], ['3', 'Rudiger', 'CB'], ['4', 'Alaba', 'CB'], ['5', 'Mendy', 'LB'], ['6', 'Tchouameni', 'DM'], ['7', 'Valverde', 'CM'], ['8', 'Bellingham', 'AM'], ['9', 'Vinicius', 'LW'], ['10', 'Rodrygo', 'RW'], ['11', 'Mbappe', 'ST']].map(([num, name, pos]) => ({ num, name, pos, photo: '' }));
-    const hBench = [['12', 'Ortega', 'GK'], ['19', 'Gvardiol', 'CB'], ['16', 'Kovacic', 'CM'], ['17', 'Doku', 'RW']].map(([num, name, pos]) => ({ num, name, pos, photo: '' }));
-    const aBench = [['13', 'Lunin', 'GK'], ['17', 'Lucas Vazquez', 'RB'], ['12', 'Camavinga', 'CM'], ['7', 'Brahim Diaz', 'AM']].map(([num, name, pos]) => ({ num, name, pos, photo: '' }));
+    const hXI = [['1', 'Ederson', 'GK'], ['2', 'Walker', 'RB'], ['3', 'Dias', 'CB'], ['4', 'Stones', 'CB'], ['5', 'Ake', 'LB'], ['6', 'Rodri', 'DM'], ['7', 'Foden', 'CM'], ['8', 'De Bruyne', 'AM'], ['9', 'Haaland', 'ST'], ['10', 'Grealish', 'LW'], ['11', 'Sterling', 'RW']].map(([num, name, pos]) => ({ num, name, pos, photo: '', stats: defaultPlayerStats() }));
+    const aXI = [['1', 'Courtois', 'GK'], ['2', 'Carvajal', 'RB'], ['3', 'Rudiger', 'CB'], ['4', 'Alaba', 'CB'], ['5', 'Mendy', 'LB'], ['6', 'Tchouameni', 'DM'], ['7', 'Valverde', 'CM'], ['8', 'Bellingham', 'AM'], ['9', 'Vinicius', 'LW'], ['10', 'Rodrygo', 'RW'], ['11', 'Mbappe', 'ST']].map(([num, name, pos]) => ({ num, name, pos, photo: '', stats: defaultPlayerStats() }));
+    const hBench = [['12', 'Ortega', 'GK'], ['19', 'Gvardiol', 'CB'], ['16', 'Kovacic', 'CM'], ['17', 'Doku', 'RW']].map(([num, name, pos]) => ({ num, name, pos, photo: '', stats: defaultPlayerStats() }));
+    const aBench = [['13', 'Lunin', 'GK'], ['17', 'Lucas Vazquez', 'RB'], ['12', 'Camavinga', 'CM'], ['7', 'Brahim Diaz', 'AM']].map(([num, name, pos]) => ({ num, name, pos, photo: '', stats: defaultPlayerStats() }));
     const legacy = (list) => list.map((p) => ({ number: p.num, name: p.name, position: p.pos }));
     return {
       scores: { home: 0, away: 0 },
@@ -193,7 +298,8 @@
         { team: 'Eastport City', p: '5', gd: '-4', pts: '3' },
       ] },
       stats: { possession: { home: 50, away: 50 }, shots: { home: 0, away: 0 }, shotsOnTarget: { home: 0, away: 0 }, corners: { home: 0, away: 0 }, fouls: { home: 0, away: 0 }, offsides: { home: 0, away: 0 }, yellowCards: { home: 0, away: 0 }, redCards: { home: 0, away: 0 }, saves: { home: 0, away: 0 } },
-      activeOverlayTriggers: { goal: null, card: null, substitution: null, lowerThird: null, var: null, offside: null, replay: null, liveWipe: null, highlightWipe: null, gridGraphic: null, penalties: null, matchday: null, referee: null, fixtures: null, form: null, standings: null, channelBug: true, lineup: null, stats: false, scoreboard: true },
+      analytics: defaultAnalytics(),
+      activeOverlayTriggers: { goal: null, card: null, substitution: null, lowerThird: null, var: null, offside: null, replay: null, liveWipe: null, highlightWipe: null, gridGraphic: null, penalties: null, matchday: null, referee: null, fixtures: null, form: null, standings: null, channelBug: true, lineup: null, stats: false, playerCard: null, playerCompare: null, momentum: null, xgSummary: null, topPerformers: null, scoreboard: true },
       activeOverlays: { scoreboard: true, lineup: null, stats: false, lowerThird: null, var: null, eventBanner: null, ticker: false, liveWipe: null, highlightWipe: null, gridGraphic: null, penalties: null },
       ticker: {
         visible: false,
@@ -720,6 +826,8 @@
     EVENT_LABEL_VAR_PREFIX, EVENT_LABEL_KEYS, EVENT_LABEL_PRESETS,
     eventLabelPresetKey, eventLabelsFromState, eventLabelVarsPatch,
     isObj, hasOwn, clamp, scNum, deepMerge, $, $$, esc, fmtClock, makeSceneId, toast,
+    PLAYER_STAT_KEYS, defaultPlayerStats, normalizePlayerStats, playerPassPct,
+    defaultMomentumBuckets, normalizeMomentumBuckets, defaultAnalytics, normalizeAnalytics, rankTopPerformers,
     defaultState,
     get state() { return state; },
     set state(v) { state = v; },

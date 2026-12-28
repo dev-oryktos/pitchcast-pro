@@ -637,7 +637,20 @@ function defaultMatchState() {
       channelBug: true,
       lineup: null,
       stats: false,
+      playerCard: null,
+      playerCompare: null,
+      momentum: null,
+      xgSummary: null,
+      topPerformers: null,
       scoreboard: true,
+    },
+    analytics: {
+      momentum: { buckets: [25, -15, 40, 10, -30, 20, 35, -10] },
+      xgSummary: {
+        home: { xg: 0, bigChances: 0, shotsInBox: 0 },
+        away: { xg: 0, bigChances: 0, shotsInBox: 0 },
+      },
+      motm: { mode: 'auto', manualKeys: ['', '', ''] },
     },
     activeOverlays: {
       scoreboard: true,
@@ -675,6 +688,24 @@ function makeId(prefix = 'p') {
   return `${prefix}_${crypto.randomUUID()}`;
 }
 
+const PLAYER_STAT_KEYS = [
+  'goals', 'assists', 'shots', 'shotsOnTarget', 'passes', 'passesCompleted',
+  'tackles', 'interceptions', 'fouls', 'yellow', 'red', 'xg', 'minutesPlayed', 'rating',
+];
+
+function normalizePlayerStats(raw) {
+  const src = isPlainObject(raw) ? raw : {};
+  const out = {};
+  for (const key of PLAYER_STAT_KEYS) {
+    const n = Number(src[key]);
+    const v = Number.isFinite(n) ? Math.max(0, n) : 0;
+    if (key === 'xg') out[key] = Math.round(v * 100) / 100;
+    else if (key === 'rating') out[key] = Math.round(Math.min(10, v) * 100) / 100;
+    else out[key] = Math.round(v);
+  }
+  return out;
+}
+
 function toXi(player = {}, index = 0) {
   const num = player.num ?? player.number ?? index + 1;
   const customX = Number(player.customX);
@@ -692,6 +723,7 @@ function toXi(player = {}, index = 0) {
     captain: !!player.captain,
     yellow: Math.max(0, Number(player.yellow) || 0),
     red: Math.max(0, Number(player.red) || 0),
+    stats: normalizePlayerStats(player.stats),
   };
 }
 
@@ -700,6 +732,7 @@ function fromXi(player = {}) {
     number: player.num ?? player.number ?? '',
     name: String(player.name ?? ''),
     position: String(player.pos ?? player.position ?? ''),
+    stats: normalizePlayerStats(player.stats),
   };
 }
 
@@ -709,6 +742,8 @@ function toBenchPlayer(player = {}) {
     num: player.num ?? player.number ?? '',
     name: String(player.name ?? ''),
     pos: String(player.pos ?? player.position ?? ''),
+    photo: String(player.photo ?? ''),
+    stats: normalizePlayerStats(player.stats),
   };
 }
 
@@ -717,6 +752,8 @@ function fromBenchPlayer(player = {}) {
     number: player.num ?? player.number ?? '',
     name: String(player.name ?? ''),
     position: String(player.pos ?? player.position ?? ''),
+    photo: String(player.photo ?? ''),
+    stats: normalizePlayerStats(player.stats),
   };
 }
 
@@ -900,12 +937,13 @@ function normalizeRosters(state, changed = {}) {
     state[side].secondaryColor = state.kitColors[side].secondary;
     state[side].logoUrl = state.logos[side];
 
-    if (changed.lineups) {
+    if (sidePatch && hasOwn(sidePatch, 'xi')) {
+      if (!Array.isArray(state[side].xi)) state[side].xi = [];
+      state[side].xi = state[side].xi.map(toXi);
+      state.lineups[side] = state[side].xi.map(fromXi);
+    } else if (changed.lineups) {
       if (!Array.isArray(state.lineups[side])) state.lineups[side] = [];
       state[side].xi = state.lineups[side].map(toXi);
-    } else if (sidePatch && hasOwn(sidePatch, 'xi')) {
-      if (!Array.isArray(state[side].xi)) state[side].xi = [];
-      state.lineups[side] = state[side].xi.map(fromXi);
     } else if (!Array.isArray(state[side].xi)) {
       state[side].xi = (state.lineups[side] || []).map(toXi);
     } else {
@@ -913,12 +951,13 @@ function normalizeRosters(state, changed = {}) {
       if (!Array.isArray(state.lineups[side])) state.lineups[side] = state[side].xi.map(fromXi);
     }
 
-    if (changed.bench) {
+    if (sidePatch && hasOwn(sidePatch, 'bench')) {
+      if (!Array.isArray(state[side].bench)) state[side].bench = [];
+      state[side].bench = state[side].bench.map(toBenchPlayer);
+      state.bench[side] = state[side].bench.map(fromBenchPlayer);
+    } else if (changed.bench) {
       if (!Array.isArray(state.bench[side])) state.bench[side] = [];
       state[side].bench = state.bench[side].map(toBenchPlayer);
-    } else if (sidePatch && hasOwn(sidePatch, 'bench')) {
-      if (!Array.isArray(state[side].bench)) state[side].bench = [];
-      state.bench[side] = state[side].bench.map(fromBenchPlayer);
     } else if (!Array.isArray(state[side].bench)) {
       state[side].bench = (state.bench[side] || []).map(toBenchPlayer);
     } else {

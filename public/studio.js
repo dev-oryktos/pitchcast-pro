@@ -71,7 +71,7 @@ let fgSideTab = 'layers';
 let fgTreeDragIdx = null;
 let studioHistory = [];
 let studioHistoryIndex = -1;
-const STUDIO_HISTORY_MAX = 40;
+const STUDIO_HISTORY_MAX = 30;
 let cvDraft = null;
 let cvDraftKey = '';
 

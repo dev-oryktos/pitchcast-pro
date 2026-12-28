@@ -1310,6 +1310,472 @@ function gfxLowerThirdLayer(){
   const overlay=t.lowerThird || (isObj(state.activeOverlays?.lowerThird)?state.activeOverlays.lowerThird:null);
   return overlay ? gfxLowerThird(overlay) : '';
 }
+function gfxPlayerCardLayer(){
+  const card = state.activeOverlayTriggers?.playerCard;
+  if(!isObj(card) || card.active === false || !isObj(card.player)) return '';
+  const side = card.side === 'away' ? 'away' : 'home';
+  const team = getTeam(side);
+  const p = card.player;
+  const raw = isObj(card.stats) ? card.stats : {};
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const nonNegInt = (v) => Math.max(0, Math.round(num(v)));
+  const goals = nonNegInt(raw.goals);
+  const assists = nonNegInt(raw.assists);
+  const shots = nonNegInt(raw.shots);
+  const sot = nonNegInt(raw.shotsOnTarget);
+  const passes = nonNegInt(raw.passes);
+  const passComp = nonNegInt(raw.passesCompleted);
+  const xg = Math.max(0, num(raw.xg));
+  const rating = clamp(num(raw.rating), 0, 10);
+  const passPct = PC.playerPassPct
+    ? PC.playerPassPct(raw)
+    : (passes > 0 ? Math.min(100, Math.max(0, Math.round((passComp / passes) * 100))) : 0);
+  const name = String(p.name || 'Player');
+  const pos = String(p.pos || '').trim();
+  const numStr = p.num != null && String(p.num).trim() !== '' ? String(p.num).trim() : '';
+  const photo = String(p.photo || '').trim();
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'PC';
+  const ratingTier = rating >= 8 ? 'is-elite' : rating >= 7 ? 'is-good' : rating >= 6 ? 'is-solid' : 'is-low';
+  const minute = String(card.minute || '').trim();
+  const exiting = !!card.exiting || overlayExiting('playerCard');
+  const style = `--pcs-primary:${esc(team.primary)};--pcs-secondary:${esc(team.secondary)}`;
+  return `<div class="gfx pc-spotlight show${exiting ? ' exiting' : ''}" data-started="${esc(card.startedAt || '')}" style="${style}">
+    <div class="pcs-shell">
+      <div class="pcs-photo-stage">
+        ${numStr ? `<div class="pcs-watermark">${esc(numStr)}</div>` : ''}
+        <div class="pcs-photo-fallback"><span>${esc(numStr || initials)}</span></div>
+        ${photo ? `<img class="pcs-photo" src="${esc(photo)}" alt="${esc(name)}" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}
+        <div class="pcs-photo-fade"></div>
+      </div>
+      <div class="pcs-main">
+        <div class="pcs-kicker-row">
+          <div class="pcs-team">
+            ${team.logoUrl ? `<img class="pcs-crest" src="${esc(team.logoUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}
+            <span class="pcs-team-code">${esc(team.code)}</span>
+            <span class="pcs-team-name">${esc(team.name)}</span>
+          </div>
+          <div class="pcs-kicker-right">
+            <span class="pcs-kicker">PLAYER SPOTLIGHT</span>
+            ${minute ? `<span class="pcs-minute">${esc(minute)}</span>` : ''}
+          </div>
+        </div>
+        <div class="pcs-id-row">
+          ${numStr ? `<span class="pcs-num">#${esc(numStr)}</span>` : ''}
+          <div class="pcs-name-wrap">
+            <div class="pcs-name">${esc(name)}</div>
+            ${pos ? `<div class="pcs-pos">${esc(pos)}</div>` : ''}
+          </div>
+          <div class="pcs-rating ${ratingTier}" title="Match rating">
+            <span class="pcs-rating-label">Rating</span>
+            <span class="pcs-rating-val">${rating.toFixed(1)}</span>
+          </div>
+        </div>
+        <div class="pcs-stats">
+          <div class="pcs-stat is-accent">
+            <div class="pcs-stat-val">${goals}</div>
+            <div class="pcs-stat-label">Goals</div>
+            <div class="pcs-stat-sub">${assists} ${assists === 1 ? 'Assist' : 'Assists'}</div>
+          </div>
+          <div class="pcs-stat">
+            <div class="pcs-stat-val pcs-stat-val-sm">${shots} / ${sot}</div>
+            <div class="pcs-stat-label">Shots / SoT</div>
+            <div class="pcs-stat-sub">${sot} on target</div>
+          </div>
+          <div class="pcs-stat">
+            <div class="pcs-stat-val">${passPct}<small>%</small></div>
+            <div class="pcs-stat-label">Pass %</div>
+            <div class="pcs-stat-sub">${passes > 0 ? `${Math.min(passComp, passes)}/${passes} passes` : 'Pass accuracy'}</div>
+          </div>
+          <div class="pcs-stat">
+            <div class="pcs-stat-val">${xg.toFixed(2)}</div>
+            <div class="pcs-stat-label">xG</div>
+            <div class="pcs-stat-sub">Expected goals</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+function cmpMetricPack(raw){
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const int = (v) => Math.max(0, Math.round(num(v)));
+  const passes = int(raw.passes), passComp = int(raw.passesCompleted);
+  return {
+    goals: int(raw.goals),
+    assists: int(raw.assists),
+    shots: int(raw.shots),
+    sot: int(raw.shotsOnTarget),
+    tackles: int(raw.tackles),
+    passes,
+    passPct: PC.playerPassPct
+      ? PC.playerPassPct(raw)
+      : (passes > 0 ? Math.min(100, Math.max(0, Math.round((passComp / passes) * 100))) : 0),
+    xg: Math.max(0, num(raw.xg)),
+    rating: clamp(num(raw.rating), 0, 10),
+  };
+}
+function gfxPlayerCompareLayer(){
+  const card = state.activeOverlayTriggers?.playerCompare;
+  if(!isObj(card) || card.active === false) return '';
+  if(!isObj(card.home) || !isObj(card.away) || !isObj(card.home.player) || !isObj(card.away.player)) return '';
+  const homeTeam = getTeam('home');
+  const awayTeam = getTeam('away');
+  const buildSide = (key, team) => {
+    const sideObj = card[key] || {};
+    const p = sideObj.player || {};
+    const st = cmpMetricPack(isObj(sideObj.stats) ? sideObj.stats : {});
+    const name = String(p.name || 'Player');
+    const numStr = p.num != null && String(p.num).trim() !== '' ? String(p.num).trim() : '';
+    const photo = String(p.photo || '').trim();
+    const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'PC';
+    const tier = st.rating >= 8 ? 'is-elite' : st.rating >= 7 ? 'is-good' : st.rating >= 6 ? 'is-solid' : 'is-low';
+    return { team, player: p, name, numStr, photo, initials, pos: String(p.pos || '').trim(), st, tier };
+  };
+  const H = buildSide('home', homeTeam);
+  const A = buildSide('away', awayTeam);
+  const rows = [
+    { label: 'Goals', hv: H.st.goals, av: A.st.goals, ht: String(H.st.goals), at: String(A.st.goals) },
+    { label: 'Assists', hv: H.st.assists, av: A.st.assists, ht: String(H.st.assists), at: String(A.st.assists) },
+    { label: 'Shots (SoT)', hv: H.st.shots, av: A.st.shots, ht: `${H.st.shots} (${H.st.sot})`, at: `${A.st.shots} (${A.st.sot})` },
+    { label: 'Pass %', hv: H.st.passPct, av: A.st.passPct, ht: `${H.st.passPct}%`, at: `${A.st.passPct}%` },
+    { label: 'Tackles', hv: H.st.tackles, av: A.st.tackles, ht: String(H.st.tackles), at: String(A.st.tackles) },
+    { label: 'xG', hv: H.st.xg, av: A.st.xg, ht: H.st.xg.toFixed(2), at: A.st.xg.toFixed(2) },
+  ].map(r => {
+    const maxV = Math.max(r.hv, r.av);
+    const hw = maxV > 0 ? Math.round((r.hv / maxV) * 1000) / 10 : 0;
+    const aw = maxV > 0 ? Math.round((r.av / maxV) * 1000) / 10 : 0;
+    return `<div class="pcmp-row">
+      <div class="pcmp-val home${r.hv > r.av ? ' is-lead' : ''}">${esc(r.ht)}</div>
+      <div class="pcmp-bar home"><i style="width:${hw}%;background:${esc(H.team.primary)}"></i></div>
+      <div class="pcmp-label">${esc(r.label)}</div>
+      <div class="pcmp-bar away"><i style="width:${aw}%;background:${esc(A.team.primary)}"></i></div>
+      <div class="pcmp-val away${r.av > r.hv ? ' is-lead' : ''}">${esc(r.at)}</div>
+    </div>`;
+  }).join('');
+  const heroHtml = (s, side) => `<div class="pcmp-player ${side}" style="--pcs-primary:${esc(s.team.primary)};--pcs-secondary:${esc(s.team.secondary)}">
+    <div class="pcmp-photo-box">
+      ${s.numStr ? `<div class="pcmp-watermark">${esc(s.numStr)}</div>` : ''}
+      <div class="pcmp-photo-fallback"><span>${esc(s.numStr || s.initials)}</span></div>
+      ${s.photo ? `<img class="pcmp-photo" src="${esc(s.photo)}" alt="${esc(s.name)}" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}
+    </div>
+    <div class="pcmp-p-info">
+      <div class="pcmp-p-team">
+        ${s.team.logoUrl ? `<img class="pcmp-crest" src="${esc(s.team.logoUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}
+        <span class="pcmp-p-code">${esc(s.team.code)}</span>
+      </div>
+      <div class="pcmp-p-name">${esc(s.name)}</div>
+      <div class="pcmp-p-meta">
+        ${s.numStr ? `<span class="pcmp-p-num">#${esc(s.numStr)}</span>` : ''}
+        ${s.pos ? `<span class="pcmp-p-pos">${esc(s.pos)}</span>` : ''}
+        <div class="pcs-rating ${s.tier} pcmp-p-rating"><span class="pcs-rating-label">Rating</span><span class="pcs-rating-val">${s.st.rating.toFixed(1)}</span></div>
+      </div>
+    </div>
+  </div>`;
+  const sc = state.scores || {};
+  const minute = String(card.minute || '').trim();
+  const exiting = !!card.exiting || overlayExiting('playerCompare');
+  const style = `--pcs-primary:${esc(homeTeam.primary)};--pcs-secondary:${esc(awayTeam.primary)};--pcmp-away:${esc(awayTeam.primary)}`;
+  return `<div class="gfx pcmp-overlay show${exiting ? ' exiting' : ''}" style="${style}">
+    <div class="pcmp-card" data-started="${esc(card.startedAt || '')}">
+      <div class="pcmp-head">
+        <span class="pcmp-tag">PLAYER COMPARISON</span>
+        <div class="pcmp-scoreline">
+          <span class="pcmp-sb-code">${esc(homeTeam.code)}</span>
+          <span class="pcmp-score">${esc(sc.home ?? 0)} - ${esc(sc.away ?? 0)}</span>
+          <span class="pcmp-sb-code">${esc(awayTeam.code)}</span>
+          ${minute ? `<span class="pcmp-minute">${esc(minute)}</span>` : ''}
+        </div>
+      </div>
+      <div class="pcmp-heroes">
+        ${heroHtml(H, 'home')}
+        <div class="pcmp-vs"><span>VS</span></div>
+        ${heroHtml(A, 'away')}
+      </div>
+      <div class="pcmp-rows">${rows}</div>
+    </div>
+  </div>`;
+}
+
+/* ---- Step 4: Match analytics cards (Momentum / xG & Shot Map / Top Performers) ---- */
+function anRawPlayers(side, pool){
+  const s = side === 'away' ? 'away' : 'home';
+  const modern = pool === 'bench' ? state[s]?.bench : state[s]?.xi;
+  const legacy = pool === 'bench' ? state.bench?.[s] : state.lineups?.[s];
+  const raw = Array.isArray(modern) && modern.length ? modern : (Array.isArray(legacy) ? legacy : []);
+  return pool === 'xi' ? raw.slice(0, 11) : raw;
+}
+function anCandidateList(){
+  const out = [];
+  for(const side of ['home', 'away']){
+    ['xi', 'bench'].forEach(pool => {
+      anRawPlayers(side, pool).forEach((p, i) => out.push({ side, pool, index: i, key: `${side}:${pool}:${i}`, player: p }));
+    });
+  }
+  return out;
+}
+function anDisplayPlayer(raw, stats){
+  const name = String(raw?.name || 'Player');
+  const numStr = jerseyNum(raw || {}, '');
+  const pos = String(raw?.pos || raw?.position || '').trim();
+  const photo = String(raw?.photo || raw?.img || raw?.image || '').trim();
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'PC';
+  return { name, numStr, pos, photo, initials, stats: stats || PC.normalizePlayerStats(raw?.stats) };
+}
+function analyticsScoreline(){
+  const sc = state.scores || {};
+  const h = getTeam('home'), a = getTeam('away');
+  return `<div class="pcmp-scoreline">
+    <span class="pcmp-sb-code">${esc(h.code)}</span>
+    <span class="pcmp-score">${esc(sc.home ?? 0)} - ${esc(sc.away ?? 0)}</span>
+    <span class="pcmp-sb-code">${esc(a.code)}</span>
+  </div>`;
+}
+function gfxMomentumLayer(){
+  const card = state.activeOverlayTriggers?.momentum;
+  if(!isObj(card) || card.active === false) return '';
+  const buckets = PC.normalizeMomentumBuckets(state.analytics?.momentum?.buckets || card.buckets);
+  const home = getTeam('home'), away = getTeam('away');
+  const n = buckets.length;
+  const maxIdx = buckets.reduce((best, v, i) => Math.abs(v) > Math.abs(buckets[best]) ? i : best, 0);
+  const cols = buckets.map((v, i) => {
+    const mag = Math.min(100, Math.abs(v));
+    const h = mag > 0 ? Math.max(4, Math.round(mag * 0.35)) : 0;
+    const isPeak = i === maxIdx && mag >= 35;
+    let bar = `<div class="mom-zero"></div>`;
+    if(v > 0){
+      bar = `<div class="mom-bar pos${isPeak ? ' is-peak' : ''}" style="height:${h}px;background:linear-gradient(180deg,color-mix(in srgb,${esc(home.primary)} 68%,#ffffff),${esc(home.primary)})"></div>`;
+    } else if(v < 0){
+      bar = `<div class="mom-bar neg${isPeak ? ' is-peak' : ''}" style="height:${h}px;background:linear-gradient(0deg,color-mix(in srgb,${esc(away.primary)} 68%,#ffffff),${esc(away.primary)})"></div>`;
+    }
+    return `<div class="mom-col" style="${i > 0 ? '' : 'border-left:0'}">${bar}</div>`;
+  }).join('');
+  const ticks = [[0, "0'"], [15, "15'"], [30, "30'"], [45, 'HT'], [60, "60'"], [75, "75'"], [90, "90'"]].map(([min, label], idx, arr) => {
+    const pct = (min / 90) * 100;
+    const shift = idx === 0 ? '0' : (idx === arr.length - 1 ? '-100%' : '-50%');
+    return `<span class="mom-tick${label === 'HT' ? ' is-ht' : ''}" style="left:${pct}%"><i></i><b style="transform:translateX(${shift})">${esc(label)}</b></span>`;
+  }).join('');
+  const minute = String(card.minute || '').trim();
+  const style = `--mom-home:${esc(home.primary)};--mom-away:${esc(away.primary)}`;
+  return `<div class="gfx pcx-strip-wrap show${card.exiting || overlayExiting('momentum') ? ' exiting' : ''}">
+    <div class="mom-card" data-started="${esc(card.startedAt || '')}" style="${style}">
+      <div class="mom-head">
+        <div class="mom-title-group">
+          <span class="mom-title">MATCH MOMENTUM</span>
+          <span class="mom-legend home"><i style="background:${esc(home.primary)}"></i>${esc(home.code)} <b>Home pressure</b></span>
+        </div>
+        <div class="mom-head-right">
+          ${minute ? `<span class="mom-minute">${esc(minute)}</span>` : ''}
+          <span class="mom-legend away">${esc(away.code)} <b>Away pressure</b><i style="background:${esc(away.primary)}"></i></span>
+        </div>
+      </div>
+      <div class="mom-chart">
+        <div class="mom-baseline"></div>
+        <div class="mom-cols" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${cols}</div>
+      </div>
+      <div class="mom-axis">${ticks}</div>
+    </div>
+  </div>`;
+}
+function shotDots(inBoxCount, outBoxCount, mirror, color){
+  const inCount = Math.min(30, Math.max(0, Math.round(Number(inBoxCount) || 0)));
+  const outCount = Math.min(20, Math.max(0, Math.round(Number(outBoxCount) || 0)));
+  const gx = (x) => Math.max(5, Math.min(95, (mirror ? 320 - x : x) / 320 * 100));
+  const gy = (y) => Math.max(8, Math.min(92, y / 150 * 100));
+  const dots = [];
+  for(let i = 0; i < inCount; i++){
+    const r = 4 + Math.sqrt(i + 0.5) * 12.5;
+    const a = i * 2.399963 + 0.4;
+    const x = Math.max(170, Math.min(306, 248 + Math.cos(a) * r * 1.45));
+    const y = Math.max(28, Math.min(122, 75 + Math.sin(a) * r * 0.85));
+    dots.push(`<i class="xg-dot in-box" style="left:${gx(x).toFixed(2)}%;top:${gy(y).toFixed(2)}%;background:${esc(color)}"></i>`);
+  }
+  for(let i = 0; i < outCount; i++){
+    const r = 8 + Math.sqrt(i + 0.5) * 13;
+    const a = i * 2.399963 + 1.9;
+    const x = Math.max(22, Math.min(154, 92 + Math.cos(a) * r * 1.35));
+    const y = Math.max(24, Math.min(126, 75 + Math.sin(a) * r * 0.95));
+    dots.push(`<i class="xg-dot out-box" style="left:${gx(x).toFixed(2)}%;top:${gy(y).toFixed(2)}%;border-color:${esc(color)}"></i>`);
+  }
+  return dots.join('');
+}
+function gfxXgSummaryLayer(){
+  const card = state.activeOverlayTriggers?.xgSummary;
+  if(!isObj(card) || card.active === false) return '';
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+  const fallbackSide = (s) => {
+    const raw = isObj(card[s]) ? card[s] : {};
+    return { xg: Math.round(num(raw.xg) * 100) / 100, bigChances: Math.round(num(raw.bigChances)), shotsInBox: Math.round(num(raw.shotsInBox)) };
+  };
+  const liveXg = isObj(state.analytics?.xgSummary) ? PC.normalizeAnalytics(state.analytics).xgSummary : null;
+  const H = liveXg ? liveXg.home : fallbackSide('home');
+  const A = liveXg ? liveXg.away : fallbackSide('away');
+  const home = getTeam('home'), away = getTeam('away');
+  const pack = (side, d) => {
+    const goals = Math.max(0, Number(state.scores?.[side]) || 0);
+    const shots = Math.max(0, Math.round(Number(state.stats?.shots?.[side]) || 0));
+    const sot = Math.max(0, Math.round(Number(state.stats?.shotsOnTarget?.[side]) || 0));
+    const conv = shots > 0 ? Math.min(100, Math.round((goals / shots) * 100)) : 0;
+    return { ...d, goals, shots, sot, conv };
+  };
+  const HP = pack('home', H), AP = pack('away', A);
+  const totalXg = HP.xg + AP.xg;
+  const homeShare = totalXg > 0 ? Math.round((HP.xg / totalXg) * 1000) / 10 : 50;
+  const awayShare = totalXg > 0 ? Math.round((100 - homeShare) * 10) / 10 : 50;
+  const metricRow = (label, hv, av, ht, at) => {
+    const maxV = Math.max(hv, av);
+    const hw = maxV > 0 ? Math.round((hv / maxV) * 1000) / 10 : 0;
+    const aw = maxV > 0 ? Math.round((av / maxV) * 1000) / 10 : 0;
+    return `<div class="pcmp-row xg-row">
+      <div class="pcmp-val home${hv > av ? ' is-lead' : ''}">${esc(ht)}</div>
+      <div class="pcmp-bar home"><i style="width:${hw}%;background:${esc(home.primary)}"></i></div>
+      <div class="pcmp-label">${esc(label)}</div>
+      <div class="pcmp-bar away"><i style="width:${aw}%;background:${esc(away.primary)}"></i></div>
+      <div class="pcmp-val away${av > hv ? ' is-lead' : ''}">${esc(at)}</div>
+    </div>`;
+  };
+  const pitchSvg = (mirror) => `<svg class="xg-pitch-lines" viewBox="0 0 320 150" preserveAspectRatio="none" aria-hidden="true">
+    <g fill="none" stroke="rgba(255,255,255,.28)" stroke-width="1.6" transform="${mirror ? 'translate(320,0) scale(-1,1)' : ''}">
+      <rect x="2" y="2" width="316" height="146" rx="3"></rect>
+      <line x1="2" y1="2" x2="2" y2="148" stroke="rgba(255,255,255,.55)" stroke-width="3"></line>
+      <path d="M 200 20 L 318 20 L 318 130 L 200 130 Z"></path>
+      <path d="M 262 50 L 318 50 L 318 100 L 262 100 Z"></path>
+      <circle cx="238" cy="75" r="2.6" fill="rgba(255,255,255,.45)" stroke="none"></circle>
+      <path d="M 200 52 A 46 46 0 0 0 200 98"></path>
+    </g>
+  </svg>`;
+  const minute = String(card.minute || '').trim();
+  const style = `--xg-home:${esc(home.primary)};--xg-away:${esc(away.primary)}`;
+  return `<div class="gfx pcx-center-wrap show${card.exiting || overlayExiting('xgSummary') ? ' exiting' : ''}">
+    <div class="xg-card" data-started="${esc(card.startedAt || '')}" style="${style}">
+      <div class="pcmp-head">
+        <span class="pcmp-tag">xG &amp; SHOT SUMMARY</span>
+        <div class="pcmp-scoreline">
+          ${analyticsScoreline().replace(/^<div class="pcmp-scoreline">|<\/div>$/g, '')}
+          ${minute ? `<span class="pcmp-minute">${esc(minute)}</span>` : ''}
+        </div>
+      </div>
+      <div class="xg-hero">
+        <div class="xg-team-side home">
+          <div class="xg-team-meta">
+            ${home.logoUrl ? `<img class="xg-crest" src="${esc(home.logoUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}
+            <div><div class="xg-code">${esc(home.code)}</div><div class="xg-team-name">${esc(home.name)}</div></div>
+          </div>
+          <div class="xg-big home" style="color:${esc(home.primary)}">${HP.xg.toFixed(2)}</div>
+        </div>
+        <div class="xg-center-badge"><span>xG</span><small>EXPECTED GOALS</small></div>
+        <div class="xg-team-side away">
+          <div class="xg-team-meta away">
+            <div><div class="xg-code">${esc(away.code)}</div><div class="xg-team-name">${esc(away.name)}</div></div>
+            ${away.logoUrl ? `<img class="xg-crest" src="${esc(away.logoUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}
+          </div>
+          <div class="xg-big away" style="color:${esc(away.primary)}">${AP.xg.toFixed(2)}</div>
+        </div>
+      </div>
+      <div class="xg-tug" title="xG share">
+        <div class="xg-tug-home" style="width:${homeShare}%;background:${esc(home.primary)}"></div>
+        <div class="xg-tug-away" style="width:${awayShare}%;background:${esc(away.primary)}"></div>
+      </div>
+      <div class="pcmp-rows xg-metrics">
+        ${metricRow('Big Chances', HP.bigChances, AP.bigChances, String(HP.bigChances), String(AP.bigChances))}
+        ${metricRow('Shots in Box', HP.shotsInBox, AP.shotsInBox, String(HP.shotsInBox), String(AP.shotsInBox))}
+        ${metricRow('Conversion %', HP.conv, AP.conv, `${HP.conv}%`, `${AP.conv}%`)}
+      </div>
+      <div class="xg-maps">
+        <div class="xg-map-panel">
+          <div class="xg-map-head"><span>${esc(home.code)} SHOT MAP</span><span class="xg-map-tot">Shots ${HP.shots} · SoT ${HP.sot} · ${HP.goals} ${HP.goals === 1 ? 'goal' : 'goals'}</span></div>
+          <div class="xg-pitch">
+            ${pitchSvg(false)}
+            ${shotDots(HP.shotsInBox, Math.max(0, HP.shots - HP.shotsInBox), false, home.primary)}
+          </div>
+        </div>
+        <div class="xg-map-panel">
+          <div class="xg-map-head"><span>${esc(away.code)} SHOT MAP</span><span class="xg-map-tot">Shots ${AP.shots} · SoT ${AP.sot} · ${AP.goals} ${AP.goals === 1 ? 'goal' : 'goals'}</span></div>
+          <div class="xg-pitch">
+            ${pitchSvg(true)}
+            ${shotDots(AP.shotsInBox, Math.max(0, AP.shots - AP.shotsInBox), true, away.primary)}
+          </div>
+        </div>
+      </div>
+      <div class="xg-foot">
+        <span class="xg-legend"><i class="in"></i> Shots in box</span>
+        <span class="xg-legend"><i class="out"></i> Outside box</span>
+        <span class="xg-note">Indicative map from match shot totals · Conversion = goals / shots</span>
+      </div>
+    </div>
+  </div>`;
+}
+function gfxTopPerformersLayer(){
+  const card = state.activeOverlayTriggers?.topPerformers;
+  if(!isObj(card) || card.active === false) return '';
+  const cfg = isObj(state.analytics?.motm) ? PC.normalizeAnalytics(state.analytics).motm : { mode: card.mode === 'manual' ? 'manual' : 'auto', manualKeys: card.manualKeys };
+  const top = PC.rankTopPerformers(anCandidateList(), cfg);
+  if(!top.length) return '';
+  const podium = top.length >= 3
+    ? [{ item: top[1], rank: 2 }, { item: top[0], rank: 1 }, { item: top[2], rank: 3 }]
+    : top.map((item, i) => ({ item, rank: i + 1 }));
+  const cardsHtml = podium.map(({ item, rank }) => {
+    const d = anDisplayPlayer(item.player, item.stats);
+    const team = getTeam(item.side);
+    const passPct = PC.playerPassPct(item.stats);
+    const first = rank === 1;
+    const tier = item.stats.rating >= 8 ? 'is-elite' : item.stats.rating >= 7 ? 'is-good' : item.stats.rating >= 6 ? 'is-solid' : 'is-low';
+    const style = `--motm-primary:${esc(team.primary)};--motm-secondary:${esc(team.secondary)}`;
+    return `<div class="motm-card rank-${rank}${first ? ' is-first' : ''}" style="${style}">
+      <div class="motm-photo-wrap">
+        ${d.numStr ? `<div class="motm-watermark">${esc(d.numStr)}</div>` : ''}
+        <div class="motm-fallback"><span>${esc(d.numStr || d.initials)}</span></div>
+        ${d.photo ? `<img class="motm-photo" src="${esc(d.photo)}" alt="${esc(d.name)}" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}
+        <div class="motm-photo-fade"></div>
+        <div class="motm-badge ${first ? 'is-mvp' : ''}">${first ? '★ MOTM' : `#${rank} PICK`}</div>
+        ${team.logoUrl ? `<img class="motm-crest" src="${esc(team.logoUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}
+      </div>
+      <div class="motm-body">
+        <div class="motm-team-line"><span class="motm-tcode">${esc(team.code)}</span>${d.pos ? `<span class="motm-sep">·</span><span>${esc(d.pos)}</span>` : ''}${d.numStr ? `<span class="motm-sep">·</span><span>#${esc(d.numStr)}</span>` : ''}</div>
+        <div class="motm-name">${esc(d.name)}</div>
+        <div class="motm-rating-row">
+          <span class="motm-rating-label">Match Rating</span>
+          <div class="pcs-rating ${tier} motm-rating"><span class="pcs-rating-val">${item.stats.rating.toFixed(1)}</span></div>
+        </div>
+        <div class="motm-mini-stats">
+          <div class="motm-ms"><b>${item.stats.goals}</b><span>Goals</span></div>
+          <div class="motm-ms"><b>${item.stats.assists}</b><span>Assists</span></div>
+          <div class="motm-ms"><b>${passPct}%</b><span>Pass</span></div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  const minute = String(card.minute || '').trim();
+  const subLabel = top[0] && top[0].player ? `MAN OF THE MATCH · ${anDisplayPlayer(top[0].player, top[0].stats).name}` : 'TOP RATED PLAYERS';
+  return `<div class="gfx pcx-center-wrap show${card.exiting || overlayExiting('topPerformers') ? ' exiting' : ''}">
+    <div class="motm-card-outer" data-started="${esc(card.startedAt || '')}">
+      <div class="pcmp-head motm-head-bar">
+        <div class="motm-head-left"><span class="pcmp-tag">TOP PERFORMERS</span><span class="motm-sub">${esc(subLabel)}</span></div>
+        <div class="pcmp-scoreline">
+          ${analyticsScoreline().replace(/^<div class="pcmp-scoreline">|<\/div>$/g, '')}
+          ${minute ? `<span class="pcmp-minute">${esc(minute)}</span>` : ''}
+        </div>
+      </div>
+      <div class="motm-podium count-${podium.length}">${cardsHtml}</div>
+    </div>
+  </div>`;
+}
+function gfxPlayerStageLayer(){
+  const t = state.activeOverlayTriggers || {};
+  const candidates = [
+    ['playerCompare', gfxPlayerCompareLayer],
+    ['playerCard', gfxPlayerCardLayer],
+    ['momentum', gfxMomentumLayer],
+    ['xgSummary', gfxXgSummaryLayer],
+    ['topPerformers', gfxTopPerformersLayer],
+  ];
+  for(const [key, render] of candidates){
+    if(isObj(t[key]) && t[key].active !== false){
+      const html = render();
+      if(html) return html;
+    }
+  }
+  return '';
+}
 function gfxTicker(){
   const t=state.ticker||{};
   const show = !!(t.visible || state.activeOverlays?.ticker);
@@ -1485,6 +1951,7 @@ function renderObs(){
   const ltHtml = (ltOverlay && ltScene) ? gfxCustomScene(ltScene, { ...(ltOverlay||{}), type:'lowerThird' }) : gfxLowerThirdLayer();
   setGfxLayer('lowerthird','#layer-lowerthird', ltHtml);
 
+  setGfxLayer('player','#layer-player', gfxPlayerStageLayer());
   setGfxLayer('sponsor','#layer-sponsor',gfxSponsorBug());
   setGfxLayer('sponsorbug','#layer-sponsorbug','');
   setGfxLayer('ticker','#layer-ticker',gfxTicker());
@@ -1629,8 +2096,8 @@ function sceneForSlot(slot){
   document.body.classList.add('is-obs', 'live-output');
   onSkinChange(() => {
     for (const k of Object.keys(layerHtml)) delete layerHtml[k];
-    ['scorebug','channelbug','event','replay','wipe','grid','pens','lineup','stats','lowerthird','sponsor','sponsorbug','ticker'].forEach(name => {
-      const id = name==='scorebug'?'#layer-scorebug' : name==='channelbug'?'#layer-channelbug' : name==='event'?'#layer-event' : name==='replay'?'#layer-replay' : name==='wipe'?'#layer-wipe' : name==='grid'?'#layer-grid' : name==='pens'?'#layer-pens' : name==='lineup'?'#layer-lineup' : name==='stats'?'#layer-stats' : name==='lowerthird'?'#layer-lowerthird' : name==='sponsor'?'#layer-sponsor' : name==='sponsorbug'?'#layer-sponsorbug' : '#layer-ticker';
+    ['scorebug','channelbug','event','replay','wipe','grid','pens','lineup','stats','lowerthird','player','sponsor','sponsorbug','ticker'].forEach(name => {
+      const id = name==='scorebug'?'#layer-scorebug' : name==='channelbug'?'#layer-channelbug' : name==='event'?'#layer-event' : name==='replay'?'#layer-replay' : name==='wipe'?'#layer-wipe' : name==='grid'?'#layer-grid' : name==='pens'?'#layer-pens' : name==='lineup'?'#layer-lineup' : name==='stats'?'#layer-stats' : name==='lowerthird'?'#layer-lowerthird' : name==='player'?'#layer-player' : name==='sponsor'?'#layer-sponsor' : name==='sponsorbug'?'#layer-sponsorbug' : '#layer-ticker';
       const el = $(id); if (el) el.innerHTML = '';
     });
   });
