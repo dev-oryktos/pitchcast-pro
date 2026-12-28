@@ -1326,44 +1326,47 @@ input[type=range]{accent-color:var(--accent);padding:0;height:38px}
    ============================================================ */
 .channel-bug {
   position: absolute;
-  top: 40px;
-  right: 48px;
+  top: 28px;
+  right: 32px;
   z-index: 40;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   pointer-events: none;
 }
 .channel-bug-box {
-  min-width: 96px;
-  padding: 10px 14px;
-  border-radius: 12px;
+  width: 100px;
+  min-width: 88px;
+  max-width: 110px;
+  min-height: 56px;
+  padding: 6px 8px;
+  border-radius: 9px;
   background: linear-gradient(155deg, rgba(10, 16, 30, .92), rgba(4, 7, 16, .96));
   border: 1px solid rgba(255, 255, 255, .2);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, .55);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .55);
   display: grid;
   place-items: center;
 }
-.channel-bug-box img { max-width: 110px; max-height: 44px; object-fit: contain; }
-.channel-bug-text { font-size: 14px; font-weight: 1000; letter-spacing: .12em; text-transform: uppercase; color: #fff; }
+.channel-bug-box img { width: auto; height: auto; max-width: 84px; max-height: 84px; object-fit: contain; display: block; }
+.channel-bug-text { font-size: 11px; font-weight: 1000; letter-spacing: .1em; text-transform: uppercase; color: #fff; }
 .live-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
+  gap: 4px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: #e11d48;
   color: #fff;
-  font-size: 11px;
+  font-size: 9px;
   font-weight: 1000;
-  letter-spacing: .16em;
+  letter-spacing: .12em;
   text-transform: uppercase;
-  box-shadow: 0 0 18px rgba(225, 29, 72, .65);
+  box-shadow: 0 0 12px rgba(225, 29, 72, .6);
 }
 .live-pill i {
-  width: 7px;
-  height: 7px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: #fff;
   animation: liveBlink 1.1s ease-in-out infinite;
@@ -2199,7 +2202,7 @@ body[data-skin="custom"] .replay-wipe::before{background:linear-gradient(115deg,
 }
 .sb-badge img,.card-crest img,.sub-crest img,.lineup-crest img,.fc-mini-crest img,
 .fc-crest img,.pl-rail-crest img,.pen-crest img,.md-crest img,
-.lt-logo,.custom-intro-logo,.md-comp img,.channel-bug-box img,.channel-wipe-logo img{
+.lt-logo,.custom-intro-logo,.md-comp img,.channel-wipe-logo img{
   max-width:100%;max-height:100%;object-fit:contain;display:block;
 }
 .fc-photo-wrap,.fc-mini-body,.pl-hero-center,.pl-ov-card{overflow:hidden}
