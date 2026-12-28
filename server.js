@@ -11,6 +11,8 @@ const multer = require('multer');
 const { WebSocketServer, WebSocket } = require('ws');
 
 const DEFAULT_PORT = Number(process.env.PORT) || 3000;
+const PIN_ENV = 'PITCHCAST_PIN';
+const PIN_HEADER = 'x-pitchcast-pin';
 const HOST = '0.0.0.0';
 const SAVE_INTERVAL_MS = 5000;
 const CLOCK_TICK_MS = 1000;
@@ -29,6 +31,10 @@ const STUDIO_ANCHORS = new Set(['center', 'top-left', 'top-center', 'top-right',
 const SLOT_OVERRIDE_KEYS = ['scorebug', 'goal', 'card', 'sub', 'lowerThird', 'stats'];
 const SPONSOR_POSITIONS = new Set(['top-right', 'bottom-left', 'bottom-right']);
 const CUSTOM_OVERLAY_VARIANTS = new Set(['lower-third', 'title-card', 'full-time']);
+const UPDATE_CHECK_URL = 'https://api.github.com/repos/dev-oryktos/pitchcast-pro/releases/latest';
+const UPDATE_REPO_URL = 'https://github.com/dev-oryktos/pitchcast-pro/releases';
+const UPDATE_CACHE_MS = 6 * 60 * 60 * 1000;
+const UPDATE_TIMEOUT_MS = 3500;
 
 const ASSET_TYPES = new Map([
   ['image/png', ['.png']],
@@ -47,6 +53,8 @@ for (const [mime, exts] of ASSET_TYPES) {
 let PORT = DEFAULT_PORT;
 let STATE_FILE = path.join(__dirname, 'match_state.json');
 let ASSET_DIR = path.join(__dirname, 'assets');
+let pairingPin = '';
+let pairingPinFile = path.join(__dirname, 'pairing-pin.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 function hasOwn(obj, key) {
@@ -1561,6 +1569,120 @@ function assetUrl(storedName) {
   return `/assets/${encodeURIComponent(storedName)}`;
 }
 
+/* ---- Optional LAN pairing PIN (disabled by default) ---- */
+function normalizePin(value) {
+  const pin = String(value ?? '').trim();
+  return /^\d{4,6}$/.test(pin) ? pin : '';
+}
+
+function generatePin() {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+function readPersistedPin() {
+  try {
+    return normalizePin(JSON.parse(fs.readFileSync(pairingPinFile, 'utf8'))?.pin);
+  } catch (_) {
+    return '';
+  }
+}
+
+function setPairingPin(nextPin) {
+  const normalized = normalizePin(nextPin);
+  try {
+    fs.writeFileSync(pairingPinFile, JSON.stringify({ pin: normalized }) + '\n');
+  } catch (err) {
+    console.warn('[server] Could not persist pairing PIN:', err.message);
+  }
+  pairingPin = normalized;
+  return pairingPin;
+}
+
+function isLocalRequest(req) {
+  const raw = String(req.socket?.remoteAddress || '');
+  const ip = raw.startsWith('::ffff:') ? raw.slice(7) : raw;
+  return ip === '127.0.0.1' || ip === '::1' || ip === 'localhost';
+}
+
+function pinEquals(supplied, expected) {
+  if (typeof supplied !== 'string') return false;
+  const a = Buffer.from(supplied);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function pinAllowed(req) {
+  if (!pairingPin) return true;
+  if (isLocalRequest(req)) return true;
+  const header = req.headers?.[PIN_HEADER];
+  let queryPin = '';
+  try { queryPin = new URL(req.url || '/', 'http://localhost').searchParams.get('pin') || ''; } catch (_) { /* ignore */ }
+  const candidates = [Array.isArray(header) ? header[0] : header, queryPin];
+  return candidates.some((value) => pinEquals(value, pairingPin));
+}
+
+// ---- In-app update check (cached, short timeout, graceful offline) ----
+let updateCache = { at: 0, data: null };
+let updateInflight = null;
+
+function packageVersion() {
+  try {
+    return String(JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).version || '').trim();
+  } catch {
+    return '';
+  }
+}
+function parseSemver(v) {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)/i.exec(String(v || '').trim());
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+function compareSemver(a, b) {
+  const x = parseSemver(a), y = parseSemver(b);
+  if (!x || !y) return 0;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1;
+  return 0;
+}
+function formatUpdateResponse(release) {
+  const currentVersion = packageVersion();
+  const tag = String(release?.tag_name || '').trim();
+  const latestVersion = tag.replace(/^v/i, '');
+  return {
+    currentVersion,
+    latestVersion,
+    updateAvailable: !!latestVersion && compareSemver(latestVersion, currentVersion) > 0,
+    releaseUrl: String(release?.html_url || (tag ? `${UPDATE_REPO_URL}/tag/${tag}` : UPDATE_REPO_URL)),
+    releaseNotes: String(release?.body || '').slice(0, 4000),
+    publishedAt: release?.published_at || null,
+  };
+}
+async function fetchLatestRelease() {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), UPDATE_TIMEOUT_MS);
+  try {
+    const res = await fetch(UPDATE_CHECK_URL, {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'PitchCast-Pro' },
+      signal: ctrl.signal,
+    });
+    if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+    const data = await res.json();
+    if (!isPlainObject(data) || !data.tag_name) throw new Error('Invalid release payload');
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function getLatestRelease(force = false) {
+  if (!force && updateCache.data && Date.now() - updateCache.at < UPDATE_CACHE_MS) {
+    return Promise.resolve(updateCache.data);
+  }
+  if (updateInflight) return updateInflight;
+  updateInflight = fetchLatestRelease()
+    .then((data) => { updateCache = { at: Date.now(), data }; return data; })
+    .catch(() => updateCache.data) // Offline / rate-limited: reuse stale cache if present.
+    .finally(() => { updateInflight = null; });
+  return updateInflight;
+}
 
 function createAppServer() {
   const storage = multer.diskStorage({
@@ -1583,6 +1705,14 @@ function createAppServer() {
 
   const app = express();
   app.disable('x-powered-by');
+  // LAN mutating requests require the pairing PIN when enabled; localhost (Director
+  // Deck / OBS browser source) bypasses auth so local workflows stay seamless.
+  app.use((req, res, next) => {
+    if ((req.method === 'POST' || req.method === 'DELETE') && !pinAllowed(req)) {
+      return res.status(401).json({ ok: false, error: 'Pairing PIN required', code: 'PIN_REQUIRED' });
+    }
+    return next();
+  });
   app.use(express.json({ limit: '256kb' }));
 
   // Local asset library: files in ./assets are served at /assets/<filename>.
@@ -1696,19 +1826,62 @@ function createAppServer() {
   app.use(express.static(PUBLIC_DIR, { extensions: ['html'], fallthrough: true, dotfiles: 'deny' }));
   app.use(express.static(__dirname, { extensions: ['html'], fallthrough: true }));
 
-  app.get('/api/network-info', (_req, res) => {
+  app.get('/api/network-info', (req, res) => {
     const lanIp = getLanIPv4();
+    // Only local or PIN-authenticated clients receive the PIN / pin-bearing URL.
+    const trusted = !pairingPin || pinAllowed(req);
+    const pinSuffix = trusted && pairingPin ? `&pin=${pairingPin}` : '';
     res.json({
       ok: true,
       bindHost: HOST,
       port: PORT,
       lanIp,
+      pinEnabled: !!pairingPin,
+      ...(trusted && pairingPin ? { pin: pairingPin } : {}),
       urls: {
         obsBrowserSource: `http://localhost:${PORT}/?obs=1`,
         laptopDirectorDeck: `http://localhost:${PORT}/`,
-        mobilePhoneRemote: `http://${lanIp}:${PORT}/?mode=phone`,
+        mobilePhoneRemote: `http://${lanIp}:${PORT}/?mode=phone${pinSuffix}`,
       },
     });
+  });
+
+  app.post('/api/pairing-pin', (req, res) => {
+    const body = isPlainObject(req.body) ? req.body : {};
+    let nextPin;
+    if (body.generate) nextPin = generatePin();
+    else if (body.enabled === false || body.pin === '' || body.pin === null) nextPin = '';
+    else if (body.enabled === true) nextPin = normalizePin(body.pin);
+    else if (body.pin !== undefined) nextPin = normalizePin(body.pin);
+    else nextPin = pairingPin;
+
+    if (typeof nextPin !== 'string' || (nextPin === '' && (body.enabled === true || (body.pin !== undefined && body.pin !== '' && body.pin !== null)))) {
+      return res.status(400).json({ ok: false, error: 'PIN must be 4–6 digits' });
+    }
+    const pin = setPairingPin(nextPin);
+    return res.json({ ok: true, pinEnabled: !!pin, ...(pin ? { pin } : {}) });
+  });
+
+  app.get('/api/check-update', async (req, res) => {
+    const force = req.query.force === '1' || req.query.force === 'true';
+    const currentVersion = packageVersion();
+    res.set('Cache-Control', 'no-store');
+    try {
+      const release = await getLatestRelease(force);
+      if (!release) throw new Error('No release information available');
+      return res.json(formatUpdateResponse(release));
+    } catch {
+      // Never block Director startup when offline or GitHub is unreachable.
+      return res.json({
+        currentVersion,
+        latestVersion: '',
+        updateAvailable: false,
+        releaseUrl: '',
+        releaseNotes: '',
+        publishedAt: null,
+        offline: true,
+      });
+    }
   });
 
   app.get('/api/state', (_req, res) => {
@@ -1766,6 +1939,10 @@ let shuttingDown = false;
 
 function attachWsHandlers() {
   wss.on('connection', (ws, req) => {
+    if (!pinAllowed(req)) {
+      try { ws.close(4401, 'Pairing PIN required'); } catch (_) { try { ws.terminate(); } catch (_) { /* ignore */ } }
+      return;
+    }
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
 
@@ -1839,9 +2016,13 @@ async function startServer(options = {}) {
   if (server && server.listening) return { server, port: PORT, close: shutdown };
 
   PORT = Number(options.port || DEFAULT_PORT) || DEFAULT_PORT;
-  const userDataDir = options.userDataDir ? path.resolve(options.userDataDir) : __dirname;
+  const userDataDir = options.userDataDir
+    ? path.resolve(options.userDataDir)
+    : process.env.PITCHCAST_USER_DATA_DIR ? path.resolve(process.env.PITCHCAST_USER_DATA_DIR) : __dirname;
   STATE_FILE = path.join(userDataDir, 'match_state.json');
   ASSET_DIR = path.join(userDataDir, 'assets');
+  pairingPinFile = path.join(userDataDir, 'pairing-pin.json');
+  pairingPin = normalizePin(options.pin !== undefined ? options.pin : process.env[PIN_ENV]) || readPersistedPin();
   fs.mkdirSync(ASSET_DIR, { recursive: true });
 
   matchState = loadMatchState();
@@ -1886,7 +2067,8 @@ async function startServer(options = {}) {
   console.log(`[server] Local:   http://localhost:${PORT}/`);
   console.log(`[server] Network: http://${getLanIPv4()}:${PORT}/`);
   console.log(`[server] OBS:     http://localhost:${PORT}/?obs=1`);
-  console.log(`[server] Phone:   http://${getLanIPv4()}:${PORT}/?mode=phone`);
+  console.log(`[server] Phone:   http://${getLanIPv4()}:${PORT}/?mode=phone${pairingPin ? '&pin=' + pairingPin : ''}`);
+  console.log(`[server] PIN:     ${pairingPin ? 'enabled (' + pairingPin + ')' : 'disabled'}`);
   console.log(`[server] Assets:  http://localhost:${PORT}/api/assets`);
   console.log(`[server] Data:    ${userDataDir}`);
 

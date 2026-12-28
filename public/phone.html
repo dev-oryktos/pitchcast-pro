@@ -55,6 +55,48 @@
 </head>
 <body data-skin="pl">
 <div id="app"></div>
+<script>
+/* Pairing PIN bootstrap: read ?pin=, persist locally, attach to WS + API calls. */
+(function(){
+  'use strict';
+  const KEY='pitchcast-pairing-pin';
+  const valid=v=>/^\d{4,6}$/.test(String(v||''));
+  let pin=new URLSearchParams(location.search).get('pin');
+  if(valid(pin)){ try{ localStorage.setItem(KEY,pin); }catch{} }
+  else{ pin=null; try{ const saved=localStorage.getItem(KEY); if(valid(saved)) pin=saved; }catch{} }
+  window.PITCHCAST_PIN=pin;
+  if(!pin) return;
+  const NativeWS=window.WebSocket;
+  if(typeof NativeWS==='function'){
+    function PinWebSocket(url, protocols){
+      let target=String(url);
+      try{
+        const u=new URL(target, location.href);
+        if(u.host===location.host && (u.protocol===location.protocol||u.protocol==='ws:'||u.protocol==='wss:')) u.searchParams.set('pin',pin);
+        target=u.href;
+      }catch{}
+      return protocols===undefined?new NativeWS(target):new NativeWS(target,protocols);
+    }
+    PinWebSocket.prototype=NativeWS.prototype;
+    for(const k of ['CONNECTING','OPEN','CLOSING','CLOSED']) Object.defineProperty(PinWebSocket,k,{value:NativeWS[k]});
+    window.WebSocket=PinWebSocket;
+  }
+  const nativeFetch=window.fetch.bind(window);
+  window.fetch=(input,init)=>{
+    const opts=init||{};
+    const headers=new Headers(opts.headers||(input instanceof Request?input.headers:undefined));
+    if(!headers.has('x-pitchcast-pin')) headers.set('x-pitchcast-pin',pin);
+    let target=input;
+    if(typeof input==='string'){
+      try{
+        const u=new URL(input, location.href);
+        if(u.origin===location.origin) target=u.pathname+u.search;
+      }catch{}
+    }
+    return nativeFetch(target,{...opts,headers});
+  };
+})();
+</script>
 <script src="/shared.js"></script>
 <script>
 /* PitchCast Pro — Phone spotter remote page, extracted from index.html.
@@ -812,7 +854,14 @@ async function openPairModal(){
   try{
     const r=await fetch('/api/network-info'); if(r.ok) info=await r.json();
   }catch{}
-  const url=info?.urls?.mobilePhoneRemote||`http://${location.hostname==='localhost'?'192.168.1.1':location.hostname}:3000/?mode=phone`;
+  let url=info?.urls?.mobilePhoneRemote||`http://${location.hostname==='localhost'?'192.168.1.1':location.hostname}:3000/?mode=phone`;
+  if(window.PITCHCAST_PIN){
+    try{
+      const parsed=new URL(url, location.href);
+      if(!parsed.searchParams.has('pin')) parsed.searchParams.set('pin', window.PITCHCAST_PIN);
+      url=parsed.href;
+    }catch{}
+  }
   const overlay=document.createElement('div');
   overlay.className='modal-backdrop';
   overlay.innerHTML=`<div class="modal">

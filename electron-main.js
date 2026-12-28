@@ -105,6 +105,46 @@ function requestQuit() {
   }
 }
 
+function checkForUpdatesFromMenu() {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5000);
+  fetch(`http://localhost:${PORT}/api/check-update?force=1`, { signal: ctrl.signal })
+    .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+    .then((info) => {
+      if (info.updateAvailable && info.releaseUrl) {
+        const notes = String(info.releaseNotes || '').trim().slice(0, 500);
+        const choice = dialog.showMessageBoxSync(mainWindow, {
+          type: 'info',
+          buttons: ['View Release / Download', 'Later'],
+          defaultId: 0,
+          cancelId: 1,
+          title: 'PitchCast Pro Update Available',
+          message: `Update available: v${info.latestVersion} (current v${info.currentVersion})`,
+          detail: notes || 'Open the release page to download the newest build.',
+        });
+        if (choice === 0) shell.openExternal(info.releaseUrl);
+      } else {
+        dialog.showMessageBoxSync(mainWindow, {
+          type: 'info',
+          buttons: ['OK'],
+          title: 'PitchCast Pro Updates',
+          message: info.offline
+            ? 'Could not check for updates (offline).'
+            : `You are up to date (v${info.currentVersion}).`,
+        });
+      }
+    })
+    .catch(() => {
+      dialog.showMessageBoxSync(mainWindow, {
+        type: 'warning',
+        buttons: ['OK'],
+        title: 'PitchCast Pro Updates',
+        message: 'Could not check for updates right now. Please try again later.',
+      });
+    })
+    .finally(() => clearTimeout(timer));
+}
+
 function buildMenu() {
   const template = [
     {
@@ -113,6 +153,7 @@ function buildMenu() {
         { label: 'Show Director', click: showMainWindow },
         { label: 'Launch OBS Studio', click: () => launchObs() },
         { label: 'Copy OBS Browser URL', click: () => clipboard.writeText(obsUrl()) },
+        { label: 'Check for Updates', click: checkForUpdatesFromMenu },
         { type: 'separator' },
         { role: 'reload' },
         { role: 'forceReload' },

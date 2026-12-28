@@ -2620,7 +2620,13 @@ function directorTemplate(){
   <header class="app-header">
     <div class="brand"><div class="brand-mark">P</div><div><div>PitchCast Pro</div><div class="brand-sub">Director deck</div></div></div>
     <span data-sync-badge="" class="sync-badge"></span>
+    <div class="pc-update-banner hidden" id="update-banner" role="status" aria-live="polite">
+      <span class="pc-update-text" id="update-banner-text"></span>
+      <button class="btn sm primary" id="update-view-btn">View Release / Download</button>
+      <button class="btn sm" id="update-dismiss-btn" title="Hide this update notice">Dismiss</button>
+    </div>
     <div class="header-spacer"></div>
+    <button class="btn sm" id="check-updates-btn" title="Check GitHub Releases for a newer PitchCast Pro version">↻ Check for updates</button>
     <button class="btn primary" id="open-pair">📱 Pair phone</button>
     <button class="btn" id="obs-open" target="_blank">🖥 Open OBS output</button>
     <button class="btn sm" id="btn-export-json" title="Download this match as a reusable template">💾 Export .json</button>
@@ -2768,6 +2774,18 @@ function directorTemplate(){
           <div class="dir-section">
             <h3>Broadcast graphics suite</h3>
             <div class="section-hint">Extra broadcast cards and wipes. Pick a team when needed, then trigger a graphic.</div>
+            <div style="margin:10px 0 2px">
+              <div class="tiny muted" style="margin-bottom:6px">Event language presets — one click fills all 8 event labels:</div>
+              <div class="row wrap" style="gap:6px">
+                ${Object.entries(PC.EVENT_LABEL_PRESETS).map(([key, preset]) => `<button type="button" class="btn sm ${key === 'en' ? 'active' : ''}" data-event-label-preset="${key}" title="${esc(preset.name)} event labels">${esc(preset.name)}</button>`).join('')}
+              </div>
+            </div>
+            <details class="dir-details" style="margin:8px 0 10px">
+              <summary>Edit event labels (Goal · Cards · Substitution · Half/Full Time · Offside · Kickoff)</summary>
+              <div class="grid2" style="margin-top:8px">
+                ${PC.EVENT_LABEL_KEYS.map(k => `<div class="field"><label>${esc(PC.EVENT_LABEL_PRESETS.en.labels[k])}</label><input data-event-label="${k}" value="" placeholder="${esc(PC.EVENT_LABEL_PRESETS.en.labels[k])}"></div>`).join('')}
+              </div>
+            </details>
             <div class="field"><label>Target side for card / offside</label><select id="bc-side"><option value="home">Home</option><option value="away">Away</option></select></div>
             <div class="row wrap" style="margin-top:10px">
               <button class="btn sm" data-broadcast-trigger="double-yellow">2nd Yellow → Red</button>
@@ -3069,6 +3087,13 @@ function directorTemplate(){
         <h2>Network info</h2>
         <div class="tiny muted" style="margin:-4px 0 8px">Share these links with devices on the same network.</div>
         <div id="network-info" class="tiny muted">Detecting LAN address…</div>
+        <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+          <label class="tiny" style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="pair-pin-enabled"> Require PIN</label>
+          <input id="pair-pin-input" type="text" inputmode="numeric" maxlength="6" placeholder="4–6 digits" class="mono" style="width:96px" disabled>
+          <button class="btn" id="pair-pin-generate" type="button" disabled>Generate</button>
+          <button class="btn primary" id="pair-pin-save" type="button">Save PIN</button>
+        </div>
+        <div id="pair-pin-status" class="tiny muted" style="margin-top:5px">Optional pairing PIN for LAN phones; localhost stays open.</div>
       </div>
       <div class="card side-card">
         <h2>URL modes</h2>
@@ -3302,6 +3327,10 @@ function renderDirector(){
   });
   const cornerEl=$('#skin-corner'); if(cornerEl && document.activeElement!==cornerEl) cornerEl.value=state.skin?.corner||'modern';
   const motionEl=$('#skin-motion'); if(motionEl && document.activeElement!==motionEl) motionEl.value=state.skin?.motion||'balanced';
+  const evLabels = currentEventLabels();
+  const evPreset = PC.eventLabelPresetKey(state.customVars);
+  $$('[data-event-label-preset]').forEach(b=>b.classList.toggle('active', b.dataset.eventLabelPreset===evPreset));
+  $$('[data-event-label]').forEach(el=>{ if(document.activeElement!==el) el.value=evLabels[el.dataset.eventLabel]||''; });
 }
 
 /* ============================================================
@@ -3415,9 +3444,50 @@ function renderEventLog(){
 }
 
 /* ============================================================
+   EVENT LABEL PRESETS (English / ਪੰਜਾਬੀ / हिन्दी)
+   ============================================================ */
+function currentEventLabels(){
+  return PC.eventLabelsFromState(state.customVars);
+}
+function eventLabelStatePatch(labels){
+  // customVars is accepted verbatim by server.js normalization and synced to
+  // every surface; mirror the three legacy customLabels keys used by overlays.
+  return {
+    customVars: { ...(state.customVars || {}), ...PC.eventLabelVarsPatch(PC.eventLabelPresetKey(state.customVars), labels) },
+    customLabels: {
+      ...(state.customLabels || {}),
+      goal: labels.goal,
+      card: labels.yellowCard,
+      sub: labels.substitution,
+    },
+  };
+}
+function applyEventLabelPreset(presetKey){
+  const preset = PC.EVENT_LABEL_PRESETS[presetKey];
+  if(!preset) return;
+  const labels = { ...preset.labels };
+  sync.update(eventLabelStatePatch(labels));
+  document.documentElement.lang = preset.lang;
+  document.body.dataset.broadcastLang = preset.lang;
+  $$('[data-event-label-preset]').forEach(b => b.classList.toggle('active', b.dataset.eventLabelPreset === presetKey));
+  $$('[data-event-label]').forEach(el => {
+    if(document.activeElement !== el) el.value = labels[el.dataset.eventLabel] || '';
+  });
+  toast(`Event labels set to ${preset.name}`);
+}
+function commitEventLabelField(el){
+  const key = el?.dataset?.eventLabel;
+  if(!key || !PC.EVENT_LABEL_KEYS.includes(key)) return;
+  const labels = currentEventLabels();
+  labels[key] = String(el.value || '').trim().slice(0, 60) || PC.EVENT_LABEL_PRESETS.en.labels[key];
+  sync.update(eventLabelStatePatch(labels));
+}
+
+/* ============================================================
    EVENT TRIGGERS
    ============================================================ */
 function triggerGoal(side,player={num:'',name:'Goal scorer'},assist=''){
+  const evLabels = currentEventLabels();
   const s = side === 'away' ? 'away' : 'home';
   const snapshot = captureEventSnapshot('goal', s);
   const patch = {};
@@ -3436,17 +3506,18 @@ function triggerGoal(side,player={num:'',name:'Goal scorer'},assist=''){
     };
   }
   // Score is operator-controlled only; the goal graphic never mutates it.
-  sync.trigger({type:'goal',overlay:'goal',side:s,player,assist,minute:minuteNow(), ...patch});
+  sync.trigger({type:'goal',overlay:'goal',side:s,player,assist,minute:minuteNow(),label:evLabels.goal,eventLabels:evLabels, ...patch});
   if(Object.keys(patch).length) sync.update(patch);
-  logMatchEvent('goal', s, player, assist ? `Assist: ${assist}` : `Goal · ${s==='home'?'Home':'Away'}`, snapshot);
+  logMatchEvent('goal', s, player, assist ? `Assist: ${assist}` : `${evLabels.goal} · ${s==='home'?'Home':'Away'}`, snapshot);
 }
 function triggerCard(side,type,player={num:'',name:'Player'},reason){
+  const evLabels = currentEventLabels();
   const s = side === 'away' ? 'away' : 'home';
   const why=reason||(type==='red'?'Sending off':'Caution');
   const secondYellow=/2nd\s*yellow|second\s*yellow/i.test(why);
   const logType = secondYellow ? 'doubleYellow' : (type === 'red' ? 'red' : 'yellow');
   const snapshot = captureEventSnapshot(logType, s);
-  sync.trigger({type:'card',overlay:'card',side:s,type,player,reason:why,secondYellow,minute:minuteNow()});
+  sync.trigger({type:'card',overlay:'card',side:s,type,player,reason:why,secondYellow,minute:minuteNow(),label:type==='red'?evLabels.redCard:evLabels.yellowCard,eventLabels:evLabels});
   const statsPatch = {stats:{[type==='red'?'redCards':'yellowCards']:{[s]:Number(state.stats?.[type==='red'?'redCards':'yellowCards']?.[s]||0)+1}}};
   if(type==='red' || secondYellow){
     statsPatch.redCards = { ...(state.redCards||{home:0,away:0}), [s]: Math.max(0, Number(state.redCards?.[s]||0) + 1) };
@@ -3466,16 +3537,18 @@ function triggerSubs(side,changes, autoSwap=state.autoUpdateLineup!==false){
     in:{num:ch.in?.num??ch.in?.number??'', name:ch.in?.name??String(ch.in??''), pos:ch.in?.pos||''}
   }));
   const roster = autoSwap ? substitutionPatch(side,clean) : {};
-  const payload={type:'substitution',overlay:'substitution',side:s,ins:clean.map(c=>c.in),outs:clean.map(c=>c.out),changes:clean,minute,...roster};
+  const evLabels = currentEventLabels();
+  const payload={type:'substitution',overlay:'substitution',side:s,ins:clean.map(c=>c.in),outs:clean.map(c=>c.out),changes:clean,minute,label:evLabels.substitution,eventLabels:evLabels,...roster};
   sync.trigger(payload);
   const detail = clean.map(c=>`${c.out?.name||'Out'} → ${c.in?.name||'In'}`).join(', ');
   logMatchEvent('sub', s, clean[0]?.in, detail || `${clean.length} change(s)`, snapshot);
 }
 function triggerOffside(side){
+  const evLabels = currentEventLabels();
   const s = side === 'away' ? 'away' : 'home';
   const snapshot = captureEventSnapshot('offside', s);
-  sync.trigger({type:'offside',overlay:'offside',side:s,duration:5000});
-  logMatchEvent('offside', s, null, 'Offside flag', snapshot);
+  sync.trigger({type:'offside',overlay:'offside',side:s,duration:5000,label:evLabels.offside,eventLabels:evLabels});
+  logMatchEvent('offside', s, null, `${evLabels.offside} flag`, snapshot);
 }
 function triggerVar(){ sync.trigger({type:'var',overlay:'var',text:'CHECK IN PROGRESS'}); }
 function triggerLowerThird(){ sync.trigger({type:'lowerThird',overlay:'lowerThird',tag:'MATCHDAY',title:'Live from the touchline',sub:'PitchCast Pro broadcast' }); }
@@ -3544,7 +3617,8 @@ function triggerBroadcastOverlay(kind){
   }
   if(kind==='penalties'){ showPenaltyBoard(); return; }
   if(kind==='matchday'){
-    sync.trigger({type:'matchday',overlay:'matchday',sub:bcVal('bc-competition')||'CHAMPIONS LEAGUE',venue:bcVal('bc-venue')||'STADIUM',kickoff:bcVal('bc-kickoff'),duration:8000});
+    const evLabels = currentEventLabels();
+    sync.trigger({type:'matchday',overlay:'matchday',sub:bcVal('bc-competition')||'CHAMPIONS LEAGUE',venue:bcVal('bc-venue')||'STADIUM',kickoff:bcVal('bc-kickoff'),label:evLabels.kickoff,halfTimeLabel:evLabels.halfTime,fullTimeLabel:evLabels.fullTime,eventLabels:evLabels,duration:8000});
     return;
   }
   if(kind==='referee'){
@@ -4000,7 +4074,14 @@ async function openPairModal(){
   try{
     const r=await fetch('/api/network-info'); if(r.ok) info=await r.json();
   }catch{}
-  const url=info?.urls?.mobilePhoneRemote||`http://${location.hostname==='localhost'?'192.168.1.1':location.hostname}:3000/?mode=phone`;
+  let url=info?.urls?.mobilePhoneRemote||`http://${location.hostname==='localhost'?'192.168.1.1':location.hostname}:3000/?mode=phone`;
+  if(info?.pinEnabled && info?.pin){
+    try{
+      const parsed=new URL(url, location.href);
+      if(!parsed.searchParams.has('pin')) parsed.searchParams.set('pin', info.pin);
+      url=parsed.href;
+    }catch{}
+  }
   const overlay=document.createElement('div');
   overlay.className='modal-backdrop';
   overlay.innerHTML=`<div class="modal">
@@ -4380,6 +4461,8 @@ function wireDirector(){
     toast('New match reset complete. Theme, logos, ticker, presets and standings kept.');
   });
 
+  $$('[data-event-label-preset]').forEach(b=>b.addEventListener('click',()=>applyEventLabelPreset(b.dataset.eventLabelPreset)));
+  $$('[data-event-label]').forEach(el=>el.addEventListener('change',()=>commitEventLabelField(el)));
   $$('[data-event]').forEach(b=>b.onclick=()=>handleEventName(b.dataset.event));
   $$('[data-broadcast-trigger]').forEach(b=>b.onclick=()=>triggerBroadcastOverlay(b.dataset.broadcastTrigger));
   $('#toggle-channel-bug')?.addEventListener('click',toggleChannelBug);
@@ -4992,13 +5075,115 @@ async function loadNetworkInfo(){
     el.innerHTML=`<div><b>LAN IP:</b> <span class="mono">${esc(info.lanIp)}</span></div>
       <div style="margin-top:6px"><b>Phone:</b><br><span class="mono">${esc(info.urls.mobilePhoneRemote)}</span></div>
       <div style="margin-top:6px"><b>OBS:</b><br><span class="mono">${esc(info.urls.obsBrowserSource)}</span></div>`;
+    const toggle=$('#pair-pin-enabled'), input=$('#pair-pin-input'), gen=$('#pair-pin-generate'), save=$('#pair-pin-save'), status=$('#pair-pin-status');
+    const setStatus=(msg)=>{ if(status) status.textContent=msg; };
+    if(toggle&&input&&gen&&save){
+      const syncControls=()=>{ input.disabled=!toggle.checked; gen.disabled=!toggle.checked; };
+      toggle.checked=!!info.pinEnabled;
+      input.value=info.pin||'';
+      syncControls();
+      setStatus(info.pinEnabled?'PIN enabled — LAN phones must scan the QR or open the PIN link.':'PIN disabled — LAN phones connect without a PIN.');
+      toggle.onchange=()=>{
+        if(toggle.checked&&!/^\d{4,6}$/.test(input.value.trim())) input.value=String(Math.floor(100000+Math.random()*900000));
+        syncControls();
+        setStatus(toggle.checked?'Enter or generate a 4–6 digit PIN, then click Save PIN.':'Uncheck to disable; click Save PIN to apply.');
+      };
+      gen.onclick=()=>{ input.value=String(Math.floor(100000+Math.random()*900000)); };
+      save.onclick=async()=>{
+        const pin=toggle.checked?input.value.trim():'';
+        if(toggle.checked&&!/^\d{4,6}$/.test(pin)){ setStatus('PIN must be 4–6 digits.'); return; }
+        save.disabled=true;
+        try{
+          const res=await fetch('/api/pairing-pin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin})});
+          const data=await res.json().catch(()=>null);
+          if(!res.ok||!data?.ok) throw new Error(data?.error||'Could not save PIN');
+          await loadNetworkInfo();
+          setStatus(data.pinEnabled?`PIN enabled: ${data.pin} — included in the phone QR.`:'PIN disabled.');
+          toast(data.pinEnabled?'Pairing PIN enabled':'Pairing PIN disabled');
+        }catch(err){
+          setStatus(err?.message||'Could not save PIN');
+        }finally{
+          save.disabled=false;
+        }
+      };
+    }
   }catch{
     el.textContent='Network info unavailable. Open from the server, not file://.';
   }
 }
 
+/* ============================================================
+   IN-APP UPDATE NOTIFICATIONS (GitHub Releases via /api/check-update)
+   ============================================================ */
+const UPDATE_DISMISS_KEY = 'pitchcast-dismissed-update-version';
+let updateInfo = null;
+let updateCheckBusy = false;
+
+function openUpdateRelease(url) {
+  const value = String(url || '');
+  if (!/^https?:\/\//i.test(value)) return;
+  if (window.pitchcastDesktop?.openExternal) {
+    try {
+      Promise.resolve(window.pitchcastDesktop.openExternal(value))
+        .catch(() => window.open(value, '_blank', 'noopener,noreferrer'));
+      return;
+    } catch {}
+  }
+  window.open(value, '_blank', 'noopener,noreferrer');
+}
+function renderUpdateBanner(info, forceShow = false) {
+  const banner = $('#update-banner'), text = $('#update-banner-text'), view = $('#update-view-btn');
+  if (!banner || !text) return;
+  const ver = String(info?.latestVersion || '').replace(/^v/i, '');
+  let dismissed = '';
+  try { dismissed = localStorage.getItem(UPDATE_DISMISS_KEY) || ''; } catch {}
+  const show = !!info?.updateAvailable && !!ver && (forceShow || dismissed !== ver);
+  banner.classList.toggle('hidden', !show);
+  if (show) {
+    text.textContent = `Update available: v${ver}`;
+    if (view) view.dataset.releaseUrl = info.releaseUrl || '';
+  }
+}
+async function checkForUpdates({ manual = false, force = false } = {}) {
+  if (updateCheckBusy && !manual) return null;
+  updateCheckBusy = true;
+  const btn = $('#check-updates-btn');
+  if (manual && btn) { btn.disabled = true; btn.textContent = '↻ Checking…'; }
+  try {
+    const res = await fetch(`/api/check-update${force ? '?force=1' : ''}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const info = await res.json();
+    updateInfo = info;
+    renderUpdateBanner(info, manual);
+    if (manual) {
+      if (info.updateAvailable) toast(`Update available: v${info.latestVersion}`);
+      else if (info.offline) toast('Update check unavailable (offline)');
+      else toast(`Up to date · v${info.currentVersion}`);
+    }
+    return info;
+  } catch {
+    if (manual) toast('Update check unavailable (offline)');
+    return null;
+  } finally {
+    updateCheckBusy = false;
+    if (manual && btn) { btn.disabled = false; btn.textContent = '↻ Check for updates'; }
+  }
+}
+function wireUpdateNotifications() {
+  $('#check-updates-btn')?.addEventListener('click', () => checkForUpdates({ manual: true, force: true }));
+  $('#update-view-btn')?.addEventListener('click', (e) => openUpdateRelease(e.currentTarget?.dataset?.releaseUrl || updateInfo?.releaseUrl));
+  $('#update-dismiss-btn')?.addEventListener('click', () => {
+    const ver = String(updateInfo?.latestVersion || '').replace(/^v/i, '');
+    try { if (ver) localStorage.setItem(UPDATE_DISMISS_KEY, ver); } catch {}
+    $('#update-banner')?.classList.add('hidden');
+  });
+  // Non-blocking startup check a few seconds after the Director Deck loads.
+  setTimeout(() => { checkForUpdates(); }, 4000);
+}
+
 /* Boot: Director Deck only. State, sync, clock loop and skin tokens come from public/shared.js. */
 document.getElementById('app').innerHTML = directorTemplate();
 wireDirector();
+wireUpdateNotifications();
 PC.hydrateForPage();
 PC.registerServiceWorker();

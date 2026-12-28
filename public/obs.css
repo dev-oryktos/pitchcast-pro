@@ -1,7 +1,7 @@
 /* PitchCast Pro — OBS / broadcast overlay styles (extracted from index.html). */
 /* ---------------- OBS / Broadcast stage ---------------- */
 html.is-obs,body.is-obs{
-  font-family:var(--skin-font,system-ui,-apple-system,sans-serif);
+  font-family:var(--skin-font,system-ui,-apple-system,sans-serif),'Noto Sans Gurmukhi','Noto Sans Devanagari',sans-serif;
   background:transparent !important;
   background-image:none !important;
   overflow:hidden !important;
@@ -2210,3 +2210,30 @@ body[data-skin="custom"] .replay-wipe::before{background:linear-gradient(115deg,
   object-fit:cover;object-position:top center;overflow:hidden;
 }
 .fc-mini-card .fc-mini-photo{width:100%;height:100%;display:block;object-fit:cover;object-position:center 15%;overflow:hidden}
+
+/* ---- Indic (Gurmukhi / Devanagari) matra-safe typography ----
+   Upper/lower vowel marks need more line-box room inside overflow:hidden shells,
+   and connected shirorekha / Gurmukhi matra runs must not be tracked apart. */
+.scorebug{line-height:1.32;padding:4px 0}
+.scorebug .sb-team{padding-top:16px;padding-bottom:18px}
+.scorebug .sb-name{line-height:1.32;padding:2px 0}
+.scorebug .sb-period{line-height:1.3}
+.ticker-overlay .strip-row{line-height:1.3;padding-top:3px;padding-bottom:3px;box-sizing:border-box}
+.ticker-overlay .strip-logo-fallback{line-height:1.3}
+.lt-body{padding-top:16px;padding-bottom:16px}
+.lt-body,.lt-title,.lt-sub,.var-title,.var-sub,.event-title,.event-sub,
+.goal-scorer,.card-player,.sub-row,.fc-sub-name,.sc-el-body{line-height:1.3}
+.lt-tag{padding-top:6px;padding-bottom:6px;box-sizing:border-box;line-height:1.3}
+.fc-mini-plate{padding-top:5px;padding-bottom:8px}
+.fc-mini-name{line-height:1.32;padding:2px 0;letter-spacing:0;font-kerning:normal;font-variant-ligatures:normal}
+:lang(pa),:lang(hi),
+body[data-broadcast-lang="pa"] :is(.sb-name,.sb-period,.lt-title,.lt-sub,.lt-tag,.event-title,.event-kicker,
+  .goal-word,.goal-scorer,.card-player,.sub-row,.fc-mini-name,.fc-sub-name,.strip-row,.strip-logo-fallback,
+  .var-title,.var-sub,.sc-el-body,.gg-el,.md-name,.md-comp,.md-venue,.offside-title,.standings-table th,
+  .standings-table td,.channel-wipe-sub,.pitch-side-label),
+body[data-broadcast-lang="hi"] :is(.sb-name,.sb-period,.lt-title,.lt-sub,.lt-tag,.event-title,.event-kicker,
+  .goal-word,.goal-scorer,.card-player,.sub-row,.fc-mini-name,.fc-sub-name,.strip-row,.strip-logo-fallback,
+  .var-title,.var-sub,.sc-el-body,.gg-el,.md-name,.md-comp,.md-venue,.offside-title,.standings-table th,
+  .standings-table td,.channel-wipe-sub,.pitch-side-label){
+  letter-spacing:0;font-kerning:normal;font-variant-ligatures:normal;
+}

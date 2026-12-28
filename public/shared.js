@@ -28,12 +28,53 @@
     try { return localStorage.getItem('pitchcast-device-label') || base; } catch { return base; }
   })();
 
+  const INDIC_FONTS = "'Noto Sans Gurmukhi','Noto Sans Devanagari'";
   const THEME_SKINS = {
-    pl: { label: 'Premier League', bg: '#37003c', fg: '#ffffff', accent: '#00ff85', accent2: '#e90052', scoreBg: '#f2f4f7', scoreFg: '#1a0b1f', metaBg: '#2a0030', sbShape: '18px', font: "'Avenir Next','Montserrat',system-ui,sans-serif" },
-    laliga: { label: 'LaLiga', bg: '#101f31', fg: '#ffffff', accent: '#ff4b44', accent2: '#ffd100', scoreBg: '#ff4b44', scoreFg: '#ffffff', metaBg: '#0c1824', sbShape: '6px', font: "'Trebuchet MS','Montserrat',system-ui,sans-serif" },
-    ucl: { label: 'Champions League', bg: '#061447', fg: '#ffffff', accent: '#45d2ff', accent2: '#d7ecff', scoreBg: '#0b2ea8', scoreFg: '#ffffff', metaBg: '#041038', sbShape: '28px', font: "Georgia,'Times New Roman',serif" },
-    custom: { label: 'Custom', bg: '#111827', fg: '#ffffff', accent: '#4cc9ff', accent2: '#ffcf5a', scoreBg: '#f2f4f7', scoreFg: '#111827', metaBg: '#111827', sbShape: '16px', font: 'system-ui,-apple-system,sans-serif' },
+    pl: { label: 'Premier League', bg: '#37003c', fg: '#ffffff', accent: '#00ff85', accent2: '#e90052', scoreBg: '#f2f4f7', scoreFg: '#1a0b1f', metaBg: '#2a0030', sbShape: '18px', font: `'Avenir Next','Montserrat',system-ui,${INDIC_FONTS},sans-serif` },
+    laliga: { label: 'LaLiga', bg: '#101f31', fg: '#ffffff', accent: '#ff4b44', accent2: '#ffd100', scoreBg: '#ff4b44', scoreFg: '#ffffff', metaBg: '#0c1824', sbShape: '6px', font: `'Trebuchet MS','Montserrat',system-ui,${INDIC_FONTS},sans-serif` },
+    ucl: { label: 'Champions League', bg: '#061447', fg: '#ffffff', accent: '#45d2ff', accent2: '#d7ecff', scoreBg: '#0b2ea8', scoreFg: '#ffffff', metaBg: '#041038', sbShape: '28px', font: `Georgia,'Times New Roman',${INDIC_FONTS},serif` },
+    custom: { label: 'Custom', bg: '#111827', fg: '#ffffff', accent: '#4cc9ff', accent2: '#ffcf5a', scoreBg: '#f2f4f7', scoreFg: '#111827', metaBg: '#111827', sbShape: '16px', font: `system-ui,-apple-system,${INDIC_FONTS},sans-serif` },
   };
+
+  /* One-click broadcast event language presets (stored in customVars so every
+   * surface — Director, OBS and phone — receives them via normal state sync). */
+  const EVENT_LABEL_VAR_PREFIX = 'eventLabel_';
+  const EVENT_LABEL_KEYS = ['goal', 'yellowCard', 'redCard', 'substitution', 'halfTime', 'fullTime', 'offside', 'kickoff'];
+  const EVENT_LABEL_PRESETS = {
+    en: {
+      name: 'English', lang: 'en',
+      labels: { goal: 'Goal', yellowCard: 'Yellow Card', redCard: 'Red Card', substitution: 'Substitution', halfTime: 'Half Time', fullTime: 'Full Time', offside: 'Offside', kickoff: 'Kickoff' },
+    },
+    pa: {
+      name: 'ਪੰਜਾਬੀ (Punjabi)', lang: 'pa',
+      labels: { goal: 'ਗੋਲ', yellowCard: 'ਪੀਲਾ ਕਾਰਡ', redCard: 'ਲਾਲ ਕਾਰਡ', substitution: 'ਤਬਦੀਲੀ', halfTime: 'ਅੱਧਾ ਸਮਾਂ', fullTime: 'ਪੂਰਾ ਸਮਾਂ', offside: 'ਆਫ਼ਸਾਈਡ', kickoff: 'ਕਿੱਕ-ਆਫ਼' },
+    },
+    hi: {
+      name: 'हिन्दी (Hindi)', lang: 'hi',
+      labels: { goal: 'गोल', yellowCard: 'पीला कार्ड', redCard: 'लाल कार्ड', substitution: 'बदलाव', halfTime: 'अर्धविराम', fullTime: 'पूर्ण समय', offside: 'ऑफ़साइड', kickoff: 'किकऑफ़' },
+    },
+  };
+  function eventLabelPresetKey(vars) {
+    const k = String(vars?.[EVENT_LABEL_VAR_PREFIX + 'lang'] || 'en');
+    return hasOwn(EVENT_LABEL_PRESETS, k) ? k : 'en';
+  }
+  function eventLabelsFromState(vars) {
+    const preset = EVENT_LABEL_PRESETS[eventLabelPresetKey(vars)];
+    const out = { ...preset.labels };
+    for (const key of EVENT_LABEL_KEYS) {
+      const v = vars?.[EVENT_LABEL_VAR_PREFIX + key];
+      if (typeof v === 'string' && v.trim()) out[key] = v.trim().slice(0, 60);
+    }
+    return out;
+  }
+  function eventLabelVarsPatch(presetKey, overrides = {}) {
+    const preset = EVENT_LABEL_PRESETS[presetKey] || EVENT_LABEL_PRESETS.en;
+    const patch = { [EVENT_LABEL_VAR_PREFIX + 'lang']: preset.lang };
+    for (const key of EVENT_LABEL_KEYS) {
+      patch[EVENT_LABEL_VAR_PREFIX + key] = String(overrides[key] ?? preset.labels[key] ?? '').trim().slice(0, 60);
+    }
+    return patch;
+  }
 
   const SC_TYPES = ['heading', 'text', 'score', 'image', 'shape', 'ticker', 'rect', 'title', 'badge', 'logo', 'line'];
   const SC_ANIMS = ['none', 'fade', 'slide-up', 'slide-left', 'slide-right', 'slide-down', 'pop', 'zoom', 'flip'];
@@ -275,6 +316,9 @@
     const prevSkin = document.body.dataset.skin;
     const nextSkin = theme;
     document.body.dataset.skin = nextSkin;
+    const labelLang = EVENT_LABEL_PRESETS[eventLabelPresetKey(state.customVars)]?.lang || 'en';
+    if (document.documentElement.lang !== labelLang) document.documentElement.lang = labelLang;
+    if (document.body.dataset.broadcastLang !== labelLang) document.body.dataset.broadcastLang = labelLang;
     const root = document.documentElement;
     root.style.setProperty('--skin-bg', custom.bg || t.bg);
     root.style.setProperty('--skin-fg', custom.fg || t.fg);
@@ -673,6 +717,8 @@
   const PC = {
     SEARCH, IS_OBS, IS_PHONE, IS_FILE, MODE, DEVICE_ID, DEVICE_LABEL, STORAGE_KEY,
     THEME_SKINS, SC_TYPES, SC_ANIMS, SC_ANCHORS, SLOT_OVERRIDE_KEYS, PERSISTENT_KEYS,
+    EVENT_LABEL_VAR_PREFIX, EVENT_LABEL_KEYS, EVENT_LABEL_PRESETS,
+    eventLabelPresetKey, eventLabelsFromState, eventLabelVarsPatch,
     isObj, hasOwn, clamp, scNum, deepMerge, $, $$, esc, fmtClock, makeSceneId, toast,
     defaultState,
     get state() { return state; },

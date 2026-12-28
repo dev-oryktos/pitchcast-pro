@@ -39,17 +39,25 @@ jobs:
       - name: Syntax check (fast gate)
         run: node --check server.js public/shared.js public/director.js public/obs.js public/studio.js
 
+      - name: Smoke test (HTTP routes)
+        run: node scripts/smoke-test.js
+
       - name: Build
         run: npm run ${{ matrix.build_script }} -- --publish never
 
-      - name: Upload release assets
+      - name: Publish GitHub Release (latest) with OS artifacts
         uses: softprops/action-gh-release@v2
         with:
+          draft: false
+          prerelease: false
+          make_latest: true
+          generate_release_notes: true
+          fail_on_unmatched_files: false
           files: |
             dist/*.AppImage
             dist/*.deb
             dist/*.exe
             dist/*.dmg
-            dist/*.yml
+            dist/latest*.yml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
