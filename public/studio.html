@@ -60,8 +60,6 @@
         <span class="fg-tb-sep"></span>
         <button type="button" class="fg-btn fg-zoom-top" id="sc-zoom-top" title="Fit canvas to viewport">Fit 100%</button>
         <span class="fg-tb-sep"></span>
-        <button type="button" class="fg-btn" id="sc-export" title="Export this scene as JSON">Export .json</button>
-        <label class="fg-btn fg-import-label" title="Import a scene JSON">Import .json<input type="file" id="sc-import-file" accept=".json,application/json"></label>
         <button type="button" class="fg-btn fg-btn-primary" id="sc-save" title="Save scene locally to the server">Save Scene</button>
         <button type="button" class="fg-btn fg-btn-live" id="sc-show" title="Publish current scene to OBS">Show on OBS</button>
         <button type="button" class="fg-btn" id="sc-hide" title="Clear live custom scene from OBS">Hide Live</button>
@@ -100,6 +98,10 @@
             <div class="fg-adv-note" id="sc-pack-status"></div>
             <div class="fg-adv-note" id="cms-template-status"></div>
           </details>
+          <div class="fg-side-foot-actions">
+            <button type="button" class="fg-btn" id="sc-export" title="Export this scene as JSON">Export .json</button>
+            <label class="fg-btn fg-import-label" title="Import a scene JSON">Import .json<input type="file" id="sc-import-file" accept=".json,application/json"></label>
+          </div>
         </div>
       </aside>
 

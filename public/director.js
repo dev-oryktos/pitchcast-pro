@@ -2864,6 +2864,27 @@ function directorTemplate(){
           </div>
         </section>
         <section class="tab-pane" data-pane="lineups">
+          <div class="dir-toolbar-box" style="margin-bottom:12px">
+            <div class="row" style="justify-content:space-between;align-items:center">
+              <div>
+                <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Team Preset Library</strong>
+                <div class="tiny muted">Save a full squad (names, kit, crest, manager, formation) and load it into Home or Away in one click.</div>
+              </div>
+              <div class="row" style="gap:6px">
+                <input id="team-preset-new-name" placeholder="New preset name" style="width:150px">
+                <button class="btn sm primary" id="team-preset-save">💾 Save Team</button>
+              </div>
+            </div>
+            <div class="row" style="gap:6px;margin-top:8px">
+              <span class="tiny muted">Load into:</span>
+              <select id="team-preset-select" style="width:190px"><option value="">Select a saved team…</option></select>
+              <button class="btn sm" data-load-team-preset="home">Home XI</button>
+              <button class="btn sm" data-load-team-preset="away">Away XI</button>
+              <button class="btn sm bad" id="team-preset-delete" title="Delete the selected preset">🗑</button>
+              <span class="tiny muted" id="team-preset-status">Presets are stored on this browser.</span>
+            </div>
+            <div id="team-preset-list" class="team-preset-list"></div>
+          </div>
           <div class="grid2">
             <div class="field"><label>Home formation</label><select id="formation-home">${formationOptions()}</select></div>
             <div class="field"><label>Away formation</label><select id="formation-away">${formationOptions()}</select></div>
@@ -2933,6 +2954,18 @@ function directorTemplate(){
           <div class="tiny muted" style="margin-top:4px">When enabled, logging a Goal automatically adds +1 Shot and +1 Shot on Target for that team (Undo Last reverses it).</div>
           <div class="sep"></div>
           <button class="btn" id="toggle-stats">Show HT / FT stats card</button>
+          <div class="sep"></div>
+          <div class="dir-toolbar-box">
+            <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Full-Time Match Report</strong>
+            <div class="tiny muted" style="margin:4px 0 10px">Generate a ready-to-share summary from the score, event log and stats snapshot.</div>
+            <div class="row wrap" style="gap:6px">
+              <button class="btn sm primary" id="report-open-btn">📄 Open Match Report</button>
+              <button class="btn sm" id="report-copy-txt" title="Copy the TXT summary to the clipboard">📋 Copy TXT</button>
+              <button class="btn sm" id="report-download-txt" title="Download the TXT summary">⬇ .txt</button>
+              <button class="btn sm" id="report-download-json" title="Download the full match event log + stats snapshot">⬇ .json</button>
+              <button class="btn sm" id="report-download-png" title="Download a 1200×675 summary graphic">🖼 .png</button>
+            </div>
+          </div>
         </section>
         <section class="tab-pane" data-pane="assets">
           <h3>Upload assets</h3>
@@ -3081,12 +3114,16 @@ function directorTemplate(){
           <button class="btn bad clear-all-btn" id="clear-side">Clear graphics</button>
         </div>
         <div class="tiny muted" style="margin-top:10px">Use Home/Away XI to show that team's pitch card/lineup on OBS.</div>
-        <div class="hotkey-legend"><strong>Hotkeys</strong><br>Space: Clock · G: Goal · Y/R: Card · O: Offside · W: Wipe · C: Clear · 1/2/3: Home/Away/Both XI<br><span class="tiny muted">Shift+Key = Away (G/Y/R/O)</span></div>
+        <div class="hotkey-legend"><strong>Hotkeys</strong> <button type="button" class="btn sm" id="hotkeys-manage-btn" style="padding:2px 6px;font-size:10px">⌨ Customize</button><br><span id="hotkey-legend-text">Space: Clock · G: Goal · Y/R: Card · O: Offside · W: Wipe · C: Clear · 1/2/3: Home/Away/Both XI</span><br><span class="tiny muted">Shift+Key = Away (G/Y/R/O)</span></div>
       </div>
       <div class="card side-card">
         <h2>Network info</h2>
         <div class="tiny muted" style="margin:-4px 0 8px">Share these links with devices on the same network.</div>
-        <div id="network-info" class="tiny muted">Detecting LAN address…</div>
+        <div id="network-info" class="tiny muted">
+          <div><b>LAN IP:</b> <span class="mono">Detecting LAN address…</span></div>
+          <div class="net-url-row"><div><b>Phone:</b><br><span class="mono">…</span></div><button type="button" class="net-copy-btn" data-copy-network="phone" title="Copy Phone URL">📋 Copy</button></div>
+          <div class="net-url-row"><div><b>OBS:</b><br><span class="mono">…</span></div><button type="button" class="net-copy-btn" data-copy-network="obs" title="Copy OBS URL">📋 Copy</button></div>
+        </div>
         <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
           <label class="tiny" style="display:flex;align-items:center;gap:5px"><input type="checkbox" id="pair-pin-enabled"> Require PIN</label>
           <input id="pair-pin-input" type="text" inputmode="numeric" maxlength="6" placeholder="4–6 digits" class="mono" style="width:96px" disabled>
@@ -4301,35 +4338,40 @@ function wireDirector(){
     }
   }, true);
 
-  /* ===== P2: Director Hotkeys (only in Director mode) ===== */
+  /* ===== P2: Director Hotkeys (only in Director mode, customizable) ===== */
   const HOTKEY_GUARD = 'input, textarea, select, [contenteditable="true"]';
   document.addEventListener('keydown', e => {
     // Never intercept keystrokes while typing (e.g. "2" in a jersey # field
     // used to be swallowed by case '2' → setLineupView('away'), turning "20" into "0").
-    if (e.isComposing || e.target?.closest?.(HOTKEY_GUARD)) return;
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target?.closest?.(HOTKEY_GUARD) || e.target?.closest?.('.hotkeys-modal')) return;
+    const prefs = loadHotkeyPrefs();
+    if (!prefs.enabled) return;
     const side = e.shiftKey ? 'away' : ($('#bc-side')?.value === 'away' ? 'away' : 'home');
-    const k = String(e.key || '').toLowerCase();
-    if(k === ' '){
-      e.preventDefault();
-      if(state.clockRunning){
-        const elapsed = state.clockStartedAt ? Math.floor((Date.now() - Number(state.clockStartedAt)) / 1000) : 0;
-        const base = (Number(state.clockBaseSec ?? state.clockBaseSeconds) || 0) + elapsed;
-        sync.update({ clockRunning:false, clockStartedAt:null, clockBaseSec:base, clockBaseSeconds:base, clockSec:base, clockSeconds:base });
-      } else {
-        sync.update({ clockRunning:true, clockStartedAt:Date.now(), clockBaseSec:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0, clockBaseSeconds:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0 });
-      }
-      return;
-    }
-    switch(k){
-      case 'g': e.preventDefault(); openRosterEventModal('goal', side); break; // Shift+G = Away
-      case 'y': e.preventDefault(); openRosterEventModal('card', side, 'yellow'); break; // Shift+Y = Away
-      case 'r': e.preventDefault(); openRosterEventModal('card', side, 'red'); break; // Shift+R = Away
-      case 'o': e.preventDefault(); triggerOffside(side); break; // Shift+O = Away
-      case 'w': e.preventDefault(); sync.trigger({type:'replay',overlay:'replay',label: state.channelName || 'LIVE', duration:1400}); break;
-      case 'c': e.preventDefault(); wipeAndClearOverlays(); break;
-      case '1': e.preventDefault(); setLineupView('home'); break;
-      case '2': e.preventDefault(); setLineupView('away'); break;
-      case '3': e.preventDefault(); setLineupView('both'); break;
+    const k = normalizeHotkeyKey(e.key);
+    if (!k) return;
+    const action = Object.entries(prefs.bindings).find(([id, key]) => key === k && hotkeyEnabled(prefs, id))?.[0];
+    if (!action) return;
+    e.preventDefault();
+    switch(action){
+      case 'clock':
+        if(state.clockRunning){
+          const elapsed = state.clockStartedAt ? Math.floor((Date.now() - Number(state.clockStartedAt)) / 1000) : 0;
+          const base = (Number(state.clockBaseSec ?? state.clockBaseSeconds) || 0) + elapsed;
+          sync.update({ clockRunning:false, clockStartedAt:null, clockBaseSec:base, clockBaseSeconds:base, clockSec:base, clockSeconds:base });
+        } else {
+          sync.update({ clockRunning:true, clockStartedAt:Date.now(), clockBaseSec:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0, clockBaseSeconds:Number(state.clockSec ?? state.clockSeconds ?? 0) || 0 });
+        }
+        break;
+      case 'goal': openRosterEventModal('goal', side); break; // Shift+key = Away
+      case 'yellow': openRosterEventModal('card', side, 'yellow'); break;
+      case 'red': openRosterEventModal('card', side, 'red'); break;
+      case 'offside': triggerOffside(side); break;
+      case 'wipe': sync.trigger({type:'replay',overlay:'replay',label: state.channelName || 'LIVE', duration:1400}); break;
+      case 'clear': wipeAndClearOverlays(); break;
+      case 'lineupHome': setLineupView('home'); break;
+      case 'lineupAway': setLineupView('away'); break;
+      case 'lineupBoth': setLineupView('both'); break;
     }
   });
 
@@ -4347,6 +4389,9 @@ function wireDirector(){
   const setPreviewVisible = (show) => {
     if(!preBackdrop) return;
     preBackdrop.classList.toggle('show', !!show);
+    // The Live Preview Monitor already renders the scorebug; hide the redundant
+    // top scorebug bar whenever the monitor is visible (~210px reclaimed).
+    $('#director-preview')?.classList.toggle('hidden-by-preview', !!show);
     if(preToggle) preToggle.checked = !!show;
     if(preBtn) preBtn.textContent = show ? 'Hide Preview' : 'Show Preview';
     if(show) updateMiniPreviewScale();
@@ -4363,6 +4408,21 @@ function wireDirector(){
   const obsBtn=$('#obs-open'); if(obsBtn) obsBtn.onclick=()=>window.open('/?obs=1','pitchcast-obs');
   $('#launch-obs-btn')?.addEventListener('click',launchObsFromUi);
   $('#copy-obs-url-btn')?.addEventListener('click',copyObsUrlFromUi);
+  $('#network-info')?.addEventListener('click',e=>{
+    const btn=e.target?.closest?.('[data-copy-network]'); if(!btn) return;
+    const which=btn.dataset.copyNetwork, url=networkUrls[which];
+    if(!url){ toast('Network URL is still loading.'); return; }
+    copyTextToClipboard(url).then(ok=>{
+      if(ok){
+        const orig=btn.textContent;
+        btn.textContent='✓ Copied'; btn.classList.add('copied');
+        setTimeout(()=>{ btn.textContent=orig; btn.classList.remove('copied'); }, 1600);
+        toast(`${which==='phone'?'Phone':'OBS'} URL copied`);
+      } else toast('Could not copy URL — select it manually.');
+    });
+  });
+  $('#hotkeys-manage-btn')?.addEventListener('click',openHotkeysModal);
+  updateHotkeyLegend();
   refreshServerStatus();
   setInterval(refreshServerStatus, 5000);
 
@@ -4488,6 +4548,8 @@ function wireDirector(){
   $('#event-log-clear-btn')?.addEventListener('click',clearEventLog);
   $('#btn-export-json')?.addEventListener('click',exportMatchJson);
   $('#btn-import-json')?.addEventListener('click',()=>$('#import-json-file')?.click());
+  wireTeamPresets();
+  wireMatchReport();
   $('#import-json-file')?.addEventListener('change',e=>{ importMatchJson(e.target.files?.[0]); e.target.value=''; });
   $('#player-photo-file')?.addEventListener('change',e=>{
     const file=e.target.files?.[0];
@@ -4725,8 +4787,8 @@ function wireLineupBuilder() {
   const nodesHost = $('#lb-nodes');
   if (!pitch || !nodesHost) return;
 
-  $('#lb-side-home')?.addEventListener('click', () => { lbActiveSide = 'home'; renderLineupBuilder(); });
-  $('#lb-side-away')?.addEventListener('click', () => { lbActiveSide = 'away'; renderLineupBuilder(); });
+  $('#lb-side-home')?.addEventListener('click', () => { lbActiveSide = 'home'; renderLineupBuilder(); renderTeamPresetList(); });
+  $('#lb-side-away')?.addEventListener('click', () => { lbActiveSide = 'away'; renderLineupBuilder(); renderTeamPresetList(); });
 
   $('#lb-show-grid')?.addEventListener('change', (e) => {
     pitch.classList.toggle('show-grid', e.target.checked);
@@ -4974,10 +5036,19 @@ function triggerCustomOverlay(preset){
 function triggerCustomOverlayById(id){
   triggerCustomOverlay(customOverlays().find(p=>p.id===id));
 }
+function warnLargeUploadFile(file){
+  const limit = 2 * 1024 * 1024;
+  if(!file || file.size <= limit) return true;
+  const mb = (file.size / (1024 * 1024)).toFixed(1);
+  const msg = `⚠️ "${file.name}" is ${mb} MB (>2 MB). Large images slow OBS overlays on older laptops — resize to ≤1000px or save as compressed JPEG/PNG first.`;
+  toast(msg);
+  return confirm(`${msg}\n\nUpload anyway?`);
+}
 async function uploadSelectedAsset(){
   const fileInput=$('#asset-file'), status=$('#asset-upload-status');
   const file=fileInput?.files?.[0];
   if(!file){ if(status) status.textContent='Choose a file first, then upload.'; return; }
+  if(!warnLargeUploadFile(file)){ if(status) status.textContent='Upload cancelled — compress or resize the file and try again.'; return; }
   const target=$('#asset-assign-target')?.value||'none';
   if(status) status.textContent=`Uploading ${file.name}…`;
   try{
@@ -5032,6 +5103,7 @@ function readFileAsDataUrl(file){
 let pendingPlayerPhotoTarget=null;
 async function applyPlayerPhotoUpload(file,target){
   if(!file||!target) return;
+  if(!warnLargeUploadFile(file)){ toast('Upload cancelled — use a smaller JPEG/PNG (≤2 MB) for smooth OBS playback.'); return; }
   let url='';
   try{
     const fd=new FormData(); fd.append('file',file);
@@ -5067,14 +5139,19 @@ async function refreshAssetUrls(){
     renderAssetLibrary();
   }catch{}
 }
+let networkUrls = { phone: '', obs: '' };
 async function loadNetworkInfo(){
   const el=$('#network-info'); if(!el) return;
   try{
     const r=await fetch('/api/network-info'); if(!r.ok) throw new Error('bad response');
     const info=await r.json();
+    networkUrls = {
+      phone: String(info?.urls?.mobilePhoneRemote || ''),
+      obs: String(info?.urls?.obsBrowserSource || ''),
+    };
     el.innerHTML=`<div><b>LAN IP:</b> <span class="mono">${esc(info.lanIp)}</span></div>
-      <div style="margin-top:6px"><b>Phone:</b><br><span class="mono">${esc(info.urls.mobilePhoneRemote)}</span></div>
-      <div style="margin-top:6px"><b>OBS:</b><br><span class="mono">${esc(info.urls.obsBrowserSource)}</span></div>`;
+      <div class="net-url-row"><div><b>Phone:</b><br><span class="mono">${esc(networkUrls.phone)}</span></div><button type="button" class="net-copy-btn" data-copy-network="phone" title="Copy Phone URL">📋 Copy</button></div>
+      <div class="net-url-row"><div><b>OBS:</b><br><span class="mono">${esc(networkUrls.obs)}</span></div><button type="button" class="net-copy-btn" data-copy-network="obs" title="Copy OBS URL">📋 Copy</button></div>`;
     const toggle=$('#pair-pin-enabled'), input=$('#pair-pin-input'), gen=$('#pair-pin-generate'), save=$('#pair-pin-save'), status=$('#pair-pin-status');
     const setStatus=(msg)=>{ if(status) status.textContent=msg; };
     if(toggle&&input&&gen&&save){
@@ -5179,6 +5256,506 @@ function wireUpdateNotifications() {
   });
   // Non-blocking startup check a few seconds after the Director Deck loads.
   setTimeout(() => { checkForUpdates(); }, 4000);
+}
+
+/* ============================================================
+   v1.6.0 — COPY HELPER, TEAM PRESETS, MATCH REPORT, HOTKEYS
+   ============================================================ */
+async function copyTextToClipboard(text){
+  const value=String(text||'');
+  if(!value) return false;
+  try{ if(window.pitchcastDesktop?.copyText){ await window.pitchcastDesktop.copyText(value); return true; } }catch{}
+  try{ if(navigator.clipboard?.writeText){ await navigator.clipboard.writeText(value); return true; } }catch{}
+  try{
+    const ta=document.createElement('textarea');
+    ta.value=value; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    const ok=document.execCommand('copy'); ta.remove();
+    return !!ok;
+  }catch{ return false; }
+}
+function downloadBlobFile(filename, blob){
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 1000);
+}
+function downloadTextFile(filename, text, mime='text/plain;charset=utf-8'){
+  downloadBlobFile(filename, new Blob([text], {type:mime}));
+}
+function safeHexColor(value, fallback='#1e40af'){
+  const v=String(value||'').trim();
+  return /^#[0-9a-f]{3,8}$/i.test(v)?v:fallback;
+}
+
+/* ---- Team & Match Preset Library (localStorage) ---- */
+const TEAM_PRESET_KEY = 'pitchcast-team-presets-v1';
+let teamPresets = [];
+function loadTeamPresets(){
+  try{
+    const raw=localStorage.getItem(TEAM_PRESET_KEY);
+    const parsed=raw?JSON.parse(raw):[];
+    teamPresets=Array.isArray(parsed)?parsed.filter(p=>p&&typeof p==='object'&&p.name):[];
+  }catch{ teamPresets=[]; }
+  return teamPresets;
+}
+function persistTeamPresets(list){
+  teamPresets=Array.isArray(list)?list:[];
+  try{ localStorage.setItem(TEAM_PRESET_KEY, JSON.stringify(teamPresets)); return true; }
+  catch{ toast('Could not save team presets — browser storage is full or blocked.'); return false; }
+}
+function captureTeamPreset(name, side){
+  const s=side==='away'?'away':'home';
+  const k=kit(s), logo=String(state.logos?.[s]||state[s]?.logoUrl||'');
+  return {
+    id:'tp_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),
+    name:String(name||'').trim(),
+    shortName:abbrev(s),
+    logoUrl:logo,
+    badge:logo,
+    primaryColor:safeHexColor(k.primary, '#1e40af'),
+    secondaryColor:safeHexColor(k.secondary, '#ffffff'),
+    manager:managerName(s),
+    formation:formationFor(s),
+    xi:roster(s).map(p=>({...p})),
+    bench:benchRoster(s).map(p=>({...p})),
+    savedAt:new Date().toISOString(),
+  };
+}
+function applyTeamPreset(id, side){
+  const p=teamPresets.find(x=>x.id===id);
+  if(!p) return;
+  const s=side==='away'?'away':'home';
+  const label=s==='home'?'Home':'Away';
+  if(!confirm(`Load "${p.name}" into ${label}?\n\nThis overwrites the current ${label} team name, kit, badge, manager, formation, XI and bench.`)) return;
+  const patch=rosterPatch(s, (Array.isArray(p.xi)?p.xi:[]).map(x=>({...x})), (Array.isArray(p.bench)?p.bench:[]).map(x=>({...x})));
+  patch.teamNames={[s]:String(p.name||label)};
+  patch.abbreviations={[s]:String(p.shortName||'').toUpperCase().slice(0,3)};
+  patch.logos={[s]:String(p.logoUrl||p.badge||'')};
+  patch.kitColors={[s]:{primary:safeHexColor(p.primaryColor), secondary:safeHexColor(p.secondaryColor,'#ffffff')}};
+  patch.manager={[s]:String(p.manager||'')};
+  patch.formation={[s]:String(p.formation||'4-3-3')};
+  patch.lineupFormation={[s]:String(p.formation||'4-3-3')};
+  patch[s]={...(patch[s]||{}),
+    name:String(p.name||label),
+    abbr:String(p.shortName||'').toUpperCase().slice(0,3),
+    logoUrl:String(p.logoUrl||p.badge||''),
+    primaryColor:safeHexColor(p.primaryColor),
+    secondaryColor:safeHexColor(p.secondaryColor,'#ffffff'),
+    manager:String(p.manager||''),
+    formation:String(p.formation||'4-3-3'),
+  };
+  sync.update(patch);
+  toast(`${p.name} loaded into ${label}`);
+}
+function renderTeamPresetList(){
+  const presets=loadTeamPresets();
+  const sel=$('#team-preset-select');
+  if(sel){
+    const prev=sel.value;
+    sel.innerHTML='<option value="">Select a saved team…</option>'+presets.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+    if(presets.some(p=>p.id===prev)) sel.value=prev;
+  }
+  const status=$('#team-preset-status');
+  if(status) status.textContent=`Saving ${lbActiveSide==='away'?'Away':'Home'} team · stored on this browser.`;
+  const list=$('#team-preset-list'); if(!list) return;
+  if(!presets.length){
+    list.innerHTML='<div class="tiny muted">No team presets yet — name the active team above and click Save Team.</div>';
+    return;
+  }
+  list.innerHTML=presets.map(p=>{
+    const c1=safeHexColor(p.primaryColor), c2=safeHexColor(p.secondaryColor,'#ffffff');
+    return `<div class="team-preset-row">
+      <span class="team-preset-swatch" style="background:linear-gradient(135deg,${c1} 50%,${c2} 50%)"></span>
+      <div class="team-preset-info"><strong>${esc(p.name)}</strong><small>${esc(p.shortName||'')} · ${esc(p.formation||'4-3-3')} · ${(p.xi||[]).length} XI / ${(p.bench||[]).length} bench${p.manager?` · ${esc(p.manager)}`:''}</small></div>
+      <button type="button" class="btn sm" data-preset-load="home" data-preset-id="${esc(p.id)}" title="Load into Home">→ Home</button>
+      <button type="button" class="btn sm" data-preset-load="away" data-preset-id="${esc(p.id)}" title="Load into Away">→ Away</button>
+      <button type="button" class="btn sm bad" data-preset-del="${esc(p.id)}" title="Delete preset">🗑</button>
+    </div>`;
+  }).join('');
+}
+function wireTeamPresets(){
+  renderTeamPresetList();
+  $('#team-preset-save')?.addEventListener('click',()=>{
+    const input=$('#team-preset-new-name'), sel=$('#team-preset-select');
+    const selected=teamPresets.find(p=>p.id===sel?.value);
+    let name=String(input?.value||'').trim() || (selected?.name||'');
+    if(!name){ toast('Enter a preset name first.'); input?.focus(); return; }
+    const preset=captureTeamPreset(name, lbActiveSide);
+    const idx=teamPresets.findIndex(p=>p.name.toLowerCase()===name.toLowerCase());
+    if(idx>=0){
+      if(!confirm(`Overwrite saved team preset "${teamPresets[idx].name}"?`)) return;
+      preset.id=teamPresets[idx].id;
+      teamPresets[idx]=preset;
+    } else teamPresets.push(preset);
+    if(persistTeamPresets(teamPresets)){
+      if(input) input.value='';
+      renderTeamPresetList();
+      if(sel) sel.value=preset.id;
+      toast(`Saved ${preset.name} (${lbActiveSide==='away'?'Away':'Home'})`);
+    }
+  });
+  $('#team-preset-delete')?.addEventListener('click',()=>{
+    const id=$('#team-preset-select')?.value;
+    if(!id) return;
+    const p=teamPresets.find(x=>x.id===id);
+    if(!p || !confirm(`Delete team preset "${p.name}"?`)) return;
+    persistTeamPresets(teamPresets.filter(x=>x.id!==id));
+    renderTeamPresetList();
+    toast(`Deleted ${p.name}`);
+  });
+  $$('[data-load-team-preset]').forEach(btn=>btn.addEventListener('click',()=>{
+    const id=$('#team-preset-select')?.value || teamPresets[0]?.id;
+    if(!id){ toast('Save or select a team preset first.'); return; }
+    applyTeamPreset(id, btn.dataset.loadTeamPreset);
+  }));
+  $('#team-preset-list')?.addEventListener('click',e=>{
+    const load=e.target?.closest?.('[data-preset-load]');
+    if(load){ applyTeamPreset(load.dataset.presetId, load.dataset.presetLoad); return; }
+    const del=e.target?.closest?.('[data-preset-del]');
+    if(del){
+      const p=teamPresets.find(x=>x.id===del.dataset.presetDel);
+      if(!p || !confirm(`Delete team preset "${p.name}"?`)) return;
+      persistTeamPresets(teamPresets.filter(x=>x.id!==p.id));
+      renderTeamPresetList();
+      toast(`Deleted ${p.name}`);
+    }
+  });
+}
+
+/* ---- One-Click Full-Time Match Report Export ---- */
+const REPORT_STAT_LABELS = [
+  ['possession','Possession'], ['shots','Shots'], ['shotsOnTarget','Shots on target'],
+  ['corners','Corners'], ['fouls','Fouls'], ['offsides','Offsides'],
+  ['yellowCards','Yellow cards'], ['redCards','Red cards'], ['saves','Saves'],
+];
+function reportTeamNames(){
+  return {
+    home:String(getTeam('home')?.name||state.teamNames?.home||'Home'),
+    away:String(getTeam('away')?.name||state.teamNames?.away||'Away'),
+  };
+}
+function reportDateLabel(){
+  try{ return new Date().toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}); }
+  catch{ return new Date().toISOString(); }
+}
+function reportFileStem(){
+  const n=reportTeamNames();
+  const slug=s=>`${s||'team'}`.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'team';
+  return `pitchcast-report-${slug(n.home)}-vs-${slug(n.away)}`;
+}
+function buildMatchReportTxt(){
+  const names=reportTeamNames();
+  const hs=Number(state.scores?.home??0), as=Number(state.scores?.away??0);
+  const events=[...(Array.isArray(state.eventLog)?state.eventLog:[])].reverse();
+  const byType=types=>events.filter(e=>types.includes(e.type));
+  const sideName=e=>e.side==='away'?names.away:names.home;
+  const fmtEvent=e=>`  ${String(e.minute||'—').padEnd(6)} ${e.player?.name||'—'}${e.player?.num?` (#${e.player.num})`:''} — ${sideName(e)}${e.detail?` · ${e.detail}`:''}`;
+  const lines=[
+    'PITCHCAST PRO — FULL-TIME MATCH REPORT',
+    '='.repeat(48),
+    `Date: ${reportDateLabel()}`,
+    `${names.home} (${abbrev('home')})  ${hs} - ${as}  (${abbrev('away')}) ${names.away}`,
+    `Period: ${state.period||'—'}  |  Clock: ${fmtClock(state.clockSeconds||0)}`,
+  ];
+  if(state.bcVenue||state.venue) lines.push(`Venue: ${state.bcVenue||state.venue}`);
+  if(state.bcCompetition||state.competition) lines.push(`Competition: ${state.bcCompetition||state.competition}`);
+  lines.push('', 'SCORERS');
+  const goals=byType(['goal']);
+  lines.push(goals.length?goals.map(fmtEvent).join('\n'):'  None recorded');
+  lines.push('', 'CARDS');
+  const cards=byType(['yellow','red','doubleYellow']);
+  lines.push(cards.length?cards.map(e=>`  ${String(e.minute||'—').padEnd(6)} ${e.type==='yellow'?'🟨':'🟥'} ${e.player?.name||'—'} — ${sideName(e)}${e.detail?` · ${e.detail}`:''}`).join('\n'):'  None recorded');
+  lines.push('', 'SUBSTITUTIONS');
+  const subs=byType(['sub']);
+  lines.push(subs.length?subs.map(fmtEvent).join('\n'):'  None recorded');
+  lines.push('', 'KEY STATS (Home - Away)');
+  REPORT_STAT_LABELS.forEach(([key,label])=>{
+    const h=state.stats?.[key]?.home??0, a=state.stats?.[key]?.away??0;
+    lines.push(`  ${label.padEnd(18)} ${h} - ${a}`);
+  });
+  lines.push('', 'Generated by PitchCast Pro');
+  return lines.join('\n');
+}
+function buildMatchReportJson(){
+  const names=reportTeamNames();
+  const teamObj=s=>({
+    name:names[s], shortName:abbrev(s), logoUrl:String(state.logos?.[s]||state[s]?.logoUrl||''),
+    primaryColor:safeHexColor(kit(s).primary), secondaryColor:safeHexColor(kit(s).secondary,'#ffffff'),
+    manager:managerName(s), formation:formationFor(s),
+  });
+  return {
+    generatedAt:new Date().toISOString(),
+    reportDate:reportDateLabel(),
+    teams:{home:teamObj('home'), away:teamObj('away')},
+    scores:{home:Number(state.scores?.home??0), away:Number(state.scores?.away??0)},
+    period:state.period||'', clockSeconds:Number(state.clockSeconds||0),
+    eventLog:Array.isArray(state.eventLog)?state.eventLog:[],
+    stats:state.stats||{},
+    penalties:state.penalties||null,
+    lineups:{home:roster('home'), away:roster('away')},
+    bench:{home:benchRoster('home'), away:benchRoster('away')},
+  };
+}
+function loadBadgeImage(url){
+  return new Promise(resolve=>{
+    const src=String(url||'');
+    if(!src){ resolve(null); return; }
+    const img=new Image();
+    if(/^https?:\/\//i.test(src) && !src.startsWith(location.origin)) img.crossOrigin='anonymous';
+    img.referrerPolicy='no-referrer';
+    let done=false;
+    const finish=v=>{ if(!done){ done=true; resolve(v); } };
+    img.onload=()=>finish(img);
+    img.onerror=()=>finish(null);
+    img.src=src;
+    setTimeout(()=>finish(null), 2500);
+  });
+}
+function fitBadge(ctx,img,x,y,size,label,color){
+  ctx.save();
+  ctx.fillStyle='rgba(255,255,255,.08)';
+  ctx.strokeStyle='rgba(255,255,255,.25)';
+  ctx.lineWidth=2;
+  ctx.fillRect(x,y,size,size); ctx.strokeRect(x,y,size,size);
+  if(img){
+    const scale=Math.min(size/img.naturalWidth, size/img.naturalHeight);
+    const w=img.naturalWidth*scale, h=img.naturalHeight*scale;
+    ctx.drawImage(img,x+(size-w)/2,y+(size-h)/2,w,h);
+  } else {
+    ctx.fillStyle=color||'#bdeaff';
+    ctx.font='900 28px ui-sans-serif,system-ui,sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(String(label||'?').slice(0,3), x+size/2, y+size/2);
+  }
+  ctx.restore();
+}
+async function renderMatchReportPng(){
+  const W=1200,H=675;
+  const canvas=document.createElement('canvas'); canvas.width=W; canvas.height=H;
+  const ctx=canvas.getContext('2d');
+  const names=reportTeamNames();
+  const hs=Number(state.scores?.home??0), as=Number(state.scores?.away??0);
+  const [badgeH,badgeA]=await Promise.all([
+    loadBadgeImage(state.logos?.home||state.home?.logoUrl),
+    loadBadgeImage(state.logos?.away||state.away?.logoUrl),
+  ]);
+  const bg=ctx.createLinearGradient(0,0,W,H);
+  bg.addColorStop(0,'#0a1020'); bg.addColorStop(1,'#162544');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#4cc9ff'; ctx.fillRect(0,0,W,6);
+  ctx.fillStyle='#bdeaff'; ctx.font='900 22px ui-sans-serif,system-ui,sans-serif'; ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  ctx.fillText('FULL-TIME MATCH REPORT', 56, 56);
+  ctx.fillStyle='#9bb6d6'; ctx.font='500 15px ui-sans-serif,system-ui,sans-serif'; ctx.textAlign='right';
+  ctx.fillText(reportDateLabel(), W-56, 56);
+
+  ctx.fillStyle='rgba(255,255,255,.05)'; ctx.fillRect(56,86,W-112,190);
+  ctx.strokeStyle='rgba(255,255,255,.14)'; ctx.lineWidth=1; ctx.strokeRect(56,86,W-112,190);
+  fitBadge(ctx,badgeH,108,145,78,abbrev('home'),safeHexColor(kit('home').primary,'#bdeaff'));
+  fitBadge(ctx,badgeA,W-186,145,78,abbrev('away'),safeHexColor(kit('away').primary,'#bdeaff'));
+  ctx.textAlign='left'; ctx.fillStyle='#f8fafc'; ctx.font='800 30px ui-sans-serif,system-ui,sans-serif';
+  ctx.fillText(names.home.slice(0,22), 210, 178);
+  ctx.textAlign='right'; ctx.fillText(names.away.slice(0,22), W-210, 178);
+  ctx.textAlign='center'; ctx.fillStyle='#9bb6d6'; ctx.font='700 14px ui-sans-serif,system-ui,sans-serif';
+  ctx.fillText(abbrev('home'), 210, 204); ctx.fillText(abbrev('away'), W-210, 204);
+  ctx.fillStyle='#ffffff'; ctx.font='900 76px ui-sans-serif,system-ui,sans-serif';
+  ctx.fillText(`${hs}  -  ${as}`, W/2, 205);
+  ctx.fillStyle='#ffcf5a'; ctx.font='800 15px ui-sans-serif,system-ui,sans-serif';
+  ctx.fillText(`FULL TIME · ${state.period||'FT'}`, W/2, 244);
+
+  const goals=[...(Array.isArray(state.eventLog)?state.eventLog:[])].reverse().filter(e=>e.type==='goal');
+  const drawScorers=(side,x)=>{
+    ctx.textAlign='left'; ctx.fillStyle='#4cc9ff'; ctx.font='800 14px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillText(`${side==='home'?names.home:names.away} — SCORERS`, x, 318);
+    ctx.fillStyle='#e2e8f0'; ctx.font='500 15px ui-sans-serif,system-ui,sans-serif';
+    const list=goals.filter(e=>e.side===side).slice(0,6);
+    if(!list.length){ ctx.fillStyle='#8fa5c4'; ctx.fillText('No goals', x, 344); return; }
+    list.forEach((e,i)=>ctx.fillText(`${e.minute||"'"}'  ${e.player?.name||'—'}`, x, 344+i*24));
+  };
+  drawScorers('home',56); drawScorers('away',W/2+16);
+
+  ctx.fillStyle='rgba(255,255,255,.05)'; ctx.fillRect(56,500,W-112,132);
+  ctx.strokeStyle='rgba(255,255,255,.14)'; ctx.strokeRect(56,500,W-112,132);
+  ctx.fillStyle='#bdeaff'; ctx.font='800 14px ui-sans-serif,system-ui,sans-serif'; ctx.textAlign='left';
+  ctx.fillText('KEY STATS', 76, 525);
+  REPORT_STAT_LABELS.slice(0,6).forEach(([key,label],i)=>{
+    const h=Number(state.stats?.[key]?.home??0), a=Number(state.stats?.[key]?.away??0);
+    const col=i<3?0:1, row=i%3;
+    const x=76+col*540, y=552+row*26;
+    ctx.textAlign='left'; ctx.fillStyle='#9bb6d6'; ctx.font='500 14px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillText(label, x, y);
+    ctx.textAlign='right'; ctx.fillStyle='#f8fafc'; ctx.font='800 14px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillText(`${h}  -  ${a}`, x+480, y);
+  });
+  ctx.textAlign='right'; ctx.fillStyle='#64748b'; ctx.font='600 12px ui-sans-serif,system-ui,sans-serif';
+  ctx.fillText('PitchCast Pro', W-56, H-20);
+  return new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+}
+function openMatchReportModal(){
+  const txt=buildMatchReportTxt();
+  const overlay=document.createElement('div');
+  overlay.className='modal-backdrop report-modal';
+  overlay.innerHTML=`<div class="modal roster-modal">
+    <div class="modal-head"><h2>📄 Full-Time Match Report</h2><button class="btn icon" id="mr-close">×</button></div>
+    <div class="row wrap" style="gap:6px;margin-bottom:10px">
+      <button class="btn sm primary" data-report-act="copy">📋 Copy TXT</button>
+      <button class="btn sm" data-report-act="txt">⬇ Download .txt</button>
+      <button class="btn sm" data-report-act="json">⬇ Download .json</button>
+      <button class="btn sm" data-report-act="png">🖼 Download .png</button>
+      <span class="tiny muted" id="mr-status">TXT preview — edit-free snapshot of the current match.</span>
+    </div>
+    <textarea class="report-text-area" id="mr-text" readonly>${esc(txt)}</textarea>
+  </div>`;
+  document.body.appendChild(overlay);
+  const close=()=>overlay.remove();
+  const status=$('#mr-status',overlay);
+  $('#mr-close',overlay).onclick=close;
+  overlay.onclick=(e)=>{ if(e.target===overlay) close(); };
+  overlay.addEventListener('click',async e=>{
+    const btn=e.target?.closest?.('[data-report-act]'); if(!btn) return;
+    const act=btn.dataset.reportAct, stem=reportFileStem();
+    if(act==='copy'){
+      const ok=await copyTextToClipboard($('#mr-text',overlay)?.value||txt);
+      if(status) status.textContent=ok?'Copied TXT summary to clipboard.':'Copy failed — select the text manually.';
+      toast(ok?'Match report copied':'Could not copy report');
+    } else if(act==='txt'){
+      downloadTextFile(`${stem}.txt`, $('#mr-text',overlay)?.value||txt);
+      toast('Match report .txt downloaded');
+    } else if(act==='json'){
+      downloadTextFile(`${stem}.json`, JSON.stringify(buildMatchReportJson(),null,2), 'application/json;charset=utf-8');
+      toast('Match report .json downloaded');
+    } else if(act==='png'){
+      btn.disabled=true;
+      try{
+        const blob=await renderMatchReportPng();
+        if(!blob) throw new Error('Canvas export unavailable');
+        downloadBlobFile(`${stem}.png`, blob);
+        if(status) status.textContent='1200×675 summary card downloaded.';
+        toast('Match report .png downloaded');
+      }catch(err){ toast(`PNG export failed: ${err.message}`); }
+      finally{ btn.disabled=false; }
+    }
+  });
+}
+function wireMatchReport(){
+  $('#report-open-btn')?.addEventListener('click',openMatchReportModal);
+  $('#report-copy-txt')?.addEventListener('click',async()=>{
+    const ok=await copyTextToClipboard(buildMatchReportTxt());
+    toast(ok?'Match report TXT copied':'Could not copy report');
+  });
+  $('#report-download-txt')?.addEventListener('click',()=>{
+    downloadTextFile(`${reportFileStem()}.txt`, buildMatchReportTxt());
+    toast('Match report .txt downloaded');
+  });
+  $('#report-download-json')?.addEventListener('click',()=>{
+    downloadTextFile(`${reportFileStem()}.json`, JSON.stringify(buildMatchReportJson(),null,2), 'application/json;charset=utf-8');
+    toast('Match report .json downloaded');
+  });
+  $('#report-download-png')?.addEventListener('click',async()=>{
+    try{
+      const blob=await renderMatchReportPng();
+      if(!blob) throw new Error('Canvas export unavailable');
+      downloadBlobFile(`${reportFileStem()}.png`, blob);
+      toast('Match report .png downloaded');
+    }catch(err){ toast(`PNG export failed: ${err.message}`); }
+  });
+}
+
+/* ---- Customizable / Disableable Director Hotkeys (localStorage) ---- */
+const HOTKEY_PREFS_KEY = 'pitchcast-hotkeys-v1';
+const HOTKEY_DEFS = [
+  {id:'clock', key:' ', label:'Start / pause match clock'},
+  {id:'goal', key:'g', label:'Goal event (Shift = Away)'},
+  {id:'yellow', key:'y', label:'Yellow card (Shift = Away)'},
+  {id:'red', key:'r', label:'Red card (Shift = Away)'},
+  {id:'offside', key:'o', label:'Offside flag (Shift = Away)'},
+  {id:'wipe', key:'w', label:'Replay wipe'},
+  {id:'clear', key:'c', label:'Clear all graphics'},
+  {id:'lineupHome', key:'1', label:'Show Home XI'},
+  {id:'lineupAway', key:'2', label:'Show Away XI'},
+  {id:'lineupBoth', key:'3', label:'Show Both XI'},
+];
+function defaultHotkeyPrefs(){
+  return { enabled:true, bindings:Object.fromEntries(HOTKEY_DEFS.map(d=>[d.id,d.key])), disabled:{} };
+}
+function loadHotkeyPrefs(){
+  const base=defaultHotkeyPrefs();
+  try{
+    const raw=localStorage.getItem(HOTKEY_PREFS_KEY);
+    if(!raw) return base;
+    const parsed=JSON.parse(raw)||{};
+    return {
+      enabled:parsed.enabled!==false,
+      bindings:{...base.bindings,...(isObj(parsed.bindings)?parsed.bindings:{})},
+      disabled:isObj(parsed.disabled)?parsed.disabled:{},
+    };
+  }catch{ return base; }
+}
+function saveHotkeyPrefs(prefs){
+  try{ localStorage.setItem(HOTKEY_PREFS_KEY, JSON.stringify(prefs)); }
+  catch{ toast('Could not save hotkey settings.'); }
+  updateHotkeyLegend();
+}
+function hotkeyEnabled(prefs,id){ return !prefs.disabled?.[id]; }
+function normalizeHotkeyKey(raw){
+  const s=String(raw||'');
+  if(s===' '||/^space(bar)?$/i.test(s)) return ' ';
+  return s.length===1?s.toLowerCase():'';
+}
+function hotkeyDisplay(key){ return key===' '?'Space':String(key||'').toUpperCase(); }
+function updateHotkeyLegend(){
+  const el=$('#hotkey-legend-text'); if(!el) return;
+  const prefs=loadHotkeyPrefs();
+  if(!prefs.enabled){ el.textContent='Hotkeys disabled — click Customize to re-enable.'; return; }
+  const byKey={};
+  HOTKEY_DEFS.forEach(d=>{
+    if(hotkeyEnabled(prefs,d.id)&&prefs.bindings[d.id]){
+      const k=prefs.bindings[d.id];
+      (byKey[k]||(byKey[k]=[])).push(d.label.replace(' (Shift = Away)',''));
+    }
+  });
+  const parts=Object.entries(byKey).map(([k,labels])=>`${hotkeyDisplay(k)}: ${labels[0]}`);
+  el.textContent=parts.join(' · ')||'No hotkeys enabled — click Customize.';
+}
+function openHotkeysModal(){
+  const prefs=loadHotkeyPrefs();
+  const overlay=document.createElement('div');
+  overlay.className='modal-backdrop hotkeys-modal';
+  overlay.innerHTML=`<div class="modal">
+    <div class="modal-head"><h2>⌨ Customize Hotkeys</h2><button class="btn icon" id="hk-close">×</button></div>
+    <label class="check" style="margin-bottom:10px"><input type="checkbox" id="hk-global" ${prefs.enabled?'checked':''}> Enable keyboard shortcuts globally</label>
+    <div class="tiny muted">Uncheck individual bindings to disable them, or press a new single key / Space. Saved on this browser.</div>
+    <div class="hotkey-list">
+      ${HOTKEY_DEFS.map(d=>`<div class="hotkey-row">
+        <input type="checkbox" data-hk-toggle="${d.id}" ${hotkeyEnabled(prefs,d.id)?'checked':''} aria-label="Enable ${esc(d.label)}" style="width:auto">
+        <span>${esc(d.label)}</span>
+        <input type="text" data-hk-key="${d.id}" class="hotkey-key mono" maxlength="6" value="${esc(hotkeyDisplay(prefs.bindings[d.id]||d.key))}" aria-label="Key for ${esc(d.label)}">
+      </div>`).join('')}
+    </div>
+    <div class="row" style="justify-content:space-between">
+      <button class="btn sm" id="hk-reset">Reset defaults</button>
+      <div class="row" style="gap:6px"><button class="btn sm" id="hk-cancel">Cancel</button><button class="btn primary" id="hk-save">Save hotkeys</button></div>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  const close=()=>overlay.remove();
+  $('#hk-close',overlay).onclick=close;
+  $('#hk-cancel',overlay).onclick=close;
+  overlay.onclick=(e)=>{ if(e.target===overlay) close(); };
+  $('#hk-reset',overlay).onclick=()=>{ saveHotkeyPrefs(defaultHotkeyPrefs()); close(); toast('Hotkeys reset to defaults'); };
+  $('#hk-save',overlay).onclick=()=>{
+    const next={enabled:$('#hk-global',overlay).checked, bindings:{}, disabled:{}};
+    HOTKEY_DEFS.forEach(d=>{
+      const on=overlay.querySelector(`[data-hk-toggle="${d.id}"]`)?.checked;
+      const key=normalizeHotkeyKey(overlay.querySelector(`[data-hk-key="${d.id}"]`)?.value);
+      next.bindings[d.id]=key||d.key;
+      if(!on) next.disabled[d.id]=true;
+    });
+    saveHotkeyPrefs(next);
+    close();
+    toast(next.enabled?'Hotkeys saved':'Hotkeys disabled');
+  };
 }
 
 /* Boot: Director Deck only. State, sync, clock loop and skin tokens come from public/shared.js. */
