@@ -2491,16 +2491,38 @@ body[data-broadcast-lang="hi"] :is(.pcmp-tag,.pcmp-sb-code,.pcmp-p-code,.pcmp-p-
 .gfx.pcx-strip-wrap.exiting .mom-card{opacity:0;transform:translate3d(0,12px,0) scale(.98)}
 
 /* Momentum Bar */
-.mom-card{display:flex;flex-direction:column;align-items:center;gap:8px}
-.mom-cols{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
-.mom-col{display:flex;align-items:center;gap:6px}
-.mom-bar{height:13px;border-radius:999px;background:rgba(255,255,255,.09);display:flex;overflow:hidden}
-.mom-bar.pos{background:linear-gradient(180deg,color-mix(in srgb,var(--mom-primary,#38bdf8) 68%,#ffffff),var(--mom-primary))}
-.mom-bar.neg{background:linear-gradient(0deg,color-mix(in srgb,var(--mom-away,#ef4444) 68%,#ffffff),var(--mom-away))}
-.mom-zero{width:13px;height:13px;border-radius:999px;background:rgba(255,255,255,.09)}
-.mom-axis{display:flex;gap:12px;padding:4px 0}
-.mom-tick{font-size:11px;color:rgba(255,255,255,.4)}
-.mom-tick i{display:block;width:8px;height:8px;border-radius:50%}
+.mom-card{
+  box-sizing:border-box;width:min(980px,88vw);
+  display:flex;flex-direction:column;align-items:stretch;gap:14px;
+  padding:18px 26px 20px;border-radius:16px;
+  background:linear-gradient(155deg,rgba(9,14,28,.95),rgba(4,7,16,.97));
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:0 28px 70px rgba(0,0,0,.62);
+  color:#fff;font-family:var(--skin-font,system-ui,-apple-system,sans-serif);
+}
+.mom-head{display:flex;justify-content:space-between;align-items:center;gap:12px 18px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.1)}
+.mom-title-group{display:flex;align-items:center;gap:16px;flex-wrap:wrap;min-width:0}
+.mom-title{font-size:14px;font-weight:950;letter-spacing:.18em;text-transform:uppercase;color:var(--skin-accent,#00ff85);line-height:1.3;white-space:nowrap}
+.mom-head-right{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.mom-legend{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:900;letter-spacing:.06em;color:rgba(255,255,255,.94);line-height:1.3;white-space:nowrap}
+.mom-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.22)}
+.mom-legend b{font-size:11px;font-weight:700;letter-spacing:.03em;color:rgba(255,255,255,.6)}
+.mom-minute{padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);font-size:12px;font-weight:950;font-variant-numeric:tabular-nums;color:#fff;line-height:1.3;white-space:nowrap}
+.mom-chart{position:relative;box-sizing:border-box;width:100%;height:168px;padding:0 2px}
+.mom-baseline{position:absolute;left:0;right:0;top:50%;height:2px;transform:translateY(-50%);background:rgba(255,255,255,.32);border-radius:2px}
+.mom-cols{position:relative;z-index:1;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;width:100%;height:100%}
+.mom-col{position:relative;display:block;height:100%;border-left:1px solid rgba(255,255,255,.055)}
+.mom-bar{position:absolute;left:22%;right:22%;min-height:4px;border-radius:3px 3px 1px 1px}
+.mom-bar.pos{bottom:50%;background:linear-gradient(180deg,color-mix(in srgb,var(--mom-home,#38bdf8) 68%,#ffffff),var(--mom-home,#38bdf8))}
+.mom-bar.neg{top:50%;border-radius:1px 1px 3px 3px;background:linear-gradient(0deg,color-mix(in srgb,var(--mom-away,#ef4444) 68%,#ffffff),var(--mom-away,#ef4444))}
+.mom-bar.is-peak{box-shadow:0 0 0 1px rgba(255,255,255,.35),0 0 14px rgba(255,255,255,.16)}
+.mom-zero{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:14px;height:4px;border-radius:2px;background:rgba(255,255,255,.42)}
+.mom-axis{position:relative;width:100%;height:28px;margin-top:2px}
+.mom-tick{position:absolute;top:0;width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:11px}
+.mom-tick i{display:block;width:2px;height:7px;border-radius:1px;background:rgba(255,255,255,.42)}
+.mom-tick b{display:block;white-space:nowrap;font-weight:800;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.78);line-height:1.2}
+.mom-tick.is-ht i{height:10px;background:rgba(255,255,255,.75)}
+.mom-tick.is-ht b{color:var(--skin-accent,#00ff85)}
 
 /* xG & Shot Map Summary */
 .xg-card{

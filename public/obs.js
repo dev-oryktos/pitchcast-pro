@@ -1541,7 +1541,7 @@ function gfxMomentumLayer(){
   const maxIdx = buckets.reduce((best, v, i) => Math.abs(v) > Math.abs(buckets[best]) ? i : best, 0);
   const cols = buckets.map((v, i) => {
     const mag = Math.min(100, Math.abs(v));
-    const h = mag > 0 ? Math.max(4, Math.round(mag * 0.35)) : 0;
+    const h = mag > 0 ? Math.max(6, Math.round(mag * 0.62)) : 0;
     const isPeak = i === maxIdx && mag >= 35;
     let bar = `<div class="mom-zero"></div>`;
     if(v > 0){
