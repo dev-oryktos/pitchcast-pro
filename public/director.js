@@ -2468,12 +2468,16 @@ function normPlayer(p = {}, i = 0, side = 'home') {
   };
 }
 function roster(side) {
-  const raw = (state[side]?.xi?.length ? state[side].xi : (state.lineups?.[side] || []));
-  return resolveLineupPositions(raw.slice(0, 11).map((p, i) => normPlayer(p, i, side)), formationFor(side));
+  const s = side === 'away' ? 'away' : 'home';
+  const raw = PC.validPlayerList(state[s]?.xi) ? state[s].xi
+    : (PC.validPlayerList(state.lineups?.[s]) ? state.lineups[s] : PC.defaultState()[s].xi);
+  return resolveLineupPositions(raw.slice(0, 11).map((p, i) => normPlayer(p, i, s)), formationFor(s));
 }
 function benchRoster(side) {
-  const raw = (state[side]?.bench?.length ? state[side].bench : (state.bench?.[side] || []));
-  return raw.map((p, i) => normPlayer(p, i, side));
+  const s = side === 'away' ? 'away' : 'home';
+  const raw = PC.validPlayerList(state[s]?.bench) ? state[s].bench
+    : (PC.validPlayerList(state.bench?.[s]) ? state.bench[s] : PC.defaultState()[s].bench);
+  return raw.map((p, i) => normPlayer(p, i, s));
 }
 function legacyPlayer(p) { return { number: p.num, name: p.name, position: p.pos, stats: PC.normalizePlayerStats(p.stats) }; }
 function rosterPatch(side, xi, bench) {

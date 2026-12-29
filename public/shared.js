@@ -137,6 +137,22 @@
     const s = normalizePlayerStats(stats);
     return s.passes > 0 ? Math.min(100, Math.max(0, Math.round((s.passesCompleted / s.passes) * 100))) : 0;
   }
+  function validPlayerList(list) {
+    return Array.isArray(list) && list.some((p) => isObj(p) && (
+      String(p.name ?? '').trim() !== '' || String(p.num ?? p.number ?? '').trim() !== ''
+    ));
+  }
+  function normalizeRosterList(list, fallback) {
+    const src = validPlayerList(list) ? list : (Array.isArray(fallback) ? fallback : []);
+    return src.map((p) => ({
+      ...(isObj(p) ? p : {}),
+      num: p?.num ?? p?.number ?? '',
+      name: String(p?.name ?? ''),
+      pos: String(p?.pos ?? p?.position ?? ''),
+      photo: String(p?.photo ?? p?.img ?? p?.image ?? ''),
+      stats: normalizePlayerStats(p?.stats),
+    }));
+  }
 
   /* ---- Match analytics cards config (momentum / xG summary / MOTM) ---- */
   function defaultMomentumBuckets() {
@@ -343,6 +359,15 @@
     const cfg = saved.config, patch = {};
     for (const key of PERSISTENT_KEYS) if (hasOwn(cfg, key)) patch[key] = cfg[key];
     if (Array.isArray(cfg.presets)) patch.customOverlays = cfg.presets;
+    for (const side of ['home', 'away']) {
+      if (!isObj(patch[side])) continue;
+      const defaults = defaultState()[side];
+      patch[side] = {
+        ...patch[side],
+        xi: normalizeRosterList(patch[side].xi, defaults.xi),
+        bench: normalizeRosterList(patch[side].bench, defaults.bench),
+      };
+    }
     state = deepMerge(state, patch);
     return true;
   }
@@ -574,15 +599,26 @@
       elements,
     };
   }
-  function normalizeRemoteState(payload) {
+  function normalizeRemoteState(payload, current = state) {
     const { __init, ...rest } = payload || {};
     const patch = { ...rest };
+    const defaults = defaultState();
+    const prev = isObj(current) ? current : defaults;
+    const isBenchPatch = (list) => Array.isArray(list) && list.every(isObj);
     for (const side of ['home', 'away']) {
-      const xi = payload[side]?.xi?.length ? payload[side].xi : (Array.isArray(payload.lineups?.[side]) && payload.lineups[side].length ? payload.lineups[side] : defaultState()[side].xi);
-      const bench = payload[side]?.bench?.length ? payload[side].bench : (Array.isArray(payload.bench?.[side]) && payload.bench[side].length ? payload.bench[side] : defaultState()[side].bench);
-      patch[side] = { ...(payload[side] || {}), xi, bench };
-      if (Array.isArray(xi)) patch.lineups = { ...(patch.lineups || {}), [side]: xi.map((p) => ({ number: p.num ?? p.number, name: p.name, position: p.pos ?? p.position })) };
-      if (Array.isArray(bench)) patch.bench = { ...(patch.bench || {}), [side]: bench.map((p) => ({ number: p.num ?? p.number, name: p.name, position: p.pos ?? p.position })) };
+      const incomingXi = payload?.[side]?.xi?.length ? payload[side].xi : (validPlayerList(payload?.lineups?.[side]) ? payload.lineups[side] : null);
+      const currentXi = prev[side]?.xi?.length ? prev[side].xi : (validPlayerList(prev.lineups?.[side]) ? prev.lineups[side] : null);
+      const xi = normalizeRosterList(incomingXi, validPlayerList(currentXi) ? currentXi : defaults[side].xi);
+
+      const incomingBench = payload?.[side]?.bench?.length ? payload[side].bench : (isBenchPatch(payload?.bench?.[side]) ? payload.bench[side] : null);
+      const currentBench = prev[side]?.bench?.length ? prev[side].bench : (isBenchPatch(prev.bench?.[side]) ? prev.bench[side] : null);
+      const benchSource = incomingBench?.length ? incomingBench
+        : (currentBench?.length ? currentBench : defaults[side].bench);
+      const bench = normalizeRosterList(benchSource, defaults[side].bench);
+
+      patch[side] = { ...(payload?.[side] || {}), xi, bench };
+      patch.lineups = { ...(patch.lineups || {}), [side]: xi.map((p) => ({ number: p.num, name: p.name, position: p.pos, stats: p.stats })) };
+      patch.bench = { ...(patch.bench || {}), [side]: bench.map((p) => ({ number: p.num, name: p.name, position: p.pos, stats: p.stats })) };
     }
     if (isObj(patch.activeOverlays)) {
       const ao = patch.activeOverlays;
@@ -641,9 +677,13 @@
     });
   }
 
+  function hasRosterPatch(payload) {
+    return ['__init', 'home', 'away', 'lineups', 'bench'].some((key) => hasOwn(payload, key));
+  }
   function applyRemote(payload, forceInit = false) {
     if (!isObj(payload)) return;
-    state = deepMerge(state, (forceInit || payload.__init) ? normalizeRemoteState(payload) : payload);
+    const normalize = forceInit || payload.__init || hasRosterPatch(payload);
+    state = deepMerge(state, normalize ? normalizeRemoteState(payload, state) : payload);
     render();
   }
 
@@ -827,6 +867,7 @@
     eventLabelPresetKey, eventLabelsFromState, eventLabelVarsPatch,
     isObj, hasOwn, clamp, scNum, deepMerge, $, $$, esc, fmtClock, makeSceneId, toast,
     PLAYER_STAT_KEYS, defaultPlayerStats, normalizePlayerStats, playerPassPct,
+    validPlayerList, normalizeRosterList,
     defaultMomentumBuckets, normalizeMomentumBuckets, defaultAnalytics, normalizeAnalytics, rankTopPerformers,
     defaultState,
     get state() { return state; },

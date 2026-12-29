@@ -97,6 +97,29 @@ function sideDefaults(formation = '4-3-3', side = 'home') {
   };
 }
 
+// Mirrors public/shared.js defaultState() so persisted empty/malformed rosters
+// never leave Director squads, the visual grid builder, or Stats dropdowns blank.
+const DEFAULT_XI = {
+  home: [['1', 'Ederson', 'GK'], ['2', 'Walker', 'RB'], ['3', 'Dias', 'CB'], ['4', 'Stones', 'CB'], ['5', 'Ake', 'LB'], ['6', 'Rodri', 'DM'], ['7', 'Foden', 'CM'], ['8', 'De Bruyne', 'AM'], ['9', 'Haaland', 'ST'], ['10', 'Grealish', 'LW'], ['11', 'Sterling', 'RW']],
+  away: [['1', 'Courtois', 'GK'], ['2', 'Carvajal', 'RB'], ['3', 'Rudiger', 'CB'], ['4', 'Alaba', 'CB'], ['5', 'Mendy', 'LB'], ['6', 'Tchouameni', 'DM'], ['7', 'Valverde', 'CM'], ['8', 'Bellingham', 'AM'], ['9', 'Vinicius', 'LW'], ['10', 'Rodrygo', 'RW'], ['11', 'Mbappe', 'ST']],
+};
+const DEFAULT_BENCH = {
+  home: [['12', 'Ortega', 'GK'], ['19', 'Gvardiol', 'CB'], ['16', 'Kovacic', 'CM'], ['17', 'Doku', 'RW']],
+  away: [['13', 'Lunin', 'GK'], ['17', 'Lucas Vazquez', 'RB'], ['12', 'Camavinga', 'CM'], ['7', 'Brahim Diaz', 'AM']],
+};
+function defaultRosterFor(side) {
+  const key = side === 'away' ? 'away' : 'home';
+  const mapPlayers = (list, prefix) => list.map(([num, name, pos]) => ({
+    id: makeId(prefix), num, name, pos, photo: '', stats: normalizePlayerStats(),
+  }));
+  return { xi: mapPlayers(DEFAULT_XI[key], 'xi'), bench: mapPlayers(DEFAULT_BENCH[key], 'bench') };
+}
+function validPlayerList(list) {
+  return Array.isArray(list) && list.some((p) => isPlainObject(p) && (
+    String(p.name ?? '').trim() !== '' || String(p.num ?? p.number ?? '').trim() !== ''
+  ));
+}
+
 function defaultCustomOverlays() {
   return [
     { id: 'preset-match-title', name: 'Match Title Card', variant: 'title-card', tag: 'MATCHDAY', title: 'Man City vs Real Madrid', sub: 'UEFA Champions League', logoUrl: '', venue: 'Etihad Stadium', kickoff: '20:00', duration: 8000, hold: false },
@@ -526,6 +549,7 @@ function normalizeMatchBasics(state) {
 
 function defaultMatchState() {
   const now = Date.now();
+  const hDef = defaultRosterFor('home'), aDef = defaultRosterFor('away');
   return {
     scores: { home: 0, away: 0 },
     teamNames: { home: 'HOME TEAM', away: 'AWAY TEAM' },
@@ -556,15 +580,15 @@ function defaultMatchState() {
 
     // Legacy fields kept so the existing Director/Phone/OBS UI keeps working.
     lineupFormation: { home: '4-3-3', away: '4-2-3-1' },
-    lineups: { home: [], away: [] },
-    bench: { home: [], away: [] },
+    lineups: { home: hDef.xi.map(fromXi), away: aDef.xi.map(fromXi) },
+    bench: { home: hDef.bench.map(fromBenchPlayer), away: aDef.bench.map(fromBenchPlayer) },
     manager: { home: '', away: '' },
     formation: { home: '4-3-3', away: '4-2-3-1' },
     kitPattern: { home: 'solid', away: 'solid' },
 
     // Structured roster/events state.
-    home: sideDefaults('4-3-3'),
-    away: sideDefaults('4-2-3-1'),
+    home: { ...sideDefaults('4-3-3'), ...hDef },
+    away: { ...sideDefaults('4-2-3-1'), ...aDef },
     events: [],
     eventLog: [],
     standings: { rows: [
@@ -797,14 +821,18 @@ function ensureStateShape(state) {
     state.kitPattern[side] = pattern;
     state[side].kitPattern = pattern;
 
-    if (!Array.isArray(state[side].xi)) {
+    if (!validPlayerList(state[side].xi) && !validPlayerList(state.lineups[side])) {
+      state[side].xi = defaultRosterFor(side).xi;
+    } else if (!Array.isArray(state[side].xi)) {
       state[side].xi = state.lineups[side].map(toXi);
     } else {
       state[side].xi = state[side].xi.map(toXi);
     }
     state.lineups[side] = state[side].xi.map(fromXi);
 
-    if (!Array.isArray(state[side].bench)) {
+    if (!validPlayerList(state[side].bench) && !validPlayerList(state.bench[side])) {
+      state[side].bench = defaultRosterFor(side).bench;
+    } else if (!Array.isArray(state[side].bench)) {
       state[side].bench = state.bench[side].map(toBenchPlayer);
     } else {
       state[side].bench = state[side].bench.map(toBenchPlayer);
