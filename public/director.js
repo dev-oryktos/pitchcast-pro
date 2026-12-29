@@ -3481,10 +3481,10 @@ function showSpotlightTrigger(key, payload, opts = {}){
   const duration = Math.max(3000, Math.min(60000, Number(opts.duration) || 10000));
   const startedAt = Date.now();
   const trigger = { ...payload, active: true, startedAt, hold: !autoHide, duration, exiting: false };
-  const triggers = { [key]: trigger };
+  const triggers = { [key]: trigger, stats: false };
   const others = Array.isArray(opts.exclusive) ? opts.exclusive.filter(k => k !== key) : [];
   for(const other of others){ clearSpotlightTimer(other); triggers[other] = null; }
-  sync.update({ activeOverlayTriggers: triggers });
+  sync.update({ activeOverlayTriggers: triggers, activeOverlays: { stats: false } });
   if(!autoHide) return trigger;
   const exitTimer = setTimeout(() => {
     const cur = state.activeOverlayTriggers?.[key];
@@ -5601,7 +5601,11 @@ function wireDirector(){
     const del=e.target.closest?.('[data-delete-preset]');
     if(del) deleteCustomOverlay(del.dataset.deletePreset);
   });
-  const toggleStats=()=>sync.update({activeOverlayTriggers:{stats:!state.activeOverlayTriggers?.stats}});
+  const toggleStats=()=>{
+    const turningOn=!state.activeOverlayTriggers?.stats;
+    if(turningOn) clearSpotlightTimersFor(SPOTLIGHT_OVERLAY_KEYS);
+    sync.update({activeOverlayTriggers:turningOn?{stats:true,...spotlightNullMap()}:{stats:false}});
+  };
   $('#toggle-stats')?.addEventListener('click',toggleStats);
   $('#toggle-stats-side')?.addEventListener('click',toggleStats);
 

@@ -1208,6 +1208,8 @@ function statBarRow(label, key) {
 
 function gfxStats() {
   if (!state.activeOverlayTriggers?.stats) return '';
+  // Never stack Match Stats over an active player spotlight / analytics card.
+  if (gfxPlayerStageLayer()) return '';
   const s = state.stats || {};
   const p = s.possession || { home: 50, away: 50 };
   const rawHome = Number(p.home) || 0;
@@ -1647,7 +1649,7 @@ function gfxXgSummaryLayer(){
   const style = `--xg-home:${esc(home.primary)};--xg-away:${esc(away.primary)}`;
   return `<div class="gfx pcx-center-wrap show${card.exiting || overlayExiting('xgSummary') ? ' exiting' : ''}">
     <div class="xg-card" data-started="${esc(card.startedAt || '')}" style="${style}">
-      <div class="pcmp-head">
+      <div class="pcmp-head xg-head">
         <span class="pcmp-tag">xG &amp; SHOT SUMMARY</span>
         <div class="pcmp-scoreline">
           ${analyticsScoreline().replace(/^<div class="pcmp-scoreline">|<\/div>$/g, '')}
@@ -1720,7 +1722,7 @@ function gfxTopPerformersLayer(){
     const first = rank === 1;
     const tier = item.stats.rating >= 8 ? 'is-elite' : item.stats.rating >= 7 ? 'is-good' : item.stats.rating >= 6 ? 'is-solid' : 'is-low';
     const style = `--motm-primary:${esc(team.primary)};--motm-secondary:${esc(team.secondary)}`;
-    return `<div class="motm-card rank-${rank}${first ? ' is-first' : ''}" style="${style}">
+    return `<div class="motm-player rank-${rank}${first ? ' is-first' : ''}" style="${style}">
       <div class="motm-photo-wrap">
         ${d.numStr ? `<div class="motm-watermark">${esc(d.numStr)}</div>` : ''}
         <div class="motm-fallback"><span>${esc(d.numStr || d.initials)}</span></div>
@@ -1747,7 +1749,7 @@ function gfxTopPerformersLayer(){
   const minute = String(card.minute || '').trim();
   const subLabel = top[0] && top[0].player ? `MAN OF THE MATCH · ${anDisplayPlayer(top[0].player, top[0].stats).name}` : 'TOP RATED PLAYERS';
   return `<div class="gfx pcx-center-wrap show${card.exiting || overlayExiting('topPerformers') ? ' exiting' : ''}">
-    <div class="motm-card-outer" data-started="${esc(card.startedAt || '')}">
+    <div class="motm-card" data-started="${esc(card.startedAt || '')}">
       <div class="pcmp-head motm-head-bar">
         <div class="motm-head-left"><span class="pcmp-tag">TOP PERFORMERS</span><span class="motm-sub">${esc(subLabel)}</span></div>
         <div class="pcmp-scoreline">
@@ -1942,16 +1944,17 @@ function renderObs(){
     : gfxLineup();
   setGfxLayer('lineup', '#layer-lineup', lineupHtml);
 
+  const playerStageHtml = gfxPlayerStageLayer();
   const statsScene = activeSlotOverrideScene('stats');
-  const statsActive = !!state.activeOverlayTriggers?.stats;
-  setGfxLayer('stats','#layer-stats', (statsActive && statsScene) ? gfxCustomScene(statsScene, { type:'stats' }) : gfxStats());
+  const statsActive = !!state.activeOverlayTriggers?.stats && !playerStageHtml;
+  setGfxLayer('stats','#layer-stats', statsActive ? (statsScene ? gfxCustomScene(statsScene, { type:'stats' }) : gfxStats()) : '');
 
   const ltScene = activeSlotOverrideScene('lowerThird');
   const ltOverlay = state.activeOverlayTriggers?.lowerThird || (isObj(state.activeOverlays?.lowerThird)?state.activeOverlays.lowerThird:null);
   const ltHtml = (ltOverlay && ltScene) ? gfxCustomScene(ltScene, { ...(ltOverlay||{}), type:'lowerThird' }) : gfxLowerThirdLayer();
   setGfxLayer('lowerthird','#layer-lowerthird', ltHtml);
 
-  setGfxLayer('player','#layer-player', gfxPlayerStageLayer());
+  setGfxLayer('player','#layer-player', playerStageHtml);
   setGfxLayer('sponsor','#layer-sponsor',gfxSponsorBug());
   setGfxLayer('sponsorbug','#layer-sponsorbug','');
   setGfxLayer('ticker','#layer-ticker',gfxTicker());
