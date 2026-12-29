@@ -468,10 +468,11 @@ function normalizeStudioScenes(state) {
 }
 
 function computePenaltyStatus(pen) {
-  const h = Array.isArray(pen?.home) ? pen.home : [];
-  const a = Array.isArray(pen?.away) ? pen.away : [];
-  const hScore = h.filter(x => x === 'scored').length;
-  const aScore = a.filter(x => x === 'scored').length;
+  const h = (Array.isArray(pen?.home) ? pen.home : []).filter(x => x === 'goal' || x === 'scored' || x === 'miss' || x === 'missed' || x === true || x === false);
+  const a = (Array.isArray(pen?.away) ? pen.away : []).filter(x => x === 'goal' || x === 'scored' || x === 'miss' || x === 'missed' || x === true || x === false);
+  const isGoal = x => x === 'goal' || x === 'scored' || x === true;
+  const hScore = h.filter(isGoal).length;
+  const aScore = a.filter(isGoal).length;
   const hTaken = h.length;
   const aTaken = a.length;
 
@@ -496,9 +497,12 @@ function computePenaltyStatus(pen) {
 function normalizePenaltyState(p) {
   if (!isPlainObject(p)) return { visible: false, home: [], away: [], turn: 'home' };
 
-  const list = (v) => Array.isArray(v)
-    ? v.slice(0, 50).map((k) => (k === true || k === 'scored' || k === 'goal' || k === 'on') ? 'scored' : 'missed')
-    : null;
+  const list = (v) => {
+    if (!Array.isArray(v)) return null;
+    const out = v.slice(0, 50).map((k) => (k === true || k === 'scored' || k === 'goal' || k === 'on') ? 'goal' : (k === 'pending' ? 'pending' : 'miss'));
+    while (out.length && out[out.length - 1] === 'pending') out.pop();
+    return out;
+  };
 
   let home = list(p.home);
   let away = list(p.away);
@@ -512,8 +516,8 @@ function normalizePenaltyState(p) {
 
   const num = (v) => Math.max(0, Math.min(50, Math.floor(Number(v) || 0)));
   if (!home && !away) {
-    home = Array(num(p.home)).fill('scored');
-    away = Array(num(p.away)).fill('scored');
+    home = Array(num(p.home)).fill('goal');
+    away = Array(num(p.away)).fill('goal');
   }
 
   home = home || [];

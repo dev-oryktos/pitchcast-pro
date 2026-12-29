@@ -2550,31 +2550,38 @@ function sponsorBugConfig() {
 }
 
 function recordPenalty(side, result) {
-  const pen = state.penalties || { visible: true, home: [], away: [], turn: 'home' };
+  if(side!=='home'&&side!=='away') return false;
+  const pen = penaltiesState();
   const current = computePenaltyStatus(pen);
-  if (current.winner) return;
-  if (pen.turn && side !== pen.turn) return;
+  if (current.winner) return false;
+  const outcome = (result === 'goal' || result === 'scored' || result === true) ? 'goal' : 'miss';
   const list = Array.isArray(pen[side]) ? [...pen[side]] : [];
-  list.push(result);
-  const nextTurn = side === 'home' ? 'away' : 'home';
-  sync.update({
-    penalties: { ...pen, visible: true, [side]: list, turn: nextTurn },
-    activeOverlayTriggers: { penalties: { active: true } },
-  });
+  list.push(outcome);
+  const st = computePenaltyStatus({ ...pen, [side]: list });
+  const nextTurn = st.winner ? (pen.turn || 'home') : (st.hTaken <= st.aTaken ? 'home' : 'away');
+  sync.update({ penalties: { ...pen, visible: true, [side]: list, turn: nextTurn } });
+  return true;
 }
 function undoLastPenalty() {
-  const pen = state.penalties || { visible: true, home: [], away: [], turn: 'home' };
-  const prevSide = pen.turn === 'home' ? 'away' : 'home';
-  const list = Array.isArray(pen[prevSide]) ? [...pen[prevSide]] : [];
-  if (!list.length) return;
+  const pen = penaltiesState();
+  const hTaken = computePenaltyStatus(pen).hTaken, aTaken = computePenaltyStatus(pen).aTaken;
+  let prevSide = pen.turn === 'home' ? 'away' : 'home';
+  if (hTaken !== aTaken) prevSide = hTaken > aTaken ? 'home' : 'away';
+  let list = Array.isArray(pen[prevSide]) ? [...pen[prevSide]] : [];
+  if (!list.length) {
+    prevSide = prevSide === 'home' ? 'away' : 'home';
+    list = Array.isArray(pen[prevSide]) ? [...pen[prevSide]] : [];
+  }
+  if (!list.length) return false;
   list.pop();
-  sync.update({ penalties: { ...pen, [prevSide]: list, turn: prevSide } });
+  const st = computePenaltyStatus({ ...pen, [prevSide]: list });
+  const nextTurn = st.winner ? prevSide : (st.hTaken <= st.aTaken ? 'home' : 'away');
+  sync.update({ penalties: { ...pen, [prevSide]: list, turn: nextTurn } });
+  return true;
 }
 function resetPenalties() {
-  sync.update({
-    penalties: { visible: false, home: [], away: [], turn: 'home' },
-    activeOverlayTriggers: { penalties: null },
-  });
+  const pen = penaltiesState();
+  sync.update({ penalties: { ...pen, visible: !!pen.visible, home: [], away: [], turn: 'home' } });
 }
 
 function lineupViewResolved() {
@@ -2708,15 +2715,16 @@ function directorTemplate(){
               <div class="field"><label>Stoppage +X'</label><input id="stoppage" type="number" min="0"></div>
             </div>
             <div class="sep"></div>
-            <div class="grid3">
+            <div class="grid4">
               <div class="field"><label>Period</label><select id="period"><option>1ST</option><option>2ND</option><option>HT</option><option>FT</option><option>ET</option><option>ET1</option><option>ET2</option><option>PEN</option><option>PENS</option><option>PRE</option></select></div>
               <div class="field"><label>Clock</label><div class="row"><button class="btn good" id="clock-toggle">Start</button><button class="btn sm" id="clock-reset">Reset</button></div></div>
+              <div class="field"><label>Added Time (+1–15)</label><div class="row"><input id="added-time-input" type="number" min="1" max="15" value="1" style="max-width:72px" title="Stoppage minutes (+1 to +15)"><button class="btn sm primary" id="added-time-show">Show Board</button><button class="btn sm" id="added-time-hide">Hide</button></div></div>
               <div class="field"><label>Scorebug</label><div class="row"><button class="btn sm" id="scorebug-toggle">Toggle</button><span class="pill" id="scorebug-state">ON</span></div></div>
             </div>
             <div class="grid3" style="margin-top:10px">
-              <div class="field"><label>Added time (+N')</label><div class="row"><input id="added-time-input" type="number" min="0" max="20" value="0" style="max-width:90px"><button class="btn sm primary" id="added-time-set">Set +N'</button><button class="btn sm" id="added-time-clear">Clear</button></div></div>
               <div class="field"><label>Aggregate (2-leg)</label><label class="check"><input type="checkbox" id="agg-enabled"> Show AGG on scorebug</label></div>
               <div class="field"><label>First-leg scores</label><div class="row"><input id="agg-home" type="number" min="0" value="0" style="max-width:90px" placeholder="Home"><input id="agg-away" type="number" min="0" value="0" style="max-width:90px" placeholder="Away"></div></div>
+              <div class="field"><label>Stoppage display</label><div class="tiny muted" style="margin-top:8px">Board shows “+N MIN” beside scorebug. Clock gets a subtle accent after 45:00 / 90:00.</div></div>
             </div>
           </div>
 
@@ -2735,13 +2743,17 @@ function directorTemplate(){
               <div class="field"><label>Penalties — away</label><input id="pen-away" type="number" min="0" value="0"></div>
               <div class="field"><label>Shootout round</label><input id="pen-round" type="number" min="1" value="1"></div>
             </div>
-            <div class="row wrap" style="margin-top:8px">
-              <button class="btn sm good" data-pen-step="home">+ Home scored</button>
-              <button class="btn sm bad" data-pen-step="home-miss">+ Home miss</button>
-              <button class="btn sm good" data-pen-step="away">+ Away scored</button>
-              <button class="btn sm bad" data-pen-step="away-miss">+ Away miss</button>
-              <button class="btn sm" data-pen-step="undo">Undo last kick</button>
-              <button class="btn sm" data-pen-step="reset">Reset shootout</button>
+            <div class="row wrap" style="margin-top:8px;gap:6px">
+              <button type="button" class="btn sm good" data-pen-step="home" title="Home goal">Home ✓</button>
+              <button type="button" class="btn sm bad" data-pen-step="home-miss" title="Home miss">Home ✗</button>
+              <button type="button" class="btn sm good" data-pen-step="away" title="Away goal">Away ✓</button>
+              <button type="button" class="btn sm bad" data-pen-step="away-miss" title="Away miss">Away ✗</button>
+              <button type="button" class="btn sm" data-pen-step="undo">Undo Shot</button>
+              <button type="button" class="btn sm" data-pen-step="reset">Reset Shootout</button>
+              <button type="button" class="btn sm primary" id="penalty-show" data-pen-bar-toggle>Show/Hide Shootout Bar</button>
+              <span class="pill" id="pen-bar-state">OFF</span>
+            </div>
+            <div class="row wrap" style="margin-top:6px;gap:10px;align-items:center">
               <span class="tiny muted" id="pen-status">Home to kick first · Best of 5</span>
             </div>
           </div>
@@ -2774,6 +2786,22 @@ function directorTemplate(){
               <button class="event-card" data-event="standings"><span class="emoji">🏆</span><strong>Table standings</strong><small>League table</small></button>
               <button class="event-card" data-event="channelbug"><span class="emoji">🔴</span><strong>Channel bug</strong><small>On / off + LIVE</small></button>
             </div>
+          </div>
+
+          <div class="dir-section">
+            <h3>Penalty Shootout Tracker</h3>
+            <div class="section-hint">Records each shot for the scorebug shootout strip (green ✓ goal, red ✕ miss, dot pending). Best of 5 + sudden death.</div>
+            <div class="row wrap" style="gap:6px">
+              <button type="button" class="btn sm good" data-pen-step="home">Home ✓</button>
+              <button type="button" class="btn sm bad" data-pen-step="home-miss">Home ✗</button>
+              <button type="button" class="btn sm good" data-pen-step="away">Away ✓</button>
+              <button type="button" class="btn sm bad" data-pen-step="away-miss">Away ✗</button>
+              <button type="button" class="btn sm" data-pen-step="undo">Undo Shot</button>
+              <button type="button" class="btn sm" data-pen-step="reset">Reset Shootout</button>
+              <button type="button" class="btn sm primary" data-pen-bar-toggle>Show/Hide Shootout Bar</button>
+              <span class="pill" data-pen-bar-state>OFF</span>
+            </div>
+            <div class="tiny muted" data-pen-status style="margin-top:8px">Best of 5 · round 1</div>
           </div>
 
           <div class="dir-section">
@@ -3312,6 +3340,32 @@ function directorTemplate(){
         </div>
         <div class="tiny muted" style="margin-top:10px">Use Home/Away XI to show that team's pitch card/lineup on OBS.</div>
         <div class="hotkey-legend"><strong>Hotkeys</strong> <button type="button" class="btn sm" id="hotkeys-manage-btn" style="padding:2px 6px;font-size:10px">⌨ Customize</button><br><span id="hotkey-legend-text">Space: Clock · G: Goal · Y/R: Card · O: Offside · W: Wipe · C: Clear · 1/2/3: Home/Away/Both XI</span><br><span class="tiny muted">Shift+Key = Away (G/Y/R/O)</span></div>
+      </div>
+      <div class="card side-card obs-ws-card" id="obs-bridge-card">
+        <div class="obs-ws-head">
+          <h2>OBS Auto-Bridge</h2>
+          <span class="obs-ws-state"><span class="obs-ws-dot" id="obs-ws-dot"></span><span id="obs-ws-state-label">Disabled</span></span>
+        </div>
+        <div class="obs-ws-checks" style="margin-top:0">
+          <label><input type="checkbox" id="obs-ws-enabled"> Enable OBS WebSocket bridge</label>
+        </div>
+        <div class="field"><label for="obs-ws-url">WebSocket URL (ws://host:port)</label><input type="text" id="obs-ws-url" class="mono" placeholder="ws://127.0.0.1:4455" autocomplete="off" spellcheck="false"></div>
+        <div class="field"><label for="obs-ws-password">WebSocket Password</label><input type="password" id="obs-ws-password" placeholder="OBS password (if set)" autocomplete="off"></div>
+        <div class="grid2">
+          <div class="field"><label for="obs-ws-replay-scene">Replay Cam scene</label><input type="text" id="obs-ws-replay-scene" placeholder="Replay Cam" autocomplete="off"></div>
+          <div class="field"><label for="obs-ws-live-scene">Live Cam scene</label><input type="text" id="obs-ws-live-scene" placeholder="Live Cam" autocomplete="off"></div>
+        </div>
+        <div class="obs-ws-checks">
+          <label><input type="checkbox" id="obs-ws-save-on-goal"> Save Replay Buffer on Goal</label>
+          <label style="justify-content:space-between">Replay hold (sec)<input type="number" id="obs-ws-replay-secs" min="1" max="60" step="1" value="6" style="width:70px"></label>
+        </div>
+        <div class="row wrap" style="gap:6px">
+          <button type="button" class="btn sm" id="obs-ws-test">Test Connection</button>
+          <button type="button" class="btn sm" id="obs-ws-save-now">Save Buffer</button>
+          <button type="button" class="btn sm primary" id="obs-ws-replay-switch" style="flex:1;min-width:120px">Replay Switch</button>
+        </div>
+        <div class="obs-ws-flow">Replay Buffer → Wait → Live Cam</div>
+        <div class="obs-ws-note" id="obs-ws-note">Optional · Off by default. Enable OBS WebSocket in OBS → Tools → WebSocket Server Settings (default port 4455).</div>
       </div>
       <div class="card side-card">
         <h2>Network info</h2>
@@ -4068,6 +4122,7 @@ function renderDirector(){
   const set=(sel,val)=>{const el=$(sel); if(el && document.activeElement!==el) el.value=val;};
   set('#score-home',state.scores?.home??0); set('#score-away',state.scores?.away??0);
   set('#clock',state.clockSeconds??0); set('#stoppage',state.stoppageTime??0);
+  set('#added-time-input', Math.max(1, Math.min(15, Math.floor(Number(state.addedTime) || 1))));
   const period=$('#period'); if(period && document.activeElement!==period) period.value=state.period||'1ST';
   const fh=$('#formation-home'),fa=$('#formation-away');
   if(fh) fh.value=formationFor('home');
@@ -4119,16 +4174,18 @@ function renderDirector(){
     const value=key==='home'?penView.hScore:key==='away'?penView.aScore:penView.round;
     if(el && document.activeElement!==el) el.value=value;
   });
-  const penStatus=$('#pen-status');
-  if(penStatus){
-    const key=`${penView.isSudden?'sd':'bo5'}:${penView.winner||''}:${pens.turn||'home'}`;
-    if(penStatus.dataset.state!==key){
-      penStatus.dataset.state=key;
-      if(penView.winner) penStatus.textContent=`${abbrev(penView.winner)} wins ${penView.hScore}–${penView.aScore}.`;
-      else if(penView.isSudden) penStatus.textContent=`Sudden death · round ${penView.round} · ${abbrev(pens.turn||'home')} to kick.`;
-      else penStatus.textContent=`Best of 5 · round ${penView.round} · ${abbrev(pens.turn||'home')} to kick.`;
-    }
-  }
+  const penStateKey=`${penView.hScore}:${penView.aScore}:${penView.hTaken}:${penView.aTaken}:${penView.isSudden?'sd':'bo5'}:${penView.winner||''}:${pens.turn||'home'}`;
+  const defaultPenMsg = penView.winner
+    ? `${abbrev(penView.winner)} wins ${penView.hScore}–${penView.aScore}.`
+    : (penView.isSudden
+      ? `Sudden death · round ${penView.round} · ${abbrev(pens.turn||'home')} to kick.`
+      : `Best of 5 · round ${penView.round} · ${abbrev(pens.turn||'home')} to kick.`);
+  $$('#pen-status,[data-pen-status]').forEach(el=>{
+    if(el.dataset.state!==penStateKey){ el.dataset.state=penStateKey; penStatusNote=''; el.textContent=defaultPenMsg; }
+    else if(!penStatusNote && el.textContent!==defaultPenMsg){ el.textContent=defaultPenMsg; }
+  });
+  const barOn = !!(state.penalties?.visible || state.activeOverlayTriggers?.penalties);
+  $$('#pen-bar-state,[data-pen-bar-state]').forEach(el=>{ el.textContent=barOn?'Bar ON':'Bar OFF'; });
   $$('[data-lineup-view]').forEach(b=>b.classList.toggle('active',b.dataset.lineupView===(state.lineupView||'home')));
   const lcs=$('#lineup-card-style'); if(lcs && document.activeElement!==lcs) lcs.value=state.lineupCardStyle==='jerseys'?'jerseys':'cards';
   const ldm=$('#lineup-display-mode'); if(ldm && document.activeElement!==ldm) ldm.value=state.lineupDisplayMode==='showcase'?'showcase':'wave';
@@ -4341,6 +4398,7 @@ function triggerGoal(side,player={num:'',name:'Goal scorer'},assist=''){
   sync.trigger({type:'goal',overlay:'goal',side:s,player,assist,minute:minuteNow(),label:evLabels.goal,eventLabels:evLabels, ...patch});
   if(Object.keys(patch).length) sync.update(patch);
   logMatchEvent('goal', s, player, assist ? `Assist: ${assist}` : `${evLabels.goal} · ${s==='home'?'Home':'Away'}`, snapshot);
+  obsBridgeOnGoal();
 }
 function triggerCard(side,type,player={num:'',name:'Player'},reason){
   const evLabels = currentEventLabels();
@@ -4616,7 +4674,7 @@ function handleEventName(name){
 function setMatchPhase(phase){
   const next=['ET1','ET2','PENS','FT'].includes(phase)?phase:'FT';
   const patch={period:next,clockSeconds:0,clockSec:0,clockBaseSec:0,clockBaseSeconds:0,clockStartedAt:null,clockRunning:false};
-  if(next==='PENS'){ patch.penalties=freshPenalties(); patch.activeOverlayTriggers={penalties:null}; }
+  if(next==='PENS'){ patch.penalties={...freshPenalties(),visible:true}; patch.activeOverlayTriggers={penalties:null}; }
   sync.update(patch);
 }
 function freshPenalties(){
@@ -4627,27 +4685,10 @@ function penaltyOutcome(homeKicks,awayKicks){
   const st=computePenaltyStatus({home:homeKicks,away:awayKicks});
   return {phase:st.winner?'complete':(st.isSudden?'suddenDeath':'bestOf5'),winner:st.winner};
 }
-function normalizePenalties(p={}){
-  const list=(v)=>Array.isArray(v)?v.slice(0,50).map(k=>(k===true||k==='scored'||k==='goal'||k==='on')?'scored':'missed'):null;
-  let home=list(p.home), away=list(p.away);
-  const homeKicks=list(p.homeKicks), awayKicks=list(p.awayKicks);
-  // Accept the older numeric/kick-array payloads as well as the array-based board shape.
-  if(!home && !away && (homeKicks||awayKicks)){ home=homeKicks||[]; away=awayKicks||[]; }
-  const num=(v)=>Math.max(0,Math.min(50,Math.floor(Number(v)||0)));
-  if(!home && !away){ home=Array(num(p.home)).fill('scored'); away=Array(num(p.away)).fill('scored'); }
-  home=home||[]; away=away||[];
-  const turn=p.turn==='away'?'away':'home';
-  const next={...(isObj(p)?p:{}),visible:p.visible===true,home,away,turn,homeKicks:home,awayKicks:away};
-  const st=computePenaltyStatus(next);
-  return {
-    ...next,
-    homeScore:st.hScore, awayScore:st.aScore, round:st.round,
-    phase:st.winner?'complete':(st.isSudden?'suddenDeath':'bestOf5'),
-    winner:st.winner, nextSide:st.winner?null:turn,
-  };
-}
+function normalizePenalties(p={}){ return PC.normalizePenalties(p||{}); }
 function penaltiesState(){ return normalizePenalties(state.penalties||{}); }
-function setPenStatus(msg){ const el=$('#pen-status'); if(el) el.textContent=msg; }
+let penStatusNote = '';
+function setPenStatus(msg){ penStatusNote = String(msg||''); $$('#pen-status,[data-pen-status]').forEach(el=>{ if(el.textContent!==penStatusNote) el.textContent=penStatusNote; }); }
 // Compatibility patch writer: legacy homeKicks/awayKicks inputs map onto the array board.
 function updatePenalties(patch){
   const cur=penaltiesState();
@@ -4673,16 +4714,19 @@ function penaltyStep(which){
     if(!confirm('Reset the penalty shootout? All kicks will be cleared.')) return;
     resetPenalties(); setPenStatus('Shootout reset — home to kick first.'); return;
   }
-  if(v==='undo'){ undoLastPenalty(); setPenStatus('Last kick removed.'); return; }
+  if(v==='undo'){
+    if(undoLastPenalty()) setPenStatus('Last shot undone.');
+    else setPenStatus('Nothing to undo — no shots recorded.');
+    return;
+  }
   const side=v.startsWith('home')?'home':(v.startsWith('away')?'away':'');
   if(!side) return;
-  const curState=penaltiesState();
-  const cur=computePenaltyStatus(curState);
+  const cur=computePenaltyStatus(penaltiesState());
   if(cur.winner){ setPenStatus('Shootout complete — reset to start again.'); return; }
-  if(curState.turn && side !== curState.turn){ setPenStatus(`${abbrev(curState.turn)} to kick next.`); return; }
-  recordPenalty(side,v.includes('miss')?'missed':'scored');
+  const ok = recordPenalty(side, v.includes('miss') ? 'miss' : 'goal');
   const pen=penaltiesState();
   const next=computePenaltyStatus(pen);
+  if(!ok){ setPenStatus('Shot not recorded.'); return; }
   if(next.winner) setPenStatus(`${abbrev(next.winner)} wins the shootout ${next.hScore}–${next.aScore}.`);
   else if(next.isSudden) setPenStatus(`Sudden death · round ${next.round} — ${abbrev(pen.turn)} to kick.`);
   else setPenStatus(`Best of 5 · round ${next.round} — ${abbrev(pen.turn)} to kick.`);
@@ -4694,11 +4738,12 @@ function showPenaltyBoard(){
   });
 }
 function togglePenaltyBoard(){
-  const pen=state.penalties||{visible:false,home:[],away:[],turn:'home'};
-  const visible=!pen.visible;
-  const patch={penalties:{...pen,visible}};
-  if(!visible) patch.activeOverlayTriggers={penalties:null};
-  sync.update(patch);
+  const pen=penaltiesState();
+  const visible=!(pen.visible||state.activeOverlayTriggers?.penalties);
+  sync.update({
+    penalties:{...pen,visible},
+    activeOverlayTriggers:{...(state.activeOverlayTriggers||{}),penalties:visible?{active:true}:null},
+  });
 }
 
 /* ============================================================
@@ -5323,22 +5368,36 @@ function wireDirector(){
   /* Extra time / penalties */
   $$('[data-match-phase]').forEach(b=>b.onclick=()=>setMatchPhase(b.dataset.matchPhase));
   $$('[data-pen-step]').forEach(b=>b.onclick=()=>penaltyStep(b.dataset.penStep));
-  $('#penalty-show')?.addEventListener('click',togglePenaltyBoard);
+  $$('[data-pen-bar-toggle]').forEach(b=>b.onclick=()=>togglePenaltyBoard());
   [['pen-home','home'],['pen-away','away'],['pen-round','round']].forEach(([id,key])=>{
     $('#'+id)?.addEventListener('change',e=>{
       const value=Math.max(0,Math.floor(Number(e.target.value)||0));
       if(key==='round'){ updatePenalties({round:Math.max(1,value)}); return; }
       const cur=penaltiesState();
       const kicks={homeKicks:cur.homeKicks,awayKicks:cur.awayKicks};
-      kicks[key==='home'?'homeKicks':'awayKicks']=Array(Math.min(12,value)).fill('scored');
+      kicks[key==='home'?'homeKicks':'awayKicks']=Array(Math.min(12,value)).fill('goal');
       updatePenalties(kicks);
     });
   });
 
-  const setAddedTime = (val)=>sync.update({addedTime:Math.max(0, Math.min(20, Math.floor(Number(val)||0)))});
-  $('#added-time-set')?.addEventListener('click',()=>setAddedTime($('#added-time-input')?.value));
-  $('#added-time-clear')?.addEventListener('click',()=>{ setAddedTime(0); const i=$('#added-time-input'); if(i) i.value='0'; });
-  $('#added-time-input')?.addEventListener('change',e=>setAddedTime(e.target.value));
+  const clampAddedTime = (val)=>Math.max(1, Math.min(15, Math.floor(Number(val)||1)));
+  const readAddedTimeInput = ()=>clampAddedTime($('#added-time-input')?.value || state.addedTime || 1);
+  const setAddedTimeBoard = (active)=>{
+    const next = readAddedTimeInput();
+    const inp = $('#added-time-input');
+    if (inp) inp.value = String(next);
+    sync.update({
+      addedTime: next,
+      activeOverlayTriggers: { ...(state.activeOverlayTriggers || {}), addedTimeBoard: !!active }
+    });
+  };
+  $('#added-time-show')?.addEventListener('click',()=>setAddedTimeBoard(true));
+  $('#added-time-hide')?.addEventListener('click',()=>setAddedTimeBoard(false));
+  $('#added-time-input')?.addEventListener('change',e=>{
+    const next = clampAddedTime(e.target.value);
+    e.target.value = String(next);
+    sync.update({ addedTime: next });
+  });
   const syncAgg = ()=>sync.update({aggregate:{
     enabled: !!$('#agg-enabled')?.checked,
     home: Math.max(0, Math.floor(Number($('#agg-home')?.value)||0)),
@@ -5377,7 +5436,7 @@ function wireDirector(){
       stats:{possession:{home:50,away:50},shots:{home:0,away:0},shotsOnTarget:{home:0,away:0},corners:{home:0,away:0},fouls:{home:0,away:0},offsides:{home:0,away:0},yellowCards:{home:0,away:0},redCards:{home:0,away:0},saves:{home:0,away:0}},
       analytics: PC.defaultAnalytics(),
       activeOverlay:null,
-      activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,matchday:null,referee:null,fixtures:null,form:null,standings:null,lineup:false,lineupShowcase:false,stats:false,...spotlightNullMap(),scoreboard:state.activeOverlayTriggers?.scoreboard!==false,channelBug:state.activeOverlayTriggers?.channelBug!==false},
+      activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,matchday:null,referee:null,fixtures:null,form:null,standings:null,lineup:false,lineupShowcase:false,stats:false,...spotlightNullMap(),scoreboard:state.activeOverlayTriggers?.scoreboard!==false,channelBug:state.activeOverlayTriggers?.channelBug!==false,addedTimeBoard:false},
       activeOverlays:{scoreboard:state.activeOverlayTriggers?.scoreboard!==false,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:!!state.ticker?.visible,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null},
     });
     toast('New match reset complete. Theme, logos, ticker, presets and standings kept.');
@@ -6915,9 +6974,587 @@ function openHotkeysModal(){
   };
 }
 
+/* ============================================================
+   OBS WEBSOCKET AUTO-BRIDGE (OBS v5 native WebSocket, zero deps)
+   Disabled by default; fails silently with clear toast + dot.
+   ============================================================ */
+const OBS_WS_LS_KEY = 'pitchcast-obs-ws-bridge';
+const OBS_WS_DEFAULTS = {
+  enabled: false,
+  url: 'ws://127.0.0.1:4455',
+  password: '',
+  replayScene: 'Replay Cam',
+  liveScene: 'Live Cam',
+  replaySecs: 6,
+  saveOnGoal: false,
+};
+let obsBridgeCfg = loadObsBridgeCfg();
+let obsReplayRunning = false;
+let obsReplayToken = 0;
+let obsSaveInFlight = false;
+let obsTestBusy = false;
+let obsAutoConnectTimer = null;
+const obsNotifyRate = { msg: '', at: 0 };
+
+function loadObsBridgeCfg() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(OBS_WS_LS_KEY) || 'null');
+    const cfg = { ...OBS_WS_DEFAULTS, ...(raw && typeof raw === 'object' ? raw : {}) };
+    cfg.enabled = cfg.enabled === true;
+    cfg.saveOnGoal = cfg.saveOnGoal === true;
+    cfg.url = String(cfg.url || OBS_WS_DEFAULTS.url).trim();
+    cfg.password = String(cfg.password ?? '');
+    cfg.replayScene = String(cfg.replayScene ?? OBS_WS_DEFAULTS.replayScene);
+    cfg.liveScene = String(cfg.liveScene ?? OBS_WS_DEFAULTS.liveScene);
+    cfg.replaySecs = Math.max(1, Math.min(60, Math.round(Number(cfg.replaySecs) || OBS_WS_DEFAULTS.replaySecs)));
+    return cfg;
+  } catch {
+    return { ...OBS_WS_DEFAULTS };
+  }
+}
+function saveObsBridgeCfg() {
+  try { localStorage.setItem(OBS_WS_LS_KEY, JSON.stringify(obsBridgeCfg)); } catch {}
+}
+
+function normalizeObsWsUrl(raw) {
+  let s = String(raw || '').trim() || OBS_WS_DEFAULTS.url;
+  if (!/^wss?:\/\//i.test(s)) s = 'ws://' + s.replace(/^\/+/, '');
+  const u = new URL(s);
+  if (u.protocol !== 'ws:' && u.protocol !== 'wss:') throw new Error('URL must start with ws:// or wss://');
+  if (!u.port && u.protocol === 'ws:') {
+    const authority = s.replace(/^wss?:\/\//i, '').split(/[/?#]/)[0];
+    if (!authority.includes(':')) u.port = '4455';
+  }
+  return u.toString();
+}
+
+/* Pure-JS SHA-256 so OBS auth works over plain-HTTP LAN pages where crypto.subtle is unavailable. */
+function sha256Bytes(input) {
+  const K = [
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
+  ];
+  const len = input.length;
+  const total = (((len + 9) + 63) & ~63);
+  const msg = new Uint8Array(total);
+  msg.set(input);
+  msg[len] = 0x80;
+  const dv = new DataView(msg.buffer);
+  dv.setUint32(total - 8, Math.floor((len * 8) / 4294967296), false);
+  dv.setUint32(total - 4, (len * 8) >>> 0, false);
+  let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
+  const w = new Uint32Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let off = 0; off < total; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i-15], 7) ^ rotr(w[i-15], 18) ^ (w[i-15] >>> 3);
+      const s1 = rotr(w[i-2], 17) ^ rotr(w[i-2], 19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
+    for (let i = 0; i < 64; i++) {
+      const s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const t1 = (h + s1 + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h=g; g=f; f=e; e=(d + t1) >>> 0; d=c; c=b; b=a; a=(t1 + t2) >>> 0;
+    }
+    h0=(h0+a)>>>0; h1=(h1+b)>>>0; h2=(h2+c)>>>0; h3=(h3+d)>>>0;
+    h4=(h4+e)>>>0; h5=(h5+f)>>>0; h6=(h6+g)>>>0; h7=(h7+h)>>>0;
+  }
+  const out = new Uint8Array(32);
+  const odv = new DataView(out.buffer);
+  [h0,h1,h2,h3,h4,h5,h6,h7].forEach((v, i) => odv.setUint32(i * 4, v, false));
+  return out;
+}
+function utf8Bytes(str) {
+  if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(String(str));
+  const s = unescape(encodeURIComponent(String(str)));
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+function b64OfBytes(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+function obsAuthToken(password, salt, challenge) {
+  const secretB64 = b64OfBytes(sha256Bytes(utf8Bytes(String(password) + String(salt))));
+  return b64OfBytes(sha256Bytes(utf8Bytes(secretB64 + String(challenge))));
+}
+
+function createObsWsClient() {
+  let sock = null;
+  let identified = false;
+  let status = 'off'; // off | connecting | connected | error
+  let connectedUrl = '';
+  let connectPromise = null;
+  let connectSettle = null;
+  let handshakeTimer = null;
+  let reqSeq = 0;
+  let lastCloseCode = 0;
+  const pending = new Map();
+
+  function clearHandshakeTimer() {
+    if (handshakeTimer) { clearTimeout(handshakeTimer); handshakeTimer = null; }
+  }
+  function rejectAllPending(reason) {
+    for (const [, entry] of pending) {
+      clearTimeout(entry.timer);
+      entry.reject(new Error(reason));
+    }
+    pending.clear();
+  }
+  function setStatus(next) {
+    status = next;
+    renderObsBridgeStatus();
+  }
+  function closeSock(code = 1000, reason = 'client close') {
+    clearHandshakeTimer();
+    const s = sock;
+    sock = null;
+    identified = false;
+    connectedUrl = '';
+    rejectAllPending('OBS connection closed');
+    if (s) {
+      s.onopen = s.onmessage = s.onerror = s.onclose = null;
+      try { s.close(code, reason); } catch {}
+    }
+    connectPromise = null;
+    connectSettle = null;
+  }
+  function closeReasonFor(ev, targetUrl) {
+    if (ev.code === 4009) return 'Wrong OBS WebSocket password (authentication failed)';
+    if (ev.code === 4010) return 'OBS WebSocket RPC version not supported';
+    if (ev.code === 4011) return 'OBS closed the WebSocket session';
+    if (ev.code === 1000 || ev.code === 1005) return 'Connection closed by OBS';
+    return `Cannot reach OBS at ${targetUrl} — enable WebSocket Server in OBS (Tools → WebSocket Server Settings)`;
+  }
+
+  function connect(opts = {}) {
+    if (identified && sock && sock.readyState === WebSocket.OPEN) return Promise.resolve();
+    if (connectPromise) return connectPromise;
+
+    let url;
+    try { url = normalizeObsWsUrl(opts.url || obsBridgeCfg.url); }
+    catch (e) {
+      setStatus('error');
+      return Promise.reject(new Error('Invalid OBS WebSocket URL — use ws://host:port (e.g. ws://127.0.0.1:4455)'));
+    }
+
+    closeSock(1000, 'reconnect');
+    setStatus('connecting');
+    const timeoutMs = Math.max(1500, Number(opts.timeoutMs) || 6500);
+    const password = String(opts.password !== undefined ? opts.password : obsBridgeCfg.password);
+
+    connectPromise = new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (err) => {
+        if (settled) return;
+        settled = true;
+        clearHandshakeTimer();
+        connectPromise = null;
+        connectSettle = null;
+        if (err) reject(err); else resolve();
+      };
+      connectSettle = finish;
+
+      let s;
+      try { s = new WebSocket(url); }
+      catch (e) {
+        setStatus('error');
+        finish(new Error('Could not open WebSocket: ' + (e?.message || e)));
+        return;
+      }
+      sock = s;
+      connectedUrl = url;
+
+      handshakeTimer = setTimeout(() => {
+        if (sock !== s) return;
+        closeSock(1000, 'handshake timeout');
+        setStatus('error');
+        finish(new Error('OBS connection timed out — check the URL and that OBS WebSocket Server is running'));
+      }, timeoutMs);
+
+      s.onmessage = (ev) => {
+        if (sock !== s) return;
+        let msg;
+        try { msg = JSON.parse(typeof ev.data === 'string' ? ev.data : ''); } catch { return; }
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.op === 0) {
+          const d = msg.d || {};
+          const identify = { rpcVersion: Math.min(Number(d.rpcVersion) || 1, 1), eventSubscriptions: 0 };
+          if (d.authentication && d.authentication.salt && d.authentication.challenge) {
+            identify.authentication = obsAuthToken(password, d.authentication.salt, d.authentication.challenge);
+          }
+          try { s.send(JSON.stringify({ op: 1, d: identify })); }
+          catch { finish(new Error('Failed to send OBS Identify')); }
+        } else if (msg.op === 2) {
+          identified = true;
+          lastCloseCode = 0;
+          setStatus('connected');
+          finish(null);
+        } else if (msg.op === 7) {
+          const d = msg.d || {};
+          const entry = pending.get(d.requestId);
+          if (!entry) return;
+          clearTimeout(entry.timer);
+          pending.delete(d.requestId);
+          const st = d.requestStatus || {};
+          if (st.result) {
+            entry.resolve(d.responseData || {});
+          } else {
+            const err = new Error(st.comment || `OBS request failed (code ${st.code || 'unknown'})`);
+            err.code = st.code;
+            entry.reject(err);
+          }
+        }
+      };
+
+      s.onerror = () => { /* onclose always follows with the close code */ };
+
+      s.onclose = (ev) => {
+        if (sock !== s) return;
+        lastCloseCode = ev.code || 0;
+        const wasIdentified = identified;
+        sock = null;
+        identified = false;
+        connectedUrl = '';
+        const msg = closeReasonFor(ev, url);
+        rejectAllPending(msg);
+        setStatus(obsBridgeCfg.enabled || !wasIdentified ? 'error' : 'off');
+        if (!wasIdentified) finish(new Error(msg));
+        else if (obsBridgeCfg.enabled && lastCloseCode !== 4009 && lastCloseCode !== 4011) scheduleObsAutoConnect(4000);
+      };
+    });
+
+    return connectPromise;
+  }
+
+  function disconnect() {
+    lastCloseCode = 0;
+    closeSock(1000, 'disabled');
+    setStatus('off');
+  }
+
+  function request(requestType, requestData, timeoutMs = 6000) {
+    if (!identified || !sock || sock.readyState !== WebSocket.OPEN) {
+      return Promise.reject(new Error('Not connected to OBS — enable the bridge or click Test Connection'));
+    }
+    const requestId = `pc-${Date.now().toString(36)}-${(++reqSeq).toString(36)}`;
+    const s = sock;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending.delete(requestId);
+        reject(new Error(`OBS request timed out: ${requestType}`));
+      }, Math.max(1000, timeoutMs));
+      pending.set(requestId, { resolve, reject, timer });
+      const payload = { op: 6, d: { requestType, requestId } };
+      if (requestData && typeof requestData === 'object' && Object.keys(requestData).length) payload.d.requestData = requestData;
+      try { s.send(JSON.stringify(payload)); }
+      catch (e) {
+        clearTimeout(timer);
+        pending.delete(requestId);
+        reject(new Error('Failed to send request to OBS'));
+      }
+    });
+  }
+
+  return {
+    connect, disconnect, request,
+    isConnected: () => !!(identified && sock && sock.readyState === WebSocket.OPEN),
+    getStatus: () => status,
+    getConnectedUrl: () => connectedUrl,
+    getLastCloseCode: () => lastCloseCode,
+  };
+}
+
+const obsWsClient = createObsWsClient();
+
+function renderObsBridgeStatus(noteText, isErrorNote) {
+  const dot = $('#obs-ws-dot');
+  const label = $('#obs-ws-state-label');
+  if (dot) {
+    dot.classList.remove('is-on', 'is-connecting', 'is-err');
+    const st = obsWsClient.getStatus();
+    if (st === 'connected') dot.classList.add('is-on');
+    else if (st === 'connecting' || (st === 'off' && obsBridgeCfg.enabled)) dot.classList.add('is-connecting');
+    else if (st === 'error') dot.classList.add('is-err');
+  }
+  if (label) {
+    const st = obsWsClient.getStatus();
+    let text = 'Disabled';
+    if (st === 'connected') text = obsBridgeCfg.enabled ? 'Connected' : 'Connected (off)';
+    else if (st === 'connecting') text = 'Connecting…';
+    else if (st === 'error') text = 'Offline';
+    else if (obsBridgeCfg.enabled) text = 'Connecting…';
+    if (label.textContent !== text) label.textContent = text;
+  }
+  if (noteText !== undefined) {
+    const note = $('#obs-ws-note');
+    if (note) {
+      note.textContent = noteText;
+      note.style.color = isErrorNote ? '#ff9aa5' : '';
+    }
+  }
+}
+
+function obsToast(msg) {
+  try { toast(msg); } catch {}
+}
+function obsFail(msg, forceToast = true) {
+  const clean = String(msg || 'OBS error').replace(/^OBS:\s*/i, '');
+  const full = 'OBS: ' + clean;
+  renderObsBridgeStatus(clean, true);
+  const now = Date.now();
+  if (forceToast || obsNotifyRate.msg !== full || now - obsNotifyRate.at > 15000) {
+    obsNotifyRate.msg = full;
+    obsNotifyRate.at = now;
+    obsToast(full);
+  }
+}
+
+function readObsBridgeForm() {
+  const next = { ...obsBridgeCfg };
+  const val = (id) => $(id)?.value;
+  const chk = (id) => !!$(id)?.checked;
+  if ($('#obs-ws-enabled')) next.enabled = chk('#obs-ws-enabled');
+  if ($('#obs-ws-url')) next.url = String(val('#obs-ws-url') || '').trim();
+  if ($('#obs-ws-password')) next.password = String(val('#obs-ws-password') || '');
+  if ($('#obs-ws-replay-scene')) next.replayScene = String(val('#obs-ws-replay-scene') || '').trim();
+  if ($('#obs-ws-live-scene')) next.liveScene = String(val('#obs-ws-live-scene') || '').trim();
+  if ($('#obs-ws-save-on-goal')) next.saveOnGoal = chk('#obs-ws-save-on-goal');
+  if ($('#obs-ws-replay-secs')) next.replaySecs = Math.max(1, Math.min(60, Math.round(Number(val('#obs-ws-replay-secs')) || 6)));
+  obsBridgeCfg = next;
+  saveObsBridgeCfg();
+  renderObsBridgeStatus();
+  return obsBridgeCfg;
+}
+
+function populateObsBridgeForm() {
+  const setVal = (id, v) => { const el = $(id); if (el) el.value = v; };
+  const setChk = (id, v) => { const el = $(id); if (el) el.checked = !!v; };
+  setChk('#obs-ws-enabled', obsBridgeCfg.enabled);
+  setVal('#obs-ws-url', obsBridgeCfg.url);
+  setVal('#obs-ws-password', obsBridgeCfg.password);
+  setVal('#obs-ws-replay-scene', obsBridgeCfg.replayScene);
+  setVal('#obs-ws-live-scene', obsBridgeCfg.liveScene);
+  setChk('#obs-ws-save-on-goal', obsBridgeCfg.saveOnGoal);
+  setVal('#obs-ws-replay-secs', obsBridgeCfg.replaySecs);
+  renderObsBridgeStatus();
+}
+
+async function ensureObsConnected(timeoutMs = 6000) {
+  if (obsWsClient.isConnected()) {
+    const wantUrl = normalizeObsWsUrl(obsBridgeCfg.url);
+    if (obsWsClient.getConnectedUrl() === wantUrl) return;
+  }
+  await obsWsClient.connect({ url: obsBridgeCfg.url, password: obsBridgeCfg.password, timeoutMs });
+}
+
+async function runObsBridgeTest() {
+  if (obsTestBusy) return;
+  obsTestBusy = true;
+  const btn = $('#obs-ws-test');
+  if (btn) { btn.disabled = true; btn.textContent = 'Testing…'; }
+  readObsBridgeForm();
+  renderObsBridgeStatus('Connecting to OBS…', false);
+  try {
+    obsWsClient.disconnect();
+    await obsWsClient.connect({ url: obsBridgeCfg.url, password: obsBridgeCfg.password, timeoutMs: 6500 });
+    const ver = await obsWsClient.request('GetVersion', {}, 5000);
+    const msg = `Connected to OBS Studio ${ver.obsVersion || ''} (WebSocket ${ver.obsWebSocketVersion || '5.x'})`;
+    renderObsBridgeStatus(msg, false);
+    obsToast('OBS: ' + msg);
+  } catch (err) {
+    obsFail(err?.message || 'Connection failed');
+  } finally {
+    obsTestBusy = false;
+    if (btn) { btn.disabled = false; btn.textContent = 'Test Connection'; }
+    renderObsBridgeStatus();
+  }
+}
+
+async function runObsSaveBuffer(manual) {
+  if (!manual && !(obsBridgeCfg.enabled && obsBridgeCfg.saveOnGoal)) return;
+  if (obsSaveInFlight) return;
+  obsSaveInFlight = true;
+  try {
+    await ensureObsConnected(6000);
+    await obsWsClient.request('SaveReplayBuffer', {}, 10000);
+    renderObsBridgeStatus('Replay buffer saved in OBS.', false);
+    obsToast('OBS: Replay buffer saved');
+  } catch (err) {
+    const msg = err?.code === 501 || err?.code === 500
+      ? 'Replay Buffer is not running in OBS — start it in OBS Settings → Output → Replay Buffer'
+      : (err?.message || 'Could not save replay buffer');
+    obsFail(msg);
+  } finally {
+    obsSaveInFlight = false;
+  }
+}
+
+function setObsReplayBtn() {
+  const btn = $('#obs-ws-replay-switch');
+  if (!btn) return;
+  btn.textContent = obsReplayRunning ? 'Cut to Live Cam' : 'Replay Switch';
+  btn.classList.toggle('bad', obsReplayRunning);
+  btn.classList.toggle('primary', !obsReplayRunning);
+}
+
+async function runObsReplaySwitch() {
+  readObsBridgeForm();
+  const replayScene = String(obsBridgeCfg.replayScene || '').trim();
+  const liveScene = String(obsBridgeCfg.liveScene || '').trim();
+
+  if (obsReplayRunning) {
+    // Second click cuts straight back to Live Cam.
+    obsReplayToken++;
+    obsReplayRunning = false;
+    setObsReplayBtn();
+    try {
+      await ensureObsConnected(5000);
+      await obsWsClient.request('SetCurrentProgramScene', { sceneName: liveScene }, 5000);
+      renderObsBridgeStatus(`Cut back to Live Cam (${liveScene}).`, false);
+      obsToast(`OBS: Back on Live Cam (${liveScene})`);
+    } catch (err) {
+      obsFail(`Could not switch to "${liveScene}": ${err?.message || 'OBS error'}`);
+    }
+    return;
+  }
+
+  if (!replayScene || !liveScene) {
+    obsFail('Enter both Replay Cam and Live Cam scene names in the OBS Auto-Bridge panel');
+    return;
+  }
+
+  obsReplayRunning = true;
+  const myToken = ++obsReplayToken;
+  setObsReplayBtn();
+  try {
+    await ensureObsConnected(6500);
+    if (obsReplayToken !== myToken) return;
+
+    // Step 1: Replay Buffer (switch OBS program to Replay Cam scene)
+    renderObsBridgeStatus(`Switching to Replay Buffer (${replayScene})…`, false);
+    await obsWsClient.request('SetCurrentProgramScene', { sceneName: replayScene }, 5000);
+    if (obsReplayToken !== myToken) return;
+
+    // Step 2: Wait (replay hold duration, interruptible via Cut to Live Cam)
+    const endAt = Date.now() + obsBridgeCfg.replaySecs * 1000;
+    while (Date.now() < endAt && obsReplayToken === myToken) {
+      const secsLeft = Math.max(1, Math.ceil((endAt - Date.now()) / 1000));
+      renderObsBridgeStatus(`On Replay Buffer (${replayScene}) · Live Cam in ${secsLeft}s`, false);
+      await new Promise((r) => setTimeout(r, Math.min(200, Math.max(20, endAt - Date.now()))));
+    }
+    if (obsReplayToken !== myToken) return;
+
+    // Step 3: Live Cam (switch OBS program back to Live Cam scene)
+    renderObsBridgeStatus(`Returning to Live Cam (${liveScene})…`, false);
+    await obsWsClient.request('SetCurrentProgramScene', { sceneName: liveScene }, 5000);
+    renderObsBridgeStatus(`Replay complete — Live Cam (${liveScene}) is live.`, false);
+    obsToast('OBS: Replay finished — back on Live Cam');
+  } catch (err) {
+    if (obsReplayToken === myToken) {
+      const msg = err?.message || 'OBS replay switch failed';
+      obsFail(msg.includes('scene') || err?.code === 600
+        ? `Scene error during replay switch (${msg}) — check scene names exist in OBS`
+        : msg);
+    }
+  } finally {
+    if (obsReplayToken === myToken) {
+      obsReplayRunning = false;
+      setObsReplayBtn();
+    }
+  }
+}
+
+function obsBridgeOnGoal() {
+  try {
+    if (!obsBridgeCfg.enabled || !obsBridgeCfg.saveOnGoal) return;
+    runObsSaveBuffer(false).catch(() => {});
+  } catch { /* never break goal graphics */ }
+}
+
+function scheduleObsAutoConnect(delayMs = 1200) {
+  if (obsAutoConnectTimer) clearTimeout(obsAutoConnectTimer);
+  obsAutoConnectTimer = null;
+  if (!obsBridgeCfg.enabled) return;
+  obsAutoConnectTimer = setTimeout(async () => {
+    obsAutoConnectTimer = null;
+    if (!obsBridgeCfg.enabled || obsWsClient.isConnected()) return;
+    // Do not hammer OBS when the password was rejected or session was kicked.
+    if (obsWsClient.getLastCloseCode() === 4009 || obsWsClient.getLastCloseCode() === 4011) return;
+    try {
+      await obsWsClient.connect({ timeoutMs: 6000 });
+      if (!obsReplayRunning) renderObsBridgeStatus('Connected to OBS.', false);
+    } catch {
+      // Background auto-connect fails silently to the status dot.
+      renderObsBridgeStatus();
+      scheduleObsAutoConnect(10000);
+    }
+  }, delayMs);
+}
+
+function wireObsBridge() {
+  if (!$('#obs-bridge-card')) return;
+  populateObsBridgeForm();
+  setObsReplayBtn();
+
+  $('#obs-ws-enabled')?.addEventListener('change', () => {
+    const enabled = $('#obs-ws-enabled').checked;
+    readObsBridgeForm();
+    if (enabled) {
+      renderObsBridgeStatus('Connecting to OBS…', false);
+      ensureObsConnected(6500).then(() => {
+        renderObsBridgeStatus('Connected to OBS.', false);
+        obsToast('OBS bridge connected');
+      }).catch((err) => {
+        obsFail(err?.message || 'Connection failed');
+      });
+    } else {
+      obsReplayToken++;
+      obsReplayRunning = false;
+      setObsReplayBtn();
+      if (obsAutoConnectTimer) { clearTimeout(obsAutoConnectTimer); obsAutoConnectTimer = null; }
+      obsWsClient.disconnect();
+      renderObsBridgeStatus('OBS bridge disabled.', false);
+    }
+  });
+
+  ['#obs-ws-url', '#obs-ws-password'].forEach((sel) => {
+    $(sel)?.addEventListener('change', () => {
+      const prevUrl = obsBridgeCfg.url, prevPass = obsBridgeCfg.password;
+      readObsBridgeForm();
+      if ((prevUrl !== obsBridgeCfg.url || prevPass !== obsBridgeCfg.password) && obsBridgeCfg.enabled) {
+        obsWsClient.disconnect();
+        ensureObsConnected(6500).catch((err) => obsFail(err?.message || 'Reconnect failed', false));
+      }
+    });
+  });
+  ['#obs-ws-replay-scene', '#obs-ws-live-scene', '#obs-ws-save-on-goal', '#obs-ws-replay-secs'].forEach((sel) => {
+    $(sel)?.addEventListener('change', () => readObsBridgeForm());
+  });
+
+  $('#obs-ws-test')?.addEventListener('click', () => { runObsBridgeTest(); });
+  $('#obs-ws-save-now')?.addEventListener('click', () => { runObsSaveBuffer(true); });
+  $('#obs-ws-replay-switch')?.addEventListener('click', () => { runObsReplaySwitch(); });
+
+  window.addEventListener('beforeunload', () => { try { obsWsClient.disconnect(); } catch {} });
+  scheduleObsAutoConnect(1000);
+}
+
 /* Boot: Director Deck only. State, sync, clock loop and skin tokens come from public/shared.js. */
 document.getElementById('app').innerHTML = directorTemplate();
 wireDirector();
+wireObsBridge();
 wireUpdateNotifications();
 PC.hydrateForPage();
 PC.registerServiceWorker();

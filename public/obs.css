@@ -35,6 +35,22 @@ body.is-obs::before,body.is-obs::after{display:none !important}
 .sb-period{font-size:13px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:var(--skin-accent)}
 .sb-clock{font-size:32px;font-weight:1000;font-variant-numeric:tabular-nums;line-height:1}
 .sb-stop{display:inline-block;padding:2px 7px;border-radius:7px;background:var(--skin-accent2);color:#161007;font-size:15px;font-weight:1000}
+.sb-meta.added-phase .sb-clock{color:var(--skin-accent2);text-shadow:0 0 18px rgba(251,209,107,.28)}
+.sb-meta.added-phase .sb-period{color:#ffd98a}
+/* 4th-official added-time board: anchored beside scorebug, no layout push/flicker */
+.sb-added-board{
+  position:absolute;left:calc(100% + 10px);top:50%;transform:translate3d(10px,-50%,0);
+  display:inline-flex;align-items:center;gap:8px;padding:10px 16px;min-width:132px;
+  background:linear-gradient(180deg,rgba(18,24,38,.96),rgba(7,11,20,.96));
+  border:1px solid rgba(255,255,255,.16);border-left:4px solid var(--skin-accent2);
+  border-radius:12px;box-shadow:0 14px 30px rgba(0,0,0,.35);color:#fff;
+  opacity:0;pointer-events:none;transition:opacity .22s ease,transform .28s cubic-bezier(.2,.9,.2,1);
+  white-space:nowrap;will-change:transform,opacity;
+}
+.sb-added-board.show{opacity:1;transform:translate3d(0,-50%,0)}
+.sb-added-board-label{font-size:10px;font-weight:1000;letter-spacing:.18em;text-transform:uppercase;color:rgba(226,232,240,.72)}
+.sb-added-board-value{font-size:30px;font-weight:1000;line-height:1;font-variant-numeric:tabular-nums;color:var(--skin-accent2);text-shadow:0 0 18px rgba(251,209,107,.2)}
+.sb-added-board-unit{font-size:12px;font-weight:1000;letter-spacing:.14em;color:#fff;margin-left:-2px}
 .sb-cards{display:flex;gap:4px;margin-top:2px;min-height:0;height:10px;align-items:center}
 .sb-cards:empty{display:none}
 .sb-card-tick{width:7px;height:10px;border-radius:2px;background:#ff4d5e;box-shadow:0 0 7px rgba(255,77,94,.45)}
@@ -1872,6 +1888,33 @@ input[type=range]{accent-color:var(--accent);padding:0;height:38px}
   @keyframes penPulse {
     50% { opacity: 0.55; transform: scale(0.9); }
   }
+
+/* Shootout tracker strip anchored directly under the scorebug (top:48px scorebug bottom ~142px, event-pop starts 210px) */
+.pens-strip{
+  position:absolute;top:150px;left:48px;z-index:26;pointer-events:none;
+  display:flex;align-items:center;gap:14px;padding:7px 14px;
+  background:linear-gradient(160deg,rgba(8,14,28,.96),rgba(4,7,16,.98));
+  border:1px solid rgba(255,255,255,.16);border-left:4px solid var(--skin-accent);
+  border-radius:12px;box-shadow:0 14px 32px rgba(0,0,0,.45);color:#fff;
+  font-family:var(--skin-font,inherit),'Noto Sans Gurmukhi','Noto Sans Devanagari',sans-serif;
+  will-change:opacity,transform;
+}
+.pens-strip.exiting{opacity:0;transition:opacity .25s ease}
+.pens-tag{font-size:9px;font-weight:1000;letter-spacing:.16em;text-transform:uppercase;color:var(--skin-accent);writing-mode:vertical-rl;transform:rotate(180deg);opacity:.95}
+.pens-side{display:flex;align-items:center;gap:10px}
+.pens-code{font-size:18px;font-weight:1000;letter-spacing:.04em;line-height:1;color:#fff}
+.pens-marks{display:flex;align-items:center;gap:5px;flex-wrap:nowrap}
+.pens-marks .pen-dot{width:21px;height:21px;font-size:11px;border-width:1.5px;flex:none}
+.pens-marks .pen-dot.pending{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.26);color:transparent}
+.pens-marks .pen-dot.pending::after{content:"";width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.38);display:block}
+.pens-marks .pen-dot.next{animation:none;border-color:var(--skin-accent);box-shadow:0 0 0 2px color-mix(in srgb, var(--skin-accent) 28%, transparent)}
+.pens-marks .pen-dot.next::after{background:var(--skin-accent)}
+.pens-center{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 12px;border-left:1px solid rgba(255,255,255,.12);border-right:1px solid rgba(255,255,255,.12)}
+.pens-score{display:flex;align-items:center;gap:7px;font-size:24px;font-weight:1000;line-height:1;font-variant-numeric:tabular-nums;color:#fff}
+.pens-score .pens-dash{font-size:15px;opacity:.4}
+.pens-meta{font-size:9px;font-weight:1000;letter-spacing:.1em;text-transform:uppercase;color:var(--skin-accent);white-space:nowrap}
+.pens-meta.is-sudden{color:#f59e0b}
+.pens-meta.is-won{color:#10b981}
 
 /* ============================================================
    GRID GRAPHIC BUILDER / OUTPUT (12 x 6 canvas)

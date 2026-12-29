@@ -488,12 +488,24 @@
   function onSkinChange(fn) { if (typeof fn === 'function') skinChangeHooks.push(fn); }
 
   /* ---- State normalization ---- */
+  function normalizeKickValue(k) {
+    if (k === true || k === 'scored' || k === 'goal' || k === 'on') return 'goal';
+    if (k === 'pending') return 'pending';
+    return 'miss';
+  }
+  function normalizeKickList(v) {
+    if (!Array.isArray(v)) return null;
+    const out = v.slice(0, 50).map(normalizeKickValue);
+    while (out.length && out[out.length - 1] === 'pending') out.pop();
+    return out;
+  }
   function computePenaltyStatus(pen) {
-    const h = Array.isArray(pen?.home) ? pen.home : [];
-    const a = Array.isArray(pen?.away) ? pen.away : [];
-    const hScore = h.filter((x) => x === 'scored').length;
-    const aScore = a.filter((x) => x === 'scored').length;
-    const hTaken = h.length, aTaken = a.length;
+    const h = normalizeKickList(pen?.home) || normalizeKickList(pen?.homeKicks) || [];
+    const a = normalizeKickList(pen?.away) || normalizeKickList(pen?.awayKicks) || [];
+    const hScore = h.filter((x) => x === 'goal').length;
+    const aScore = a.filter((x) => x === 'goal').length;
+    const hTaken = h.filter((x) => x === 'goal' || x === 'miss').length;
+    const aTaken = a.filter((x) => x === 'goal' || x === 'miss').length;
     let winner = null, isSudden = false;
     if (hTaken <= 5 && aTaken <= 5) {
       const hRem = 5 - hTaken, aRem = 5 - aTaken;
@@ -507,19 +519,20 @@
     const completedRounds = Math.min(hTaken, aTaken);
     const round = winner ? Math.max(hTaken, aTaken) : completedRounds + 1;
     const totalSlots = isSudden ? Math.max(5, round) : 5;
-    return { h, a, hScore, aScore, hTaken, aTaken, isSudden, winner, totalSlots, round };
+    return { h, a, home: h, away: a, hScore, aScore, hTaken, aTaken, isSudden, winner, totalSlots, round };
   }
   function normalizePenalties(p = {}) {
-    const list = (v) => Array.isArray(v) ? v.slice(0, 50).map((k) => (k === true || k === 'scored' || k === 'goal' || k === 'on') ? 'scored' : 'missed') : null;
+    p = isObj(p) ? p : {};
+    const list = normalizeKickList;
     let home = list(p.home), away = list(p.away);
     const homeKicks = list(p.homeKicks), awayKicks = list(p.awayKicks);
     if (!home && !away && (homeKicks || awayKicks)) { home = homeKicks || []; away = awayKicks || []; }
     const num = (v) => Math.max(0, Math.min(50, Math.floor(Number(v) || 0)));
-    if (!home && !away) { home = Array(num(p.home)).fill('scored'); away = Array(num(p.away)).fill('scored'); }
+    if (!home && !away) { home = Array(num(p.home)).fill('goal'); away = Array(num(p.away)).fill('goal'); }
     home = home || []; away = away || [];
-    const turn = p.turn === 'away' ? 'away' : 'home';
-    const next = { ...(isObj(p) ? p : {}), visible: p.visible === true, home, away, turn, homeKicks: home, awayKicks: away };
-    const st = computePenaltyStatus(next);
+    const st = computePenaltyStatus({ home, away });
+    const turn = p.turn === 'away' ? 'away' : (p.turn === 'home' ? 'home' : (st.hTaken <= st.aTaken ? 'home' : 'away'));
+    const next = { ...p, visible: p.visible === true, home, away, turn, homeKicks: home, awayKicks: away };
     return {
       ...next,
       homeScore: st.hScore, awayScore: st.aScore, round: st.round,
@@ -877,7 +890,7 @@
     get remoteInitLoaded() { return remoteInitLoaded; },
     persistentStateSlice, scheduleLocalSave, hydrateFromLocalStorage, exportMatchJson, importMatchJson,
     getTeam, abbrev, kit, teamColor, badge, channelLogoUrl, applySkin, onSkinChange,
-    computePenaltyStatus, normalizePenalties, normalizeCustomVars, normalizeCustomLabels,
+    computePenaltyStatus, normalizePenalties, normalizeKickValue, normalizeCustomVars, normalizeCustomLabels,
     normalizeSlotOverrides, normalizeSceneElement, normalizeStudioScene, normalizeRemoteState,
     applyRemote, SyncEngine, sync, renderBadge, setRender, render, hydrateForPage,
     getLiveClockSec, computeClockSeconds, syncClockDom, setClockHook, startClockLoop,

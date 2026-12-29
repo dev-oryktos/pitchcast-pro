@@ -348,7 +348,8 @@ function scaleObs(){
 function gfxScorebug() {
   const sc = state.scores || {};
   const stop = Number(state.stoppageTime) || 0;
-  const added = Number(state.addedTime) || 0;
+  const added = Math.max(0, Math.min(15, Math.floor(Number(state.addedTime) || 0)));
+  const addedBoardVisible = !!state.activeOverlayTriggers?.addedTimeBoard && added > 0;
   const agg = state.aggregate || { enabled: false, home: 0, away: 0 };
   const aggH = (Number(state.scores?.home) || 0) + (Number(agg.home) || 0);
   const aggA = (Number(state.scores?.away) || 0) + (Number(agg.away) || 0);
@@ -361,8 +362,10 @@ function gfxScorebug() {
   const awayRed = Array.from({ length: Math.min(redA, 5) }, () => '<i class="sb-red-dot"></i>').join('');
   const chan = state.assetsConfig?.channelLogoUrl || state.eventAssets?.competitionLogo || '';
   const channelLogo = `<span class="sb-channel-logo-wrap">${chan ? `<img class="sb-channel-logo" src="${esc(chan)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}</span>`;
-  const addedPill = added > 0 ? `<div class="sb-added-pill">+${esc(added)}'</div>` : '';
   const aggPill = agg.enabled ? `<div class="sb-agg-pill">AGG ${aggH} - ${aggA}</div>` : '';
+  const clockSec = getLiveClockSec();
+  const period = String(state.period || '').toUpperCase();
+  const inAddedPhase = !!state.clockRunning && ((period === '1ST' && clockSec >= 45 * 60) || (period === '2ND' && clockSec >= 90 * 60));
   return `<div class="gfx scorebug ${state.activeOverlayTriggers?.scoreboard === false ? 'hidden' : ''}">
     <div class="sb-team home">
       ${redH > 0 ? `<div class="sb-red-dots">${homeRed}</div>` : ''}
@@ -370,7 +373,6 @@ function gfxScorebug() {
       <div class="sb-info">
         <div class="sb-code">${esc(home.code)}</div>
         <div class="sb-name">${esc(home.name || home.code)}</div>
-        ${addedPill}
       </div>
       <div class="sb-kit"><i style="background:${esc(home.primary)}"></i><i style="background:${esc(home.secondary)}"></i></div>
     </div>
@@ -385,10 +387,15 @@ function gfxScorebug() {
       </div>
       <div class="sb-kit"><i style="background:${esc(away.primary)}"></i><i style="background:${esc(away.secondary)}"></i></div>
     </div>
-    <div class="sb-meta">
+    <div class="sb-meta${inAddedPhase ? ' added-phase' : ''}">
       ${channelLogo}
       <div class="sb-period" id="obs-period-text">${esc(state.period || '1ST')}</div>
       <div class="sb-clock"><span id="obs-clock-text">00:00</span><span class="sb-stop" id="obs-stop-text"${stop > 0 ? '' : ' style="display:none"'}>${stop > 0 ? `+${esc(stop)}'` : ''}</span></div>
+    </div>
+    <div class="sb-added-board${addedBoardVisible ? ' show' : ''}" aria-hidden="${addedBoardVisible ? 'false' : 'true'}">
+      <span class="sb-added-board-label">ADDED TIME</span>
+      <span class="sb-added-board-value">+${esc(added || 0)}</span>
+      <span class="sb-added-board-unit">MIN</span>
     </div>
   </div>`;
 }
@@ -654,127 +661,64 @@ function gfxWipeLayer(){
   return '';
 }
 function computePenaltyStatus(pen) {
-  const h = Array.isArray(pen?.home) ? pen.home : [];
-  const a = Array.isArray(pen?.away) ? pen.away : [];
-  const hScore = h.filter(x => x === 'scored').length;
-  const aScore = a.filter(x => x === 'scored').length;
-  const hTaken = h.length;
-  const aTaken = a.length;
-
-  let winner = null;
-  let isSudden = false;
-
-  if (hTaken <= 5 && aTaken <= 5) {
-    // Regulation Best-of-5 phase
-    const hRem = 5 - hTaken;
-    const aRem = 5 - aTaken;
-    if (hScore > aScore + aRem) {
-      winner = 'home';
-    } else if (aScore > hScore + hRem) {
-      winner = 'away';
-    } else if (hTaken === 5 && aTaken === 5 && hScore === aScore) {
-      // Tied after all 10 regulation kicks -> enter Sudden Death (Round 6)
-      isSudden = true;
-    }
-  } else {
-    // Sudden Death phase (Round 6, 7, 8, 9, ...)
-    isSudden = true;
-    // ONLY declare a winner after BOTH teams have completed the current round
-    if (hTaken === aTaken && hScore !== aScore) {
-      winner = hScore > aScore ? 'home' : 'away';
-    }
-  }
-
-  // Round number stays on the current incomplete round until BOTH teams kick
-  const completedRounds = Math.min(hTaken, aTaken);
-  const round = winner ? Math.max(hTaken, aTaken) : completedRounds + 1;
-
-  // Dot slots expand one round at a time in Sudden Death (never prematurely)
-  const totalSlots = isSudden ? Math.max(5, round) : 5;
-
-  return { h, a, hScore, aScore, hTaken, aTaken, isSudden, winner, totalSlots, round };
+  return PC.computePenaltyStatus(pen);
 }
 
 function renderPenDots(arr, totalSlots, isNextTurn, winner) {
+  const list = Array.isArray(arr) ? arr : [];
+  let pendingSeen = false;
   let html = '';
   for (let i = 0; i < totalSlots; i++) {
-    const res = arr[i];
-    if (res === 'scored') html += '<i class="pen-dot scored">✓</i>';
-    else if (res === 'missed') html += '<i class="pen-dot missed">✕</i>';
-    else if (i === arr.length && isNextTurn && !winner) html += '<i class="pen-dot next"></i>';
-    else html += '<i class="pen-dot"></i>';
+    const res = list[i];
+    if (res === 'goal' || res === 'scored') html += '<i class="pen-dot scored goal">✓</i>';
+    else if (res === 'miss' || res === 'missed') html += '<i class="pen-dot missed miss">✕</i>';
+    else {
+      const isNext = !pendingSeen && isNextTurn && !winner;
+      pendingSeen = true;
+      html += `<i class="pen-dot pending${isNext ? ' next' : ''}"></i>`;
+    }
   }
   return html;
 }
 
 function gfxPenalties() {
-  const pen = state.penalties || { visible: false, home: [], away: [], turn: 'home' };
+  const pen = normalizePenalties(state.penalties || { visible: false, home: [], away: [], turn: 'home' });
   const active = !!(pen.visible || state.activeOverlayTriggers?.penalties);
   if (!active) return '';
   const st = computePenaltyStatus(pen);
   const home = getTeam('home');
   const away = getTeam('away');
-  const badgeCls = st.winner ? 'is-won' : (st.isSudden ? 'is-sudden' : '');
-  const badgeTxt = st.winner
-    ? `${esc((st.winner==='away'?away.code:home.code))} WINS`
-    : (st.isSudden ? `SUDDEN DEATH · ROUND ${st.round}` : `ROUND ${st.round} · BEST OF 5`);
+  const metaTxt = st.winner
+    ? `${st.winner === 'away' ? away.code : home.code} WINS`
+    : (st.isSudden ? `SUDDEN DEATH · R${st.round}` : `PENS · R${st.round}`);
+  const metaCls = st.winner ? 'is-won' : (st.isSudden ? 'is-sudden' : '');
 
-  return `<div class="gfx pen-overlay${overlayExitClass('penalties')}">
-    <div class="pen-bar">
-      <div class="pen-head">
-        <span>Penalty Shootout</span>
-        <span class="pen-status-badge ${badgeCls}">${esc(badgeTxt)}</span>
-      </div>
-      <div class="pen-body">
-        <div class="pen-side home">
-          <div class="pen-team-row">
-            ${badge('home', 'pen-crest')}
-            <div>
-              <div class="pen-code">${esc(home.code)}</div>
-              <div class="pen-name">${esc(home.name || 'HOME')}</div>
-            </div>
-          </div>
-          <div class="pen-dots">${renderPenDots(st.h, st.totalSlots, pen.turn === 'home', st.winner)}</div>
-        </div>
-
-        <div class="pen-score-box">
-          <span>${esc(st.hScore)}</span>
-          <span class="dash">-</span>
-          <span>${esc(st.aScore)}</span>
-        </div>
-
-        <div class="pen-side away">
-          <div class="pen-team-row">
-            ${badge('away', 'pen-crest')}
-            <div>
-              <div class="pen-code">${esc(away.code)}</div>
-              <div class="pen-name">${esc(away.name || 'AWAY')}</div>
-            </div>
-          </div>
-          <div class="pen-dots">${renderPenDots(st.a, st.totalSlots, pen.turn === 'away', st.winner)}</div>
-        </div>
-      </div>
+  return `<div class="gfx pens-strip${overlayExitClass('penalties')}">
+    <div class="pens-tag">SHOOTOUT</div>
+    <div class="pens-side home">
+      <span class="pens-code">${esc(home.code)}</span>
+      <div class="pens-marks">${renderPenDots(st.h, st.totalSlots, pen.turn === 'home' || (!pen.turn && st.hTaken <= st.aTaken), st.winner)}</div>
+    </div>
+    <div class="pens-center">
+      <div class="pens-score"><span>${esc(st.hScore)}</span><span class="pens-dash">-</span><span>${esc(st.aScore)}</span></div>
+      <div class="pens-meta ${metaCls}">${esc(metaTxt)}</div>
+    </div>
+    <div class="pens-side away">
+      <div class="pens-marks">${renderPenDots(st.a, st.totalSlots, pen.turn === 'away' || (!pen.turn && st.aTaken < st.hTaken), st.winner)}</div>
+      <span class="pens-code">${esc(away.code)}</span>
     </div>
   </div>`;
 }
 
 function recordPenalty(side, result) {
-  const pen = state.penalties || { visible: true, home: [], away: [], turn: 'home' };
+  const pen = normalizePenalties(state.penalties || { visible: true, home: [], away: [], turn: 'home' });
   const current = computePenaltyStatus(pen);
-
-  // Stop accepting kicks once a winner has been officially declared
-  if (current.winner) return;
-  // Enforce alternating kicks (Best-of-5 / Sudden Death both alternate by round).
-  if (pen.turn && side !== pen.turn) return;
-
+  if (current.winner || (side !== 'home' && side !== 'away')) return;
   const list = Array.isArray(pen[side]) ? [...pen[side]] : [];
-  list.push(result); // 'scored' or 'missed'
-  const nextTurn = side === 'home' ? 'away' : 'home';
-
-  sync.update({
-    penalties: { ...pen, visible: true, [side]: list, turn: nextTurn },
-    activeOverlayTriggers: { penalties: { active: true } },
-  });
+  list.push(result === 'goal' || result === 'scored' ? 'goal' : 'miss');
+  const st = computePenaltyStatus({ ...pen, [side]: list });
+  const nextTurn = st.hTaken <= st.aTaken ? 'home' : 'away';
+  sync.update({ penalties: { ...pen, visible: true, [side]: list, turn: nextTurn } });
 }
 
 function undoLastPenalty() {
@@ -2110,6 +2054,12 @@ function sceneForSlot(slot){
       const html = resolveBinding(el.dataset.scClock || '');
       if (el.innerHTML !== html) el.innerHTML = html;
     });
+    const meta = $('#layer-scorebug .sb-meta');
+    if (meta) {
+      const period = String(state.period || '').toUpperCase();
+      const inAdded = !!state.clockRunning && ((period === '1ST' && sec >= 45 * 60) || (period === '2ND' && sec >= 90 * 60));
+      meta.classList.toggle('added-phase', inAdded);
+    }
   });
   PC.hydrateForPage();
   PC.registerServiceWorker();
