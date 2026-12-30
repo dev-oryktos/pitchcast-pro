@@ -31,7 +31,7 @@
   const INDIC_FONTS = "'Noto Sans Gurmukhi','Noto Sans Devanagari'";
   const THEME_SKINS = {
     pl: { label: 'Premier League', bg: '#37003c', fg: '#ffffff', accent: '#00ff85', accent2: '#e90052', scoreBg: '#f2f4f7', scoreFg: '#1a0b1f', metaBg: '#2a0030', sbShape: '18px', font: `'Avenir Next','Montserrat',system-ui,${INDIC_FONTS},sans-serif` },
-    laliga: { label: 'LaLiga', bg: '#101f31', fg: '#ffffff', accent: '#ff4b44', accent2: '#ffd100', scoreBg: '#ff4b44', scoreFg: '#ffffff', metaBg: '#0c1824', sbShape: '6px', font: `'Trebuchet MS','Montserrat',system-ui,${INDIC_FONTS},sans-serif` },
+    laliga: { label: 'LaLiga', bg: '#141414', fg: '#ffffff', accent: '#ff4b44', accent2: '#00d4d4', scoreBg: '#ffffff', scoreFg: '#111111', metaBg: '#1a1a1a', sbShape: '2px', font: `'Arial Narrow','Trebuchet MS','Montserrat',system-ui,${INDIC_FONTS},sans-serif` },
     ucl: { label: 'Champions League', bg: '#061447', fg: '#ffffff', accent: '#45d2ff', accent2: '#d7ecff', scoreBg: '#0b2ea8', scoreFg: '#ffffff', metaBg: '#041038', sbShape: '28px', font: `Georgia,'Times New Roman',${INDIC_FONTS},serif` },
     custom: { label: 'Custom', bg: '#111827', fg: '#ffffff', accent: '#4cc9ff', accent2: '#ffcf5a', scoreBg: '#f2f4f7', scoreFg: '#111827', metaBg: '#111827', sbShape: '16px', font: `system-ui,-apple-system,${INDIC_FONTS},sans-serif` },
   };
@@ -445,7 +445,7 @@
     const t = THEME_SKINS[theme] || THEME_SKINS.pl;
     const custom = state.skin || {};
     const prevSkin = document.body.dataset.skin;
-    const nextSkin = theme;
+    const nextSkin = THEME_SKINS[theme] ? theme : 'pl';
     document.body.dataset.skin = nextSkin;
     const labelLang = EVENT_LABEL_PRESETS[eventLabelPresetKey(state.customVars)]?.lang || 'en';
     if (document.documentElement.lang !== labelLang) document.documentElement.lang = labelLang;

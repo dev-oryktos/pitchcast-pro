@@ -354,48 +354,47 @@ function gfxScorebug() {
   const aggH = (Number(state.scores?.home) || 0) + (Number(agg.home) || 0);
   const aggA = (Number(state.scores?.away) || 0) + (Number(agg.away) || 0);
   const isPre = String(state.period || '').toUpperCase() === 'PRE';
-  const redH = isPre ? 0 : Number(state.stats?.redCards?.home || 0);
-  const redA = isPre ? 0 : Number(state.stats?.redCards?.away || 0);
+  const redH = isPre ? 0 : Math.max(Number(state.stats?.redCards?.home || 0), Number(state.redCards?.home || 0));
+  const redA = isPre ? 0 : Math.max(Number(state.stats?.redCards?.away || 0), Number(state.redCards?.away || 0));
   const home = getTeam('home');
   const away = getTeam('away');
   const homeRed = Array.from({ length: Math.min(redH, 5) }, () => '<i class="sb-red-dot"></i>').join('');
   const awayRed = Array.from({ length: Math.min(redA, 5) }, () => '<i class="sb-red-dot"></i>').join('');
-  const chan = state.assetsConfig?.channelLogoUrl || state.eventAssets?.competitionLogo || '';
-  const channelLogo = `<span class="sb-channel-logo-wrap">${chan ? `<img class="sb-channel-logo" src="${esc(chan)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}</span>`;
   const aggPill = agg.enabled ? `<div class="sb-agg-pill">AGG ${aggH} - ${aggA}</div>` : '';
   const clockSec = getLiveClockSec();
   const period = String(state.period || '').toUpperCase();
+  const periodLabel = ({ PRE:'PRE','1ST':'1H','2ND':'2H',HT:'HT',FT:'FT',ET:'ET',ET1:'ET1',ET2:'ET2',PEN:'PENS',PENS:'PENS' })[period] || period || '1H';
   const inAddedPhase = !!state.clockRunning && ((period === '1ST' && clockSec >= 45 * 60) || (period === '2ND' && clockSec >= 90 * 60));
-  return `<div class="gfx scorebug ${state.activeOverlayTriggers?.scoreboard === false ? 'hidden' : ''}">
+  // Never emit a clock-only scorebug: when scoreboard is off, render nothing.
+  // When on, always emit the complete HOM | score | AWY | clock unit so an
+  // exiting goal banner cannot leave "PRE 00:00" stranded by itself.
+  if (state.activeOverlayTriggers?.scoreboard === false) return '';
+  return `<div class="gfx scorebug" data-scorebug="main">
     <div class="sb-team home">
-      ${redH > 0 ? `<div class="sb-red-dots">${homeRed}</div>` : ''}
+      ${redH > 0 ? `<div class="sb-red-dots" aria-label="Home red cards">${homeRed}</div>` : ''}
       ${badge('home', 'sb-badge')}
       <div class="sb-info">
         <div class="sb-code">${esc(home.code)}</div>
-        <div class="sb-name">${esc(home.name || home.code)}</div>
       </div>
       <div class="sb-kit"><i style="background:${esc(home.primary)}"></i><i style="background:${esc(home.secondary)}"></i></div>
     </div>
     <div class="sb-score"><span>${esc(sc.home ?? 0)}</span><span class="dash">-</span><span>${esc(sc.away ?? 0)}</span></div>
     <div class="sb-team away">
-      ${redA > 0 ? `<div class="sb-red-dots">${awayRed}</div>` : ''}
+      ${redA > 0 ? `<div class="sb-red-dots" aria-label="Away red cards">${awayRed}</div>` : ''}
       ${badge('away', 'sb-badge')}
       <div class="sb-info">
         <div class="sb-code">${esc(away.code)}</div>
-        <div class="sb-name">${esc(away.name || away.code)}</div>
         ${aggPill}
       </div>
       <div class="sb-kit"><i style="background:${esc(away.primary)}"></i><i style="background:${esc(away.secondary)}"></i></div>
     </div>
     <div class="sb-meta${inAddedPhase ? ' added-phase' : ''}">
-      ${channelLogo}
-      <div class="sb-period" id="obs-period-text">${esc(state.period || '1ST')}</div>
+      <div class="sb-period" id="obs-period-text">${esc(periodLabel)}</div>
       <div class="sb-clock"><span id="obs-clock-text">00:00</span><span class="sb-stop" id="obs-stop-text"${stop > 0 ? '' : ' style="display:none"'}>${stop > 0 ? `+${esc(stop)}'` : ''}</span></div>
     </div>
     <div class="sb-added-board${addedBoardVisible ? ' show' : ''}" aria-hidden="${addedBoardVisible ? 'false' : 'true'}">
       <span class="sb-added-board-label">ADDED TIME</span>
-      <span class="sb-added-board-value">+${esc(added || 0)}</span>
-      <span class="sb-added-board-unit">MIN</span>
+      <span class="sb-added-board-value">+${esc(added || 0)}'</span>
     </div>
   </div>`;
 }
@@ -625,7 +624,11 @@ function gfxReplayWipe(label = '') {
   const logo = channelLogoUrl();
   const name = String(state.channelName || 'PITCHCAST PRO').toUpperCase();
   const displayLabel = String(label || name).toUpperCase();
-  return `<div class="gfx channel-wipe is-live" style="--wipe-ms:1400ms">
+  const skin = String(state.activeTheme || 'pl');
+  return `<div class="gfx channel-wipe is-live" style="--wipe-ms:1400ms" data-skin-wipe="${esc(skin)}">
+    <div class="wipe-ribbons" aria-hidden="true">
+      <i class="wipe-ribbon r1"></i><i class="wipe-ribbon r2"></i><i class="wipe-ribbon r3"></i><i class="wipe-ribbon r4"></i><i class="wipe-ribbon r5"></i>
+    </div>
     <div class="channel-wipe-inner">
       <div class="channel-wipe-logo">
         ${logo ? `<img src="${esc(logo)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : `<span>${esc(name)}</span>`}
@@ -645,8 +648,13 @@ function gfxChannelWipe(kind,payload={}){
   const sub = String(payload.sub || (live
     ? (state.channelName||'ON AIR NOW')
     : `${state.teamNames?.home||'HOME'} vs ${state.teamNames?.away||'AWAY'}`));
-  const ms = Math.max(800,Math.min(6000,Number(payload.duration)||1800));
-  return `<div class="gfx channel-wipe ${live?'is-live':'is-highlight'}" style="--wipe-ms:${ms}ms">
+  const defaultMs = (String(state.activeTheme || 'pl') === 'laliga') ? 1400 : 1800;
+  const ms = Math.max(800,Math.min(6000,Number(payload.duration)||defaultMs));
+  const skin = String(state.activeTheme || 'pl');
+  return `<div class="gfx channel-wipe ${live?'is-live':'is-highlight'}" style="--wipe-ms:${ms}ms" data-skin-wipe="${esc(skin)}">
+    <div class="wipe-ribbons" aria-hidden="true">
+      <i class="wipe-ribbon r1"></i><i class="wipe-ribbon r2"></i><i class="wipe-ribbon r3"></i><i class="wipe-ribbon r4"></i><i class="wipe-ribbon r5"></i>
+    </div>
     <div class="channel-wipe-inner">
       <div class="channel-wipe-logo">${logo?`<img src="${esc(logo)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">`:`<span>${esc(state.channelName||'PITCHCAST PRO')}</span>`}</div>
       <div class="channel-wipe-label">${esc(label)}</div>
@@ -694,7 +702,6 @@ function gfxPenalties() {
   const metaCls = st.winner ? 'is-won' : (st.isSudden ? 'is-sudden' : '');
 
   return `<div class="gfx pens-strip${overlayExitClass('penalties')}">
-    <div class="pens-tag">SHOOTOUT</div>
     <div class="pens-side home">
       <span class="pens-code">${esc(home.code)}</span>
       <div class="pens-marks">${renderPenDots(st.h, st.totalSlots, pen.turn === 'home' || (!pen.turn && st.hTaken <= st.aTaken), st.winner)}</div>
@@ -776,8 +783,9 @@ function gfxMatchdayIntro(lt = {}) {
   const home = getTeam('home');
   const away = getTeam('away');
   const meta = skinMeta();
+  const competition = String(lt.sub || state.eventAssets?.competitionName || meta.leagueTag || meta.label || 'LIVE MATCH');
   return `<div class="gfx matchday-slate${overlayExitClass('matchday')}">
-    <div class="md-comp">${logo ? `<img src="${esc(logo)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}${esc(lt.sub || meta.leagueTag || 'CHAMPIONS LEAGUE')}</div> <div class="md-teams"> <div class="md-side">${badge('home', 'md-crest')}<div class="md-name">${esc(home.name || home.code)}</div></div> <div class="md-vs">VS</div> <div class="md-side">${badge('away', 'md-crest')}<div class="md-name">${esc(away.name || away.code)}</div></div> </div> <div class="md-venue">${esc(lt.venue || 'STADIUM')}${lt.kickoff ? ` · KO ${esc(lt.kickoff)}` : ''}</div>
+    <div class="md-comp">${logo ? `<img src="${esc(logo)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}${esc(competition)}</div> <div class="md-teams"> <div class="md-side">${badge('home', 'md-crest')}<div class="md-name">${esc(home.name || home.code)}</div></div> <div class="md-vs">VS</div> <div class="md-side">${badge('away', 'md-crest')}<div class="md-name">${esc(away.name || away.code)}</div></div> </div> <div class="md-venue">${esc(lt.venue || 'STADIUM')}${lt.kickoff ? ` · KO ${esc(lt.kickoff)}` : ''}</div>
   </div>`;
 }
 
@@ -883,18 +891,24 @@ function waveInfo(p, i) {
   return { cls: 'wave-fwd', base: 1750 };
 }
 
-function lineupPlayers(side) {
+function lineupPlayers(side, compact = false) {
   const players = roster(side);
   const c = kit(side);
   const pattern = patternFor(side);
   const rowCounts = { 'wave-gk': 0, 'wave-def': 0, 'wave-mid': 0, 'wave-fwd': 0 };
   const style = state.lineupCardStyle === 'jerseys' ? 'jerseys' : 'cards';
+  // Compact Both XI pitches are flat and full-height: stretch canonical role depths
+  // (ST y=15 .. GK y=89) to fill the whole pitch (10% .. 90%) evenly.
+  const pitchY = (p) => compact
+    ? Math.max(10, Math.min(90, Math.round(10 + ((p.y - 15) / 74) * 80)))
+    : p.y;
 
   return players.map((p, i) => {
     const num = jerseyNum(p, i + 1);
     const name = p.name || 'Player';
     const pos = normalizePos(p.pos || '');
     const photo = p.photo || p.img || p.image || '';
+    const y = pitchY(p);
     const w = typeof waveInfo === 'function' ? waveInfo(p, i) : { cls: 'wave-mid', base: 400 };
     const delay = w.base + (rowCounts[w.cls]++) * 65;
     const cardIcon = p.red
@@ -903,15 +917,18 @@ function lineupPlayers(side) {
 
     if (style === 'jerseys') {
       const cards = p.red ? '<i class="card-indicator red"></i>' : (p.yellow ? '<i class="card-indicator yellow"></i>' : '');
-      return `<div class="pitch-player ${w.cls}" style="left:${p.x}%;top:${p.y}%;--i:${i};--wave-delay:${delay}ms">
+      return `<div class="pitch-player ${w.cls}" style="left:${p.x}%;top:${y}%;--i:${i};--wave-delay:${delay}ms">
       <div class="jersey-wrap">${jerseySvg(side, num, pattern, i)}</div>
       <div class="player-plate">#${esc(num)} ${esc(name)}${p.captain ? '<b class="captain">(C)</b>' : ''}${cards}</div>
     </div>`;
     }
 
     const capIcon = p.captain ? '<b class="fc-mini-cap">C</b>' : '';
-    return `<div class="pitch-player ${w.cls}" style="left:${p.x}%;top:${p.y}%;--i:${i};--wave-delay:${delay}ms;--team:${esc(c.primary)};--team2:${esc(c.secondary)}">
-      <div class="fc-mini-card">
+    // Auto-fit the uppercase name so long surnames stay fully visible without ellipsis.
+    const nameWidth = compact ? 76 : 88;
+    const nameFit = Math.max(6.5, Math.min(compact ? 9.5 : 11, nameWidth / Math.max(name.length * 0.58, 1)));
+    return `<div class="pitch-player ${w.cls}" style="left:${p.x}%;top:${y}%;--i:${i};--wave-delay:${delay}ms;--team:${esc(c.primary)};--team2:${esc(c.secondary)}">
+      <div class="fc-mini-card" style="--name-fit:${nameFit.toFixed(1)}px">
         <div class="fc-mini-top">
           <div class="fc-mini-id"><span class="fc-mini-num">#${esc(num)}</span><span class="fc-mini-pos">${esc(pos || 'XI')}</span></div>
           ${badge(side, 'fc-mini-crest')}
@@ -919,7 +936,7 @@ function lineupPlayers(side) {
         <div class="fc-mini-body">
           ${photo
             ? `<img class="fc-mini-photo" src="${esc(photo)}" alt="" loading="eager" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
-            : `<div class="fc-mini-sil">${esc(num)}</div>`}
+            : `<div class="fc-mini-sil" aria-hidden="true"><svg viewBox="0 0 64 72" focusable="false"><circle cx="32" cy="18" r="12"/><path d="M10 70c0-15 9-24 22-24s22 9 22 24z"/></svg></div>`}
         </div>
         <div class="fc-mini-plate">
           <div class="fc-mini-name">${esc(name)}</div>
@@ -938,6 +955,7 @@ function lineupTeam(side, compact = false) {
   const meta = skinMeta();
   const league = meta.leagueTag || t.name;
   const coach = managerName(side);
+  const fullPitchPlayers = lineupPlayers(side, compact);
   return `<section class="team-panel${compact ? ' compact' : ''}" style="--team:${esc(t.primary)};--team2:${esc(t.secondary)}">
     <header class="lineup-head">
       <div class="lineup-id">${badge(side, 'lineup-crest')}<div>
@@ -950,7 +968,7 @@ function lineupTeam(side, compact = false) {
       <div class="pitch-wrap"><div class="pitch-3d">
         ${pitchMarks()}
         <div class="pitch-side-label">${esc(t.code)}</div>
-        <div class="pitch-players">${lineupPlayers(side)}</div>
+        <div class="pitch-players">${fullPitchPlayers}</div>
       </div></div>
       <aside class="subs-column">
         <h4>Substitutes &amp; Staff</h4>
@@ -1288,7 +1306,6 @@ function gfxPlayerCardLayer(){
   return `<div class="gfx pc-spotlight show${exiting ? ' exiting' : ''}" data-started="${esc(card.startedAt || '')}" style="${style}">
     <div class="pcs-shell">
       <div class="pcs-photo-stage">
-        ${numStr ? `<div class="pcs-watermark">${esc(numStr)}</div>` : ''}
         <div class="pcs-photo-fallback"><span>${esc(numStr || initials)}</span></div>
         ${photo ? `<img class="pcs-photo" src="${esc(photo)}" alt="${esc(name)}" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}
         <div class="pcs-photo-fade"></div>

@@ -2872,7 +2872,7 @@ function directorTemplate(){
                 <div class="field"><label>Replay label</label><input id="bc-replay-label" placeholder="REPLAY"></div>
                 <div class="field"><label>Live wipe subtitle</label><input id="bc-live-sub" placeholder="ON AIR NOW"></div>
                 <div class="field"><label>Highlight wipe label</label><input id="bc-highlight-label" placeholder="HIGHLIGHTS"></div>
-                <div class="field"><label>Competition</label><input id="bc-competition" placeholder="Champions League"></div>
+                <div class="field"><label>Competition</label><input id="bc-competition" placeholder="Competition name"></div>
                 <div class="field"><label>Venue</label><input id="bc-venue" placeholder="Emirates Stadium"></div>
                 <div class="field"><label>Kick-off</label><input id="bc-kickoff" placeholder="20:00"></div>
                 <div class="field"><label>Referee</label><input id="bc-referee" placeholder="Michael Oliver"></div>
@@ -4564,7 +4564,10 @@ function triggerBroadcastOverlay(kind){
   if(kind==='penalties'){ showPenaltyBoard(); return; }
   if(kind==='matchday'){
     const evLabels = currentEventLabels();
-    sync.trigger({type:'matchday',overlay:'matchday',sub:bcVal('bc-competition')||'CHAMPIONS LEAGUE',venue:bcVal('bc-venue')||'STADIUM',kickoff:bcVal('bc-kickoff'),label:evLabels.kickoff,halfTimeLabel:evLabels.halfTime,fullTimeLabel:evLabels.fullTime,eventLabels:evLabels,duration:8000});
+    const activeCompetition = state.eventAssets?.competitionName
+      || ({ pl:'PREMIER LEAGUE', laliga:'LALIGA EA SPORTS', ucl:'CHAMPIONS LEAGUE', custom:'LIVE BROADCAST' }[String(state.activeTheme||'pl')])
+      || 'LIVE MATCH';
+    sync.trigger({type:'matchday',overlay:'matchday',sub:bcVal('bc-competition')||activeCompetition,venue:bcVal('bc-venue')||'STADIUM',kickoff:bcVal('bc-kickoff'),label:evLabels.kickoff,halfTimeLabel:evLabels.halfTime,fullTimeLabel:evLabels.fullTime,eventLabels:evLabels,duration:8000});
     return;
   }
   if(kind==='referee'){

@@ -537,7 +537,10 @@ function triggerBroadcastOverlay(kind){
   }
   if(kind==='penalties'){ showPenaltyBoard(); return; }
   if(kind==='matchday'){
-    sync.trigger({type:'matchday',overlay:'matchday',sub:bcVal('bc-competition')||'CHAMPIONS LEAGUE',venue:bcVal('bc-venue')||'STADIUM',kickoff:bcVal('bc-kickoff'),duration:8000});
+    const activeCompetition = state.eventAssets?.competitionName
+      || ({ pl:'PREMIER LEAGUE', laliga:'LALIGA EA SPORTS', ucl:'CHAMPIONS LEAGUE', custom:'LIVE BROADCAST' }[String(state.activeTheme||'pl')])
+      || 'LIVE MATCH';
+    sync.trigger({type:'matchday',overlay:'matchday',sub:bcVal('bc-competition')||activeCompetition,venue:bcVal('bc-venue')||'STADIUM',kickoff:bcVal('bc-kickoff'),duration:8000});
     return;
   }
   if(kind==='referee'){
