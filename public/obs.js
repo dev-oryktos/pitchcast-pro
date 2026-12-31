@@ -333,8 +333,24 @@ function scaleObs(){
   const s=Math.min(innerWidth/1920,innerHeight/1080);
   root.style.transform=`translate3d(0,0,0) scale(${s})`;
 }
+// Previous score snapshot so only the digit that actually incremented bumps.
+const lastScores = { home: null, away: null };
 function gfxScorebug() {
   const sc = state.scores || {};
+  const scores = {
+    home: Math.max(0, Math.floor(Number(sc.home) || 0)),
+    away: Math.max(0, Math.floor(Number(sc.away) || 0)),
+  };
+  const bumpHome = lastScores.home !== null && scores.home > lastScores.home;
+  const bumpAway = lastScores.away !== null && scores.away > lastScores.away;
+  lastScores.home = scores.home;
+  lastScores.away = scores.away;
+  const goalTrig = state.activeOverlayTriggers?.goal;
+  const cardTrig = state.activeOverlayTriggers?.card;
+  const goalFlash = !!goalTrig && !goalTrig.exiting && !overlayExiting('goal');
+  const cardFlash = !!cardTrig && !cardTrig.exiting && !overlayExiting('card');
+  const flashSide = goalFlash ? (goalTrig.side === 'away' ? 'away' : 'home')
+    : cardFlash ? (cardTrig.side === 'away' ? 'away' : 'home') : '';
   const stop = Number(state.stoppageTime) || 0;
   const added = Math.max(0, Math.min(15, Math.floor(Number(state.addedTime) || 0)));
   const addedBoardVisible = !!state.activeOverlayTriggers?.addedTimeBoard && added > 0;
@@ -354,8 +370,8 @@ function gfxScorebug() {
   const periodLabel = ({ PRE:'PRE','1ST':'1H','2ND':'2H',HT:'HT',FT:'FT',ET:'ET',ET1:'ET1',ET2:'ET2',PEN:'PENS',PENS:'PENS' })[period] || period || '1H';
   const inAddedPhase = !!state.clockRunning && ((period === '1ST' && clockSec >= 45 * 60) || (period === '2ND' && clockSec >= 90 * 60));
   if (state.activeOverlayTriggers?.scoreboard === false) return '';
-  return `<div class="gfx scorebug" data-scorebug="main">
-    <div class="sb-team home">
+  return `<div class="gfx scorebug${goalFlash ? ' is-goal-flash' : ''}${cardFlash ? ' is-card-flash' : ''}" data-scorebug="main"${flashSide ? ` data-flash-side="${flashSide}"` : ''}${cardFlash ? ` data-card-tone="${cardTrig.type === 'red' ? 'red' : 'yellow'}"` : ''}>
+    <div class="sb-team home" style="--team:${esc(home.primary)}">
       ${redH > 0 ? `<div class="sb-red-dots" aria-label="Home red cards">${homeRed}</div>` : ''}
       ${badge('home', 'sb-badge')}
       <div class="sb-info">
@@ -363,8 +379,8 @@ function gfxScorebug() {
       </div>
       <div class="sb-kit"><i style="background:${esc(home.primary)}"></i><i style="background:${esc(home.secondary)}"></i></div>
     </div>
-    <div class="sb-score"><span>${esc(sc.home ?? 0)}</span><span class="dash">-</span><span>${esc(sc.away ?? 0)}</span></div>
-    <div class="sb-team away">
+    <div class="sb-score"><span class="${bumpHome ? 'digit-bump' : ''}">${esc(sc.home ?? 0)}</span><span class="dash">-</span><span class="${bumpAway ? 'digit-bump' : ''}">${esc(sc.away ?? 0)}</span></div>
+    <div class="sb-team away" style="--team:${esc(away.primary)}">
       ${redA > 0 ? `<div class="sb-red-dots" aria-label="Away red cards">${awayRed}</div>` : ''}
       ${badge('away', 'sb-badge')}
       <div class="sb-info">

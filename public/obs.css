@@ -1,7 +1,20 @@
 /* PitchCast Pro — OBS / broadcast overlay styles (extracted from index.html). */
+/* ---------------- Local broadcast typography (offline OBS) ---------------- */
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:600;font-display:swap;src:url('/fonts/barlow-condensed-600.woff2') format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url('/fonts/barlow-condensed-700.woff2') format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:800;font-display:swap;src:url('/fonts/barlow-condensed-800.woff2') format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:900;font-display:swap;src:url('/fonts/barlow-condensed-900.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:500;font-display:swap;src:url('/fonts/inter-500.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:600;font-display:swap;src:url('/fonts/inter-600.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:700;font-display:swap;src:url('/fonts/inter-700.woff2') format('woff2')}
+@font-face{font-family:'Inter';font-style:normal;font-weight:800;font-display:swap;src:url('/fonts/inter-800.woff2') format('woff2')}
+:root{
+  --font-display:'Barlow Condensed',system-ui,sans-serif;
+  --font-ui:'Inter',system-ui,-apple-system,sans-serif;
+}
 /* ---------------- OBS / Broadcast stage ---------------- */
 html.is-obs,body.is-obs{
-  font-family:var(--skin-font,system-ui,-apple-system,sans-serif),'Noto Sans Gurmukhi','Noto Sans Devanagari',sans-serif;
+  font-family:var(--font-ui),'Noto Sans Gurmukhi','Noto Sans Devanagari',sans-serif;
   background:transparent !important;
   background-image:none !important;
   overflow:hidden !important;
@@ -2120,7 +2133,7 @@ body[data-skin="pl"]{
   --skin-heading-track:.03em; --skin-heading-style:normal;
   --skin-card-bg:linear-gradient(155deg,rgba(43,0,48,.96),rgba(26,2,34,.98));
   --skin-anim-in:plElasticIn;
-  --skin-font:'Avenir Next','Montserrat',system-ui,sans-serif;
+  --skin-font:var(--font-ui),'Avenir Next','Montserrat',system-ui,sans-serif;
 }
 body[data-skin="pl"] .scorebug,
 body[data-skin="pl"] .lt-inner,
@@ -2259,7 +2272,7 @@ body[data-skin="laliga"]{
   --skin-heading-track:.08em; --skin-heading-style:normal;
   --skin-card-bg:linear-gradient(155deg,rgba(26,26,26,.97),rgba(10,10,10,.98));
   --skin-anim-in:llWhipIn;
-  --skin-font:'Arial Narrow','Trebuchet MS','Montserrat',system-ui,sans-serif;
+  --skin-font:var(--font-ui),'Arial Narrow','Trebuchet MS','Montserrat',system-ui,sans-serif;
 }
 body[data-skin="laliga"] .scorebug,
 body[data-skin="laliga"] .fc-event-banner,
@@ -2428,7 +2441,7 @@ body[data-skin="ucl"]{
   --skin-heading-track:.12em; --skin-heading-style:normal;
   --skin-card-bg:linear-gradient(155deg,rgba(10,27,92,.82),rgba(5,15,56,.9));
   --skin-anim-in:uclCinemaIn;
-  --skin-font:'Avenir Next','Montserrat',system-ui,sans-serif;
+  --skin-font:var(--font-ui),'Avenir Next','Montserrat',system-ui,sans-serif;
 }
 body[data-skin="ucl"] .scorebug,
 body[data-skin="ucl"] .lt-inner,
@@ -2488,7 +2501,7 @@ body[data-skin="custom"]{
   --skin-heading-track:.04em; --skin-heading-style:normal;
   --skin-card-bg:linear-gradient(155deg,rgba(10,16,30,.96),rgba(4,7,16,.98));
   --skin-anim-in:skinSlideUp;
-  --skin-font:system-ui,-apple-system,sans-serif;
+  --skin-font:var(--font-ui),system-ui,-apple-system,sans-serif;
 }
 body[data-skin="custom"] .scorebug,
 body[data-skin="custom"] .lt-inner,
@@ -3473,3 +3486,263 @@ body[data-skin="pl"] .pens-marks .pen-dot.next{
 }
 body[data-skin="pl"] .pens-center{padding:0 12px}
 body[data-skin="pl"] .pens-score{font-size:24px;gap:8px}
+
+/* ---------------- High-impact display typography ---------------- */
+/* Display face for scores, clocks, names, and headlines; UI face stays Inter. */
+body[data-skin] .sb-code,body:not([data-skin]) .sb-code,
+body[data-skin] .sb-score,body:not([data-skin]) .sb-score,
+body[data-skin] .sb-clock,body:not([data-skin]) .sb-clock,
+body[data-skin] .sb-added-board-value,body:not([data-skin]) .sb-added-board-value,
+body[data-skin] .goal-word,body:not([data-skin]) .goal-word,
+body[data-skin] .fc-goal-word,body:not([data-skin]) .fc-goal-word,
+body[data-skin] .fc-goal-score,body:not([data-skin]) .fc-goal-score,
+body[data-skin] .goal-score,body:not([data-skin]) .goal-score,
+body[data-skin] .goal-scorer,body:not([data-skin]) .goal-scorer,
+body[data-skin] .fc-num,body:not([data-skin]) .fc-num,
+body[data-skin] .fc-name,body:not([data-skin]) .fc-name,
+body[data-skin] .fc-event-title,body:not([data-skin]) .fc-event-title,
+body[data-skin] .fc-sub-team,body:not([data-skin]) .fc-sub-team,
+body[data-skin] .fc-sub-person,body:not([data-skin]) .fc-sub-person,
+body[data-skin] .lt-title,body:not([data-skin]) .lt-title,
+body[data-skin] .var-title,body:not([data-skin]) .var-title,
+body[data-skin] .custom-intro-title,body:not([data-skin]) .custom-intro-title,
+body[data-skin] .stats-head h2,body:not([data-skin]) .stats-head h2,
+body[data-skin] .stat-num,body:not([data-skin]) .stat-num,
+body[data-skin] .xg-big,body:not([data-skin]) .xg-big,
+body[data-skin] .pcmp-p-name,body:not([data-skin]) .pcmp-p-name,
+body[data-skin] .pcmp-val,body:not([data-skin]) .pcmp-val,
+body[data-skin] .pcs-name,body:not([data-skin]) .pcs-name,
+body[data-skin] .pcs-stat-val,body:not([data-skin]) .pcs-stat-val,
+body[data-skin] .motm-name,body:not([data-skin]) .motm-name,
+body[data-skin] .pens-score,body:not([data-skin]) .pens-score,
+body[data-skin] .pens-code,body:not([data-skin]) .pens-code,
+body[data-skin] .channel-wipe-label,body:not([data-skin]) .channel-wipe-label,
+body[data-skin] .md-name,body:not([data-skin]) .md-name,
+body[data-skin] .md-vs,body:not([data-skin]) .md-vs{
+  font-family:var(--font-display);
+  font-variant-numeric:tabular-nums;
+}
+
+/* ---------------- Staggered clip-path motion choreography ---------------- */
+/* GPU-only mask/transform/opacity reveals; small text and labels stay in Inter. */
+@keyframes bcWipeIn {
+  from { clip-path: inset(0 100% 0 0); opacity: .9; }
+  to   { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+@keyframes bcWipeOut {
+  from { clip-path: inset(0 0 0 0); opacity: 1; }
+  to   { clip-path: inset(0 0 0 100%); opacity: 0; }
+}
+@keyframes bcTextUnmask {
+  from { clip-path: inset(0 0 100% 0); transform: translate3d(0, 14px, 0); opacity: 0; }
+  to   { clip-path: inset(0 0 0 0); transform: translate3d(0, 0, 0); opacity: 1; }
+}
+@keyframes bcScoreSettle {
+  from { opacity: 0; transform: scale(.88); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* Goal banner — wipe open, stagger word/detail/score, wipe out cleanly. */
+body[data-skin] .fc-goal-strip:not(.exiting),body:not([data-skin]) .fc-goal-strip:not(.exiting){
+  animation:bcWipeIn .42s cubic-bezier(.16,.9,.22,1) both;
+}
+body[data-skin] .fc-goal-dock.exiting,body:not([data-skin]) .fc-goal-dock.exiting,
+body[data-skin] .fc-goal-dock.exiting .fc-goal-strip,body:not([data-skin]) .fc-goal-dock.exiting .fc-goal-strip{
+  animation:bcWipeOut .42s cubic-bezier(.4,0,.2,1) forwards;
+}
+body[data-skin] .fc-goal-word,body:not([data-skin]) .fc-goal-word{
+  animation:bcTextUnmask .38s .12s cubic-bezier(.16,.9,.22,1) both;
+}
+body[data-skin] .fc-goal-dock .fc-event-detail,body:not([data-skin]) .fc-goal-dock .fc-event-detail{
+  animation:bcTextUnmask .38s .2s cubic-bezier(.16,.9,.22,1) both;
+}
+body[data-skin] .fc-goal-score,body:not([data-skin]) .fc-goal-score{
+  animation:bcScoreSettle .36s .18s cubic-bezier(.16,.9,.22,1) both;
+}
+
+/* Card & substitution banners — shell wipe + staggered copy/rows. */
+body[data-skin] .fc-event-banner:not(.exiting),body:not([data-skin]) .fc-event-banner:not(.exiting),
+body[data-skin] .fc-sub-slate:not(.exiting),body:not([data-skin]) .fc-sub-slate:not(.exiting){
+  animation:bcWipeIn .4s cubic-bezier(.16,.9,.22,1) both;
+}
+body[data-skin] .fc-event-kicker,body:not([data-skin]) .fc-event-kicker{
+  animation:bcTextUnmask .34s .12s cubic-bezier(.16,.9,.22,1) both;
+}
+body[data-skin] .fc-event-title,body:not([data-skin]) .fc-event-title{
+  animation:bcTextUnmask .38s .18s cubic-bezier(.16,.9,.22,1) both;
+}
+body[data-skin] .fc-event-detail,body:not([data-skin]) .fc-event-detail{
+  animation:bcTextUnmask .36s .24s cubic-bezier(.16,.9,.22,1) both;
+}
+body[data-skin] .fc-sub-row,body:not([data-skin]) .fc-sub-row{
+  animation:bcTextUnmask .36s calc(var(--i, 0) * 80ms + 120ms) cubic-bezier(.16,.9,.22,1) both;
+}
+
+/* Lower-third, match title & VAR banner — shell wipe + 120ms text unmask. */
+body[data-skin] .lower-third.show:not(.exiting),body:not([data-skin]) .lower-third.show:not(.exiting){
+  animation:bcWipeIn .38s cubic-bezier(.16,.9,.22,1) both;
+  transition:none;
+}
+body[data-skin] .custom-intro:not(.exiting),body:not([data-skin]) .custom-intro:not(.exiting){
+  animation:bcWipeIn .44s cubic-bezier(.16,.9,.22,1) both;
+}
+body[data-skin] .var-banner:not(.exiting),body:not([data-skin]) .var-banner:not(.exiting){
+  animation:bcWipeIn .36s cubic-bezier(.16,.9,.22,1) both;
+}
+body[data-skin] .lt-title,body:not([data-skin]) .lt-title,
+body[data-skin] .lt-sub,body:not([data-skin]) .lt-sub,
+body[data-skin] .custom-intro-title,body:not([data-skin]) .custom-intro-title,
+body[data-skin] .var-title,body:not([data-skin]) .var-title{
+  animation:bcTextUnmask .34s .12s cubic-bezier(.16,.9,.22,1) both;
+}
+
+@media (prefers-reduced-motion: reduce){
+  body[data-skin] .fc-goal-strip,body[data-skin] .fc-goal-dock.exiting,
+  body[data-skin] .fc-event-banner,body[data-skin] .fc-sub-slate,
+  body[data-skin] .lower-third.show,body[data-skin] .custom-intro,body[data-skin] .var-banner,
+  body[data-skin] .fc-goal-word,body[data-skin] .fc-goal-score,
+  body[data-skin] .fc-event-kicker,body[data-skin] .fc-event-title,body[data-skin] .fc-event-detail,
+  body[data-skin] .fc-sub-row,body[data-skin] .lt-title,body[data-skin] .lt-sub,
+  body[data-skin] .custom-intro-title,body[data-skin] .var-title{
+    animation-duration:.01ms !important;
+    animation-delay:0ms !important;
+  }
+}
+
+/* ---------------- Broadcast depth, tonal bands & de-boxed stat suite ---------------- */
+:root{
+  --bc-texture:repeating-linear-gradient(135deg,rgba(255,255,255,.02) 0 1px,transparent 1px 10px);
+  --bc-card-base:linear-gradient(155deg,rgba(9,14,28,.94),rgba(4,7,16,.97));
+}
+body[data-skin="pl"]{--bc-card-base:linear-gradient(150deg,rgba(55,0,60,.97),rgba(22,0,30,.98) 62%,rgba(12,2,18,.98))}
+body[data-skin="laliga"]{--bc-card-base:linear-gradient(155deg,rgba(24,24,24,.97),rgba(10,10,10,.98))}
+body[data-skin="ucl"]{--bc-card-base:linear-gradient(155deg,rgba(6,20,71,.96),rgba(2,8,34,.96))}
+body[data-skin="custom"]{--bc-card-base:linear-gradient(155deg,color-mix(in srgb,var(--skin-bg) 88%,#000),color-mix(in srgb,var(--skin-bg) 72%,#000))}
+
+/* Specular top edge + soft lift + subtle diagonal micro-texture on main shells. */
+body[data-skin] .stats-card,body:not([data-skin]) .stats-card,
+body[data-skin] .xg-card,body:not([data-skin]) .xg-card,
+body[data-skin] .mom-card,body:not([data-skin]) .mom-card,
+body[data-skin] .motm-card,body:not([data-skin]) .motm-card,
+body[data-skin] .pcmp-card,body:not([data-skin]) .pcmp-card,
+body[data-skin] .pcs-shell,body:not([data-skin]) .pcs-shell,
+body[data-skin] .lineup-slate,body:not([data-skin]) .lineup-slate{
+  background-image:var(--bc-texture),var(--bc-card-base);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 24px 60px rgba(0,0,0,.55);
+}
+
+/* Standardized inner padding across the broadcast analytics suite. */
+body[data-skin] .stats-card,body:not([data-skin]) .stats-card,
+body[data-skin] .xg-card,body:not([data-skin]) .xg-card,
+body[data-skin] .mom-card,body:not([data-skin]) .mom-card,
+body[data-skin] .motm-card,body:not([data-skin]) .motm-card,
+body[data-skin] .pcmp-card,body:not([data-skin]) .pcmp-card{
+  padding:24px 32px;
+}
+
+/* Strip inner stat boxes: tonal steps + clean bottom hairline dividers. */
+body[data-skin] .stat-row,body:not([data-skin]) .stat-row,
+body[data-skin] .pcmp-row,body:not([data-skin]) .pcmp-row,
+body[data-skin] .mom-head,body:not([data-skin]) .mom-head,
+body[data-skin] .xg-head,body:not([data-skin]) .xg-head,
+body[data-skin] .motm-head-bar,body:not([data-skin]) .motm-head-bar{
+  border-top:0;
+  border-bottom:1px solid rgba(255,255,255,.08);
+}
+body[data-skin] .stat-row:nth-of-type(even),body:not([data-skin]) .stat-row:nth-of-type(even){
+  background:rgba(255,255,255,.04);
+}
+body[data-skin] .pcmp-rows,body:not([data-skin]) .pcmp-rows,
+body[data-skin] .xg-map-panel,body:not([data-skin]) .xg-map-panel{
+  background:rgba(255,255,255,.04);
+  border:0;
+  border-top:1px solid rgba(255,255,255,.08);
+  border-bottom:1px solid rgba(255,255,255,.08);
+  border-radius:0;
+}
+body[data-skin] .xg-center-badge,body:not([data-skin]) .xg-center-badge{
+  background:rgba(255,255,255,.07);
+  border:0;
+  border-radius:0;
+}
+body[data-skin] .pcs-stat,body:not([data-skin]) .pcs-stat,
+body[data-skin] .motm-player,body:not([data-skin]) .motm-player{
+  background:rgba(255,255,255,.04);
+  border:0;
+  border-bottom:1px solid rgba(255,255,255,.08);
+  border-radius:0;
+  padding:10px 14px;
+}
+body[data-skin] .pcs-stat:nth-child(even),body:not([data-skin]) .pcs-stat:nth-child(even),
+body[data-skin] .motm-ms:nth-child(even),body:not([data-skin]) .motm-ms:nth-child(even){
+  background:rgba(255,255,255,.07);
+}
+body[data-skin] .pcs-stat.is-accent,body:not([data-skin]) .pcs-stat.is-accent{
+  background:color-mix(in srgb,var(--skin-accent,#00ff85) 13%,rgba(255,255,255,.05));
+  border-bottom-color:color-mix(in srgb,var(--skin-accent,#00ff85) 42%,transparent);
+}
+body[data-skin] .motm-ms,body:not([data-skin]) .motm-ms{
+  background:rgba(255,255,255,.04);
+  border:0;
+  border-bottom:1px solid rgba(255,255,255,.08);
+  border-radius:0;
+}
+
+/* Strict tabular numeric alignment for scores, clocks, ratings & stat values. */
+body[data-skin] .stat-num,body:not([data-skin]) .stat-num,
+body[data-skin] .xg-big,body:not([data-skin]) .xg-big,
+body[data-skin] .pcmp-val,body:not([data-skin]) .pcmp-val,
+body[data-skin] .pcs-stat-val,body:not([data-skin]) .pcs-stat-val,
+body[data-skin] .motm-rating,body:not([data-skin]) .motm-rating,
+body[data-skin] .sb-score,body:not([data-skin]) .sb-score,
+body[data-skin] .sb-clock,body:not([data-skin]) .sb-clock{
+  font-variant-numeric:tabular-nums;
+}
+
+/* ---------------- Live scorebug reaction & sheen sweep ---------------- */
+/* Sheen lives on ::after only; .scorebug stays overflow:visible so .sb-added-board
+   and .sb-red-dots protrude cleanly without layout shift. */
+.scorebug::after{
+  content:"";position:absolute;inset:0;z-index:6;pointer-events:none;
+  border-radius:var(--sb-shape,14px);overflow:hidden;
+  background-image:linear-gradient(105deg,transparent 32%,rgba(255,255,255,.28) 50%,transparent 68%);
+  background-size:48% 100%;background-repeat:no-repeat;background-position:-120% 0;
+  opacity:0;
+}
+@keyframes sbSheenSweep{
+  0%{background-position:-120% 0;opacity:0}
+  12%{opacity:1}
+  88%{opacity:1}
+  100%{background-position:220% 0;opacity:0}
+}
+.scorebug.is-goal-flash::after,.scorebug.is-card-flash::after{
+  animation:sbSheenSweep .75s cubic-bezier(.2,.9,.2,1) 1;
+}
+.scorebug[data-card-tone="red"]{--card-tone:#ef4444}
+.scorebug[data-card-tone="yellow"]{--card-tone:#facc15}
+@keyframes sbGoalGlow{
+  0%{box-shadow:inset 0 0 0 0 transparent}
+  35%{box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--team,var(--skin-accent,#00ff85)) 82%,#fff),inset 0 0 38px color-mix(in srgb,var(--team,var(--skin-accent,#00ff85)) 42%,transparent)}
+  100%{box-shadow:inset 0 0 0 0 transparent}
+}
+.scorebug.is-goal-flash[data-flash-side="home"] .sb-team.home,
+.scorebug.is-goal-flash[data-flash-side="away"] .sb-team.away{
+  animation:sbGoalGlow .75s cubic-bezier(.2,.9,.2,1) 1;
+}
+@keyframes sbCardPulse{
+  0%{box-shadow:inset 0 0 0 0 transparent}
+  30%{box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--card-tone,#facc15) 80%,transparent),0 0 26px color-mix(in srgb,var(--card-tone,#facc15) 45%,transparent)}
+  100%{box-shadow:inset 0 0 0 0 transparent}
+}
+.scorebug.is-card-flash[data-flash-side="home"] .sb-team.home,
+.scorebug.is-card-flash[data-flash-side="away"] .sb-team.away{
+  animation:sbCardPulse .6s ease-out 1;
+}
+@keyframes sbDigitBump{
+  0%{transform:scale(1.28)}
+  100%{transform:scale(1)}
+}
+body[data-skin] .sb-score span.digit-bump,body:not([data-skin]) .sb-score span.digit-bump{
+  display:inline-block;transform-origin:center center;
+  animation:sbDigitBump .35s cubic-bezier(.2,1.4,.3,1) 1;
+}
