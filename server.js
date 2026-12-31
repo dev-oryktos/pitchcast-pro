@@ -52,6 +52,7 @@ for (const [mime, exts] of ASSET_TYPES) {
 
 let PORT = DEFAULT_PORT;
 let STATE_FILE = path.join(__dirname, 'match_state.json');
+let PRESETS_FILE = path.join(__dirname, 'presets.json');
 let ASSET_DIR = path.join(__dirname, 'assets');
 let pairingPin = '';
 let pairingPinFile = path.join(__dirname, 'pairing-pin.json');
@@ -126,6 +127,46 @@ function defaultCustomOverlays() {
     { id: 'preset-commentators', name: 'Commentator Names', variant: 'lower-third', tag: 'COMMENTARY', title: 'Your Commentators', sub: 'Lead commentator · Co-commentator', logoUrl: '', venue: '', kickoff: '', duration: 7000, hold: false },
     { id: 'preset-full-time', name: 'Full-Time Summary', variant: 'full-time', tag: 'FULL-TIME', title: 'Full-Time Summary', sub: 'Thanks for watching — catch the highlights next.', logoUrl: '', venue: '', kickoff: '', duration: 9000, hold: false },
   ];
+}
+
+function defaultPresets() {
+  return { teamPresets: [], fixtures: [], lowerThirds: [], hotkeys: null };
+}
+
+function normalizePresetsPayload(payload) {
+  const raw = isPlainObject(payload) ? payload : {};
+  const out = defaultPresets();
+  if (Array.isArray(raw.teamPresets)) out.teamPresets = raw.teamPresets;
+  if (Array.isArray(raw.fixtures)) out.fixtures = raw.fixtures;
+  if (Array.isArray(raw.lowerThirds)) out.lowerThirds = raw.lowerThirds;
+  if (hasOwn(raw, 'hotkeys')) out.hotkeys = isPlainObject(raw.hotkeys) || Array.isArray(raw.hotkeys) || raw.hotkeys === null ? raw.hotkeys : null;
+  return out;
+}
+
+async function loadPresets() {
+  try {
+    if (!fs.existsSync(PRESETS_FILE)) return defaultPresets();
+    const raw = await fsp.readFile(PRESETS_FILE, 'utf8');
+    if (!raw.trim()) return defaultPresets();
+    return normalizePresetsPayload(JSON.parse(raw));
+  } catch (err) {
+    console.error('[presets] Failed to load presets.json, using defaults:', err.message);
+    return defaultPresets();
+  }
+}
+
+async function savePresets(payload) {
+  const normalized = normalizePresetsPayload(payload);
+  const tmpFile = `${PRESETS_FILE}.tmp`;
+  const body = JSON.stringify(normalized, null, 2);
+  try {
+    await fsp.writeFile(tmpFile, body, 'utf8');
+    await fsp.rename(tmpFile, PRESETS_FILE);
+  } catch (err) {
+    try { await fsp.unlink(tmpFile); } catch (_) { /* ignore */ }
+    throw err;
+  }
+  return normalized;
 }
 
 function clampTextValue(value, max) {
@@ -1779,7 +1820,7 @@ function createAppServer() {
   // LAN mutating requests require the pairing PIN when enabled; localhost (Director
   // Deck / OBS browser source) bypasses auth so local workflows stay seamless.
   app.use((req, res, next) => {
-    if ((req.method === 'POST' || req.method === 'DELETE') && !pinAllowed(req)) {
+    if ((req.method === 'POST' || req.method === 'PUT' || req.method === 'DELETE') && !pinAllowed(req)) {
       return res.status(401).json({ ok: false, error: 'Pairing PIN required', code: 'PIN_REQUIRED' });
     }
     return next();
@@ -1955,6 +1996,25 @@ function createAppServer() {
     }
   });
 
+  app.get('/api/presets', async (_req, res) => {
+    try {
+      const presets = await loadPresets();
+      return res.json({ ok: true, presets });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err.message || 'Failed to load presets' });
+    }
+  });
+
+  app.put('/api/presets', async (req, res) => {
+    try {
+      const body = isPlainObject(req.body) ? req.body : {};
+      const presets = await savePresets(body);
+      return res.json({ ok: true, presets });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err.message || 'Failed to save presets' });
+    }
+  });
+
   app.get('/api/state', (_req, res) => {
     res.json({ ok: true, state: matchState });
   });
@@ -2091,6 +2151,7 @@ async function startServer(options = {}) {
     ? path.resolve(options.userDataDir)
     : process.env.PITCHCAST_USER_DATA_DIR ? path.resolve(process.env.PITCHCAST_USER_DATA_DIR) : __dirname;
   STATE_FILE = path.join(userDataDir, 'match_state.json');
+  PRESETS_FILE = path.join(userDataDir, 'presets.json');
   ASSET_DIR = path.join(userDataDir, 'assets');
   pairingPinFile = path.join(userDataDir, 'pairing-pin.json');
   pairingPin = normalizePin(options.pin !== undefined ? options.pin : process.env[PIN_ENV]) || readPersistedPin();

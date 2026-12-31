@@ -400,18 +400,20 @@ function updateStudioHistoryButtons(){
   if (u) u.disabled = studioHistoryIndex <= 0;
   if (r) r.disabled = studioHistoryIndex >= studioHistory.length - 1;
 }
-function studioUndo(){
+function undoScene(){
   if (studioHistoryIndex <= 0) return;
   studioHistoryIndex -= 1;
   loadSceneDraft(studioCloneDraft(studioHistory[studioHistoryIndex]), false, { keepHistory:true, skipFit:true });
   updateStudioHistoryButtons();
 }
-function studioRedo(){
+function redoScene(){
   if (studioHistoryIndex >= studioHistory.length - 1) return;
   studioHistoryIndex += 1;
   loadSceneDraft(studioCloneDraft(studioHistory[studioHistoryIndex]), false, { keepHistory:true, skipFit:true });
   updateStudioHistoryButtons();
 }
+function studioUndo(){ return undoScene(); }
+function studioRedo(){ return redoScene(); }
 
 function currentCanvasOffset(scale, cw, ch, vp){
   if (scZoomMode === 'fit') {
@@ -1283,8 +1285,8 @@ function wireVisualCms(){
   $$('#fg-tools .fg-tool').forEach(b => b.addEventListener('click', () => setFgTool(b.dataset.tool)));
   $('#fg-add-html')?.addEventListener('click', () => addSceneElement('html'));
   document.addEventListener('paste', handleStudioPaste);
-  $('#sc-undo')?.addEventListener('click', studioUndo);
-  $('#sc-redo')?.addEventListener('click', studioRedo);
+  $('#sc-undo')?.addEventListener('click', undoScene);
+  $('#sc-redo')?.addEventListener('click', redoScene);
   $('#sc-zoom-in')?.addEventListener('click', e => zoomStudioBy(1.2, e));
   $('#sc-zoom-out')?.addEventListener('click', e => zoomStudioBy(1 / 1.2, e));
   $('#sc-zoom-fit')?.addEventListener('click', () => fitScenePreview(true));
@@ -1607,8 +1609,8 @@ function wireVisualCms(){
       e.preventDefault(); scSpaceDown = true;
       $('#sc-viewport')?.classList.add('panning'); return;
     }
-    if (meta && k === 'z' && !e.shiftKey) { e.preventDefault(); studioUndo(); return; }
-    if (meta && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); studioRedo(); return; }
+    if (meta && k === 'z' && !e.shiftKey) { e.preventDefault(); undoScene(); return; }
+    if (meta && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); redoScene(); return; }
     const el = selectedEl();
     if (meta && k === 'd') { e.preventDefault(); if (el) duplicateSelected(); return; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && el) { e.preventDefault(); deleteSelected(); return; }

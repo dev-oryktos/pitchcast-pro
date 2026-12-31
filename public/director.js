@@ -2726,6 +2726,9 @@ function directorTemplate(){
               <div class="field"><label>First-leg scores</label><div class="row"><input id="agg-home" type="number" min="0" value="0" style="max-width:90px" placeholder="Home"><input id="agg-away" type="number" min="0" value="0" style="max-width:90px" placeholder="Away"></div></div>
               <div class="field"><label>Stoppage display</label><div class="tiny muted" style="margin-top:8px">Board shows “+N MIN” beside scorebug. Clock gets a subtle accent after 45:00 / 90:00.</div></div>
             </div>
+            <div class="row wrap" style="margin-top:10px">
+              <button type="button" class="btn good" id="wrap-up-match" title="Stop the clock, mark full time, apply the result to standings, and open the match report">🏁 Wrap Up Match</button>
+            </div>
           </div>
 
           <div class="dir-section" style="margin-bottom:0">
@@ -5365,6 +5368,7 @@ function wireDirector(){
     const val=0;
     sync.update({clockSeconds:val,clockSec:val,clockBaseSec:val,clockBaseSeconds:val,clockStartedAt:state.clockRunning?Date.now():null,clockRunning:false});
   });
+  $('#wrap-up-match')?.addEventListener('click',wrapUpMatch);
   $('#scorebug-toggle')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
   $('#toggle-scorebug')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
 
@@ -6224,6 +6228,74 @@ function safeHexColor(value, fallback='#1e40af'){
   return /^#[0-9a-f]{3,8}$/i.test(v)?v:fallback;
 }
 
+/* ---- Server-synced presets (localStorage mirror + /api/presets) ---- */
+let presetsSyncGeneration = 0;
+let presetsPutChain = Promise.resolve();
+function isEmptyServerPresets(presets){
+  return Array.isArray(presets?.teamPresets) && presets.teamPresets.length===0
+    && Array.isArray(presets?.fixtures) && presets.fixtures.length===0
+    && Array.isArray(presets?.lowerThirds) && presets.lowerThirds.length===0
+    && presets?.hotkeys==null;
+}
+function collectLocalPresets(){
+  let team=[], fixture=[], lt=[], hk=null;
+  try{ const p=JSON.parse(localStorage.getItem(TEAM_PRESET_KEY)||'[]'); team=Array.isArray(p)?p.filter(x=>x&&typeof x==='object'&&x.name):[]; }catch{}
+  try{ const p=JSON.parse(localStorage.getItem(FIXTURE_KEY)||'[]'); fixture=Array.isArray(p)?p.filter(x=>x&&typeof x==='object'&&x.home&&x.away):[]; }catch{}
+  try{ const p=JSON.parse(localStorage.getItem(LOWER_THIRD_KEY)||'[]'); lt=Array.isArray(p)?p.filter(x=>x&&typeof x==='object'&&(x.title||x.sub)):[]; }catch{}
+  try{ const raw=localStorage.getItem(HOTKEY_PREFS_KEY); if(raw){ const p=JSON.parse(raw); if(isObj(p)) hk=p; } }catch{}
+  return { teamPresets:team, fixtures:fixture, lowerThirds:lt, hotkeys:hk };
+}
+function syncPresetsToServer(patch){
+  const payload={ ...collectLocalPresets(), ...(isObj(patch)?patch:{}) };
+  presetsSyncGeneration++;
+  // Queue writes so a slower earlier request cannot overwrite a newer snapshot.
+  presetsPutChain = presetsPutChain.then(()=>fetch('/api/presets', {
+    method:'PUT',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(payload),
+    keepalive:true,
+  })).catch(()=>{});
+}
+async function hydratePresetsFromServer(){
+  const generation=presetsSyncGeneration;
+  try{
+    const res=await fetch('/api/presets', {cache:'no-store'});
+    if(!res.ok || presetsSyncGeneration!==generation) return;
+    const data=await res.json();
+    if(presetsSyncGeneration!==generation) return;
+    const presets=isObj(data?.presets)?data.presets:null;
+    if(!presets) return;
+    const local=collectLocalPresets();
+    if(isEmptyServerPresets(presets)){
+      // First boot with an empty server file: seed from this browser's localStorage.
+      if(!isEmptyServerPresets(local)) syncPresetsToServer(local);
+      return;
+    }
+    if(Array.isArray(presets.teamPresets)){
+      teamPresets=presets.teamPresets.filter(x=>x&&typeof x==='object'&&x.name);
+      try{ localStorage.setItem(TEAM_PRESET_KEY, JSON.stringify(teamPresets)); }catch{}
+    }
+    if(Array.isArray(presets.fixtures)){
+      fixtures=presets.fixtures.filter(x=>x&&typeof x==='object'&&x.home&&x.away);
+      try{ localStorage.setItem(FIXTURE_KEY, JSON.stringify(fixtures)); }catch{}
+    }
+    if(Array.isArray(presets.lowerThirds)){
+      lowerThirdItems=presets.lowerThirds.filter(x=>x&&typeof x==='object'&&(x.title||x.sub));
+      try{ localStorage.setItem(LOWER_THIRD_KEY, JSON.stringify(lowerThirdItems)); }catch{}
+    }
+    if(isObj(presets.hotkeys)){
+      const base=defaultHotkeyPrefs();
+      const hk=presets.hotkeys;
+      const next={ enabled:hk.enabled!==false, bindings:{...base.bindings,...(isObj(hk.bindings)?hk.bindings:{})}, disabled:isObj(hk.disabled)?hk.disabled:{} };
+      try{ localStorage.setItem(HOTKEY_PREFS_KEY, JSON.stringify(next)); }catch{}
+    }
+    renderTeamPresetList();
+    renderFixtureList();
+    renderLowerThirdPlaylist();
+    updateHotkeyLegend();
+  }catch{}
+}
+
 /* ---- Team & Match Preset Library (localStorage) ---- */
 const TEAM_PRESET_KEY = 'pitchcast-team-presets-v1';
 let teamPresets = [];
@@ -6237,7 +6309,7 @@ function loadTeamPresets(){
 }
 function persistTeamPresets(list){
   teamPresets=Array.isArray(list)?list:[];
-  try{ localStorage.setItem(TEAM_PRESET_KEY, JSON.stringify(teamPresets)); return true; }
+  try{ localStorage.setItem(TEAM_PRESET_KEY, JSON.stringify(teamPresets)); syncPresetsToServer({teamPresets}); return true; }
   catch{ toast('Could not save team presets — browser storage is full or blocked.'); return false; }
 }
 function captureTeamPreset(name, side){
@@ -6372,7 +6444,7 @@ function loadFixtures(){
 }
 function persistFixtures(list){
   fixtures=Array.isArray(list)?list:[];
-  try{ localStorage.setItem(FIXTURE_KEY, JSON.stringify(fixtures)); return true; }
+  try{ localStorage.setItem(FIXTURE_KEY, JSON.stringify(fixtures)); syncPresetsToServer({fixtures}); return true; }
   catch{ toast('Could not save fixtures — browser storage is full or blocked.'); return false; }
 }
 function captureFixtureTeam(side){
@@ -6506,7 +6578,7 @@ function loadLowerThirdItems(){
 }
 function persistLowerThirdItems(list){
   lowerThirdItems=Array.isArray(list)?list:[];
-  try{ localStorage.setItem(LOWER_THIRD_KEY, JSON.stringify(lowerThirdItems)); return true; }
+  try{ localStorage.setItem(LOWER_THIRD_KEY, JSON.stringify(lowerThirdItems)); syncPresetsToServer({lowerThirds:lowerThirdItems}); return true; }
   catch{ toast('Could not save lower thirds — browser storage is full or blocked.'); return false; }
 }
 function renderLowerThirdPlaylist(){
@@ -6811,6 +6883,25 @@ async function renderMatchReportPng(){
   ctx.fillText('PitchCast Pro', W-56, H-20);
   return new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
 }
+function wrapUpMatch(){
+  const names=reportTeamNames();
+  const hs=Math.max(0,Math.floor(Number(state.scores?.home)||0));
+  const as=Math.max(0,Math.floor(Number(state.scores?.away)||0));
+  if(!confirm(`Wrap up ${names.home} ${hs} - ${as} ${names.away}?\n\nThis stops the clock, sets the period to FT, applies the result to the standings, and opens the Full-Time Match Report.`)) return;
+  const elapsed=state.clockRunning && state.clockStartedAt ? Math.max(0,Math.floor((Date.now()-Number(state.clockStartedAt))/1000)) : 0;
+  const frozen=Math.max(0,(Number(state.clockBaseSec ?? state.clockBaseSeconds)||0)+elapsed || Number(state.clockSec ?? state.clockSeconds)||0);
+  sync.update({
+    clockRunning:false,
+    clockStartedAt:null,
+    clockBaseSec:frozen,
+    clockBaseSeconds:frozen,
+    clockSec:frozen,
+    clockSeconds:frozen,
+    period:'FT',
+  });
+  applyResultToStandings();
+  openMatchReportModal();
+}
 function openMatchReportModal(){
   const txt=buildMatchReportTxt();
   const overlay=document.createElement('div');
@@ -6912,7 +7003,7 @@ function loadHotkeyPrefs(){
   }catch{ return base; }
 }
 function saveHotkeyPrefs(prefs){
-  try{ localStorage.setItem(HOTKEY_PREFS_KEY, JSON.stringify(prefs)); }
+  try{ localStorage.setItem(HOTKEY_PREFS_KEY, JSON.stringify(prefs)); syncPresetsToServer({hotkeys:prefs}); }
   catch{ toast('Could not save hotkey settings.'); }
   updateHotkeyLegend();
 }
@@ -7561,3 +7652,4 @@ wireObsBridge();
 wireUpdateNotifications();
 PC.hydrateForPage();
 PC.registerServiceWorker();
+void hydratePresetsFromServer();
