@@ -68,10 +68,6 @@ function normalizePos(pos) {
   return ROLE_COORDS[p] ? p : 'CM';
 }
 
-// Formation-specific lanes for strictly central midfield roles (DM/CDM/CM/AM/CAM)
-// in XI order. Without these, 4-2-3-1 / 4-3-3 central roles all land at x=50 and
-// stack vertically on the center line. First two = side-by-side double pivot,
-// third = advanced CAM/AM clearly ahead of them.
 const CENTRAL_MID_ROLES = new Set(['DM', 'CDM', 'CM', 'AM', 'CAM']);
 const CENTRAL_MID_LANES = {
   '4-2-3-1': [[36, 58], [64, 58], [50, 33], [50, 33]],
@@ -107,7 +103,6 @@ function resolveCardOverlaps(players, locked = new Set()) {
 
 function resolveLineupPositions(players, formation = '') {
   const list = Array.isArray(players) ? players : [];
-  // Count occurrences of each normalized role
   const counts = {};
   const seen = {};
   list.forEach((p) => {
@@ -119,7 +114,6 @@ function resolveLineupPositions(players, formation = '') {
   let centralSeen = 0;
 
   const resolved = list.map((p, i) => {
-    // Allow explicit manual override for custom formations if provided
     if (typeof p.customX === 'number' && typeof p.customY === 'number') {
       locked.add(i);
       return { ...p, x: Math.max(8, Math.min(92, p.customX)), y: Math.max(10, Math.min(92, p.customY)) };
@@ -137,12 +131,10 @@ function resolveLineupPositions(players, formation = '') {
       const lane = lanes[centralSeen++];
       if (lane) { x = lane[0]; y = lane[1]; }
     } else if (total > 1 && ['CB', 'CF', 'ST'].includes(r)) {
-      // Auto-spread duplicate non-central roles (e.g., CB+CB, ST+ST)
       const spread = MULTI_X[Math.min(5, total)];
       if (spread && spread[idx] !== undefined) x = spread[idx];
     }
 
-    // Keep slight depth curve for wide back-4 / back-5 symmetry
     if (r === 'CB' && total === 3 && idx === 1) y = 79;
 
     return { ...p, x, y, pos: r };
@@ -176,7 +168,6 @@ const SKIN_META = {
 
 function skinMeta(){ return SKIN_META[state.activeTheme || 'pl'] || SKIN_META.pl; }
 
-// Single source of truth for team display data. Never falls back away->home.
 function getTeam(side){
   const s = side === 'away' ? 'away' : 'home';
   const team = (state && isObj(state[s])) ? state[s] : {};
@@ -208,8 +199,6 @@ function patternFor(side){
 function managerName(side){
   return String(state[side]?.manager || state.manager?.[side] || '');
 }
-// Preserve exact custom jersey numbers (e.g. "00", "0", "99", "007");
-// only fall back to the caller's default when the field is truly empty.
 function jerseyNum(p,fallback=''){
   const raw=p?.num ?? p?.number;
   if(raw===''||raw==null) return String(fallback);
@@ -226,7 +215,6 @@ function normPlayer(p={},i=0,side='home'){
     name:String(p.name??''),
     pos:normalizePos(p.pos??p.position??''),
     photo:String(p.photo || p.img || p.image || ''),
-    // Role-based engine provides canonical positions; customX/customY allow manual overrides.
     x:clamp(Number(p.x) || 50, 8, 92),
     y:clamp(Number(p.y) || 50, 10, 92),
     ...(Number.isFinite(customX) ? {customX:clamp(customX,8,92)} : {}),
@@ -365,9 +353,6 @@ function gfxScorebug() {
   const period = String(state.period || '').toUpperCase();
   const periodLabel = ({ PRE:'PRE','1ST':'1H','2ND':'2H',HT:'HT',FT:'FT',ET:'ET',ET1:'ET1',ET2:'ET2',PEN:'PENS',PENS:'PENS' })[period] || period || '1H';
   const inAddedPhase = !!state.clockRunning && ((period === '1ST' && clockSec >= 45 * 60) || (period === '2ND' && clockSec >= 90 * 60));
-  // Never emit a clock-only scorebug: when scoreboard is off, render nothing.
-  // When on, always emit the complete HOM | score | AWY | clock unit so an
-  // exiting goal banner cannot leave "PRE 00:00" stranded by itself.
   if (state.activeOverlayTriggers?.scoreboard === false) return '';
   return `<div class="gfx scorebug" data-scorebug="main">
     <div class="sb-team home">
@@ -524,8 +509,7 @@ function gfxSub(s) {
   const changes = subChanges(s);
   const min = s.minute || minuteNow();
   const total = Math.max(1, changes.length);
-  // Render ALL swaps (up to 3) simultaneously as compact stacked rows.
-  const rows = (changes.length ? changes : [{ out:{name:'OUT'}, in:{name:'IN'} }]).slice(0,3).map((ch, i) => {
+  const rows = (changes.length ? changes : [{ out:{name:'OUT'}, in:{name:'IN'} }]).slice(0,3).map((ch) => {
     const outP = displayPlayer(ch.out,'Outgoing');
     const inP = displayPlayer(ch.in,'Incoming');
     return `
@@ -640,7 +624,6 @@ function gfxReplayWipe(label = '') {
 function channelLogoUrl(){
   return state.assetsConfig?.channelLogoUrl || state.eventAssets?.competitionLogo || '';
 }
-/* Both new wipes always carry the broadcaster's own channel logo. */
 function gfxChannelWipe(kind,payload={}){
   const live = kind==='live';
   const logo = channelLogoUrl();
@@ -744,7 +727,6 @@ function resetPenalties() {
   });
 }
 
-// Backwards-compatible render entry points (kept so existing callers do not break).
 function gfxPenaltyBoard(p={}){ return gfxPenalties(); }
 function gfxPenaltyLayer(){
   return (state.penalties?.visible || state.activeOverlayTriggers?.penalties) ? gfxPenalties() : '';
@@ -773,7 +755,6 @@ function gfxGridGraphic(g={}){
   return `<div class="gfx grid-graphic" style="--gg-bg:${esc(bg)}"><div class="grid-graphic-canvas">${nodes}</div></div>`;
 }
 function gfxGridLayer(){
-  // Built-in grid graphics stay untouched; ad-hoc Studio scenes overlay them in #layer-grid.
   const g=state.activeOverlayTriggers?.gridGraphic;
   return g ? gfxGridGraphic(g) : '';
 }
@@ -835,7 +816,7 @@ function gfxStandings(rows = []) {
 }
 function gfxVar(v = {}) {
   if (!v || !v.active) return '';
-  const status = String(v.status || 'check').toLowerCase(); // 'check' | 'goal' | 'no-goal' | 'penalty' | 'no-penalty'
+  const status = String(v.status || 'check').toLowerCase();
   const cls = status === 'no-goal' || status === 'no-penalty' ? 'is-no-goal' : (status === 'goal' || status === 'penalty' ? 'is-goal' : '');
   const titleMap = {
     check: 'CHECKING PLAY',
@@ -864,7 +845,6 @@ function gfxEvent(){
   if(t.fixtures) return gfxFixtures(Array.isArray(t.fixtures)?t.fixtures:(t.fixtures.list||[]));
   if(t.form) return gfxTeamForm(t.form?.home,t.form?.away);
   if(t.standings) return gfxStandings(Array.isArray(t.standings)?t.standings:(t.standings.rows||[]));
-  // lowerThird/title/full-time renders in #layer-lowerthird; replay in #layer-replay
   return '';
 }
 function gfxReplayLayer(){
@@ -897,8 +877,6 @@ function lineupPlayers(side, compact = false) {
   const pattern = patternFor(side);
   const rowCounts = { 'wave-gk': 0, 'wave-def': 0, 'wave-mid': 0, 'wave-fwd': 0 };
   const style = state.lineupCardStyle === 'jerseys' ? 'jerseys' : 'cards';
-  // Compact Both XI pitches are flat and full-height: stretch canonical role depths
-  // (ST y=15 .. GK y=89) to fill the whole pitch (10% .. 90%) evenly.
   const pitchY = (p) => compact
     ? Math.max(10, Math.min(90, Math.round(10 + ((p.y - 15) / 74) * 80)))
     : p.y;
@@ -924,7 +902,6 @@ function lineupPlayers(side, compact = false) {
     }
 
     const capIcon = p.captain ? '<b class="fc-mini-cap">C</b>' : '';
-    // Auto-fit the uppercase name so long surnames stay fully visible without ellipsis.
     const nameWidth = compact ? 76 : 88;
     const nameFit = Math.max(6.5, Math.min(compact ? 9.5 : 11, nameWidth / Math.max(name.length * 0.58, 1)));
     return `<div class="pitch-player ${w.cls}" style="left:${p.x}%;top:${y}%;--i:${i};--wave-delay:${delay}ms;--team:${esc(c.primary)};--team2:${esc(c.secondary)}">
@@ -1005,7 +982,6 @@ function gfxLineup(){
   </div>`;
 }
 
-/* PL Showcase (multi-slide) - separate from Wave Pitch gfxLineup() */
 let showcaseTimer = null;
 function groupSquadByLine(side){
   const xi = roster(side);
@@ -1090,14 +1066,11 @@ function gfxLineupShowcase(cfg){
       </aside>
       <div class="pl-overview-pitch">
         <svg class="pl-pitch-lines" viewBox="0 0 1000 700" preserveAspectRatio="none">
-          <!-- Halfway line & center circle -->
           <line x1="0" y1="350" x2="1000" y2="350" stroke="rgba(255,255,255,0.52)" stroke-width="3"/>
           <circle cx="500" cy="350" r="86" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="3"/>
           <circle cx="500" cy="350" r="5" fill="rgba(255,255,255,0.75)"/>
-          <!-- Top penalty box & 6-yard box -->
           <rect x="240" y="0" width="520" height="128" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="3"/>
           <rect x="370" y="0" width="260" height="48" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="3"/>
-          <!-- Bottom penalty box & 6-yard box -->
           <rect x="240" y="572" width="520" height="128" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="3"/>
           <rect x="370" y="652" width="260" height="48" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="3"/>
         </svg>
@@ -1131,12 +1104,11 @@ function stopLineupShowcase(){
   showcaseTimer = null;
   sync.update({activeOverlayTriggers:{lineupShowcase:null}});
 }
-function resetLineupShowcase(){ /* legacy no-op for old calls */ }
-function ensureLineupShowcase(){ /* legacy no-op for old calls */ }
+function resetLineupShowcase(){}
+function ensureLineupShowcase(){}
 function gfxLineupLayer(){
   const view=lineupViewResolved();
   if(!view) return '';
-  // Comparison/both always uses side-by-side pitch view.
   if(view === 'both') return gfxLineup();
   const scCfg = state.activeOverlayTriggers?.lineupShowcase;
   if(state.lineupDisplayMode === 'showcase' && scCfg?.active) return gfxLineupShowcase(scCfg);
@@ -1170,13 +1142,11 @@ function statBarRow(label, key) {
 
 function gfxStats() {
   if (!state.activeOverlayTriggers?.stats) return '';
-  // Never stack Match Stats over an active player spotlight / analytics card.
   if (gfxPlayerStageLayer()) return '';
   const s = state.stats || {};
   const p = s.possession || { home: 50, away: 50 };
   const rawHome = Number(p.home) || 0;
   const rawAway = Number(p.away) || 0;
-  // A fresh match has no possession samples yet — show an even split, never 0/100.
   const zeroZero = rawHome === 0 && rawAway === 0;
   const ph = zeroZero ? 50 : Math.max(0, Math.min(100, rawHome));
   const pa = zeroZero ? 50 : Math.max(0, Math.min(100, 100 - ph));
@@ -1207,13 +1177,9 @@ function gfxStats() {
   </div></div>`;
 }
 function mediaNodeKey(node){
-  // Key by tag+src so logos/images are preserved even when wrapper classes change.
   return `${node.tagName}|${node.getAttribute('src')||''}`;
 }
 function preserveMediaNodes(el){
-  // Called right after innerHTML replacement: transplant still-live media nodes
-  // (videos keep playing from the same currentTime instead of restarting).
-  // Also prevents logo/image flicker when only nearby text changes.
   const fresh=[...el.querySelectorAll('video,img')];
   if(!fresh.length||!preserveMediaNodes._old?.length) return;
   for(const node of fresh){
@@ -1222,7 +1188,6 @@ function preserveMediaNodes(el){
     const idx=preserveMediaNodes._old.findIndex(o=>mediaNodeKey(o)===key);
     if(idx<0) continue;
     const [old]=preserveMediaNodes._old.splice(idx,1);
-    // Only copy attributes that actually changed to avoid reload/flicker.
     const freshAttrs = node.getAttributeNames();
     for(const attr of freshAttrs){
       const v=node.getAttribute(attr);
@@ -1240,9 +1205,6 @@ function setGfxLayer(name,selector,html){
   if(layerHtml[name]===html) return;
   const el=typeof selector==='string'?$(selector):selector;
   if(!el) return;
-  // Identical HTML never reaches here (clock ticks only change the scorebug
-  // layer). When a layer does change, carry live <video>/<img referrerpolicy="no-referrer"> nodes over so
-  // animated WebM/MP4/GIF graphics never flicker or restart mid-play.
   preserveMediaNodes._old=[...el.querySelectorAll('video,img')];
   el.innerHTML=html;
   preserveMediaNodes(el);
@@ -1269,8 +1231,6 @@ function maybePlaySfxForOverlay(){
 }
 function gfxLowerThirdLayer(){
   const t=state.activeOverlayTriggers||{};
-  // An overlay object is active regardless of `exiting`; false/undefined just
-  // means "no exit animation yet". Exit styling is applied inside the renderer.
   const overlay=t.lowerThird || (isObj(state.activeOverlays?.lowerThird)?state.activeOverlays.lowerThird:null);
   return overlay ? gfxLowerThird(overlay) : '';
 }
@@ -1417,7 +1377,6 @@ function gfxPlayerCompareLayer(){
   }).join('');
   const heroHtml = (s, side) => `<div class="pcmp-player ${side}" style="--pcs-primary:${esc(s.team.primary)};--pcs-secondary:${esc(s.team.secondary)}">
     <div class="pcmp-photo-box">
-      ${s.numStr ? `<div class="pcmp-watermark">${esc(s.numStr)}</div>` : ''}
       <div class="pcmp-photo-fallback"><span>${esc(s.numStr || s.initials)}</span></div>
       ${s.photo ? `<img class="pcmp-photo" src="${esc(s.photo)}" alt="${esc(s.name)}" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}
     </div>
@@ -1459,7 +1418,7 @@ function gfxPlayerCompareLayer(){
   </div>`;
 }
 
-/* ---- Step 4: Match analytics cards (Momentum / xG & Shot Map / Top Performers) ---- */
+/* ---- Match analytics cards (Momentum / xG & Shot Map / Top Performers) ---- */
 function anRawPlayers(side, pool){
   const s = side === 'away' ? 'away' : 'home';
   const modern = pool === 'bench' ? state[s]?.bench : state[s]?.xi;
@@ -1685,7 +1644,6 @@ function gfxTopPerformersLayer(){
     const style = `--motm-primary:${esc(team.primary)};--motm-secondary:${esc(team.secondary)}`;
     return `<div class="motm-player rank-${rank}${first ? ' is-first' : ''}" style="${style}">
       <div class="motm-photo-wrap">
-        ${d.numStr ? `<div class="motm-watermark">${esc(d.numStr)}</div>` : ''}
         <div class="motm-fallback"><span>${esc(d.numStr || d.initials)}</span></div>
         ${d.photo ? `<img class="motm-photo" src="${esc(d.photo)}" alt="${esc(d.name)}" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}
         <div class="motm-photo-fade"></div>
@@ -1810,7 +1768,6 @@ function htmlLayerBox(snippet, eventData){
 }
 function activeSlotOverrideScene(slot){ const sc = sceneForSlot(slot); return sc ? normalizeStudioSceneWithHtml(sc) : null; }
 
-/* ---- Pixel-locked zero-shift custom scene OBS renderer ---- */
 function gfxCustomScene(scene, eventData){
   const s = normalizeStudioSceneWithHtml(scene);
   if(!s) return '';
@@ -1819,7 +1776,7 @@ function gfxCustomScene(scene, eventData){
   const ev = isObj(eventData) ? eventData : getEventData();
   const els = [...(s.elements || [])].sort((a,b)=>(a.z||0)-(b.z||0)).map((e)=>{
     if(e.hidden) return '';
-    const text = resolveTemplateVars(e.text || '', ev); // resolves + esc()'s every token
+    const text = resolveTemplateVars(e.text || '', ev);
     let inner = '';
     if(e.type === 'html'){
       inner = htmlLayerBox(e.html || '', ev);
@@ -1876,10 +1833,8 @@ function renderObs(){
   const t = state.activeOverlayTriggers || {};
   const scorebugScene = activeSlotOverrideScene('scorebug');
   setGfxLayer('scorebug','#layer-scorebug', scorebugScene ? gfxCustomScene(scorebugScene, {}) : gfxScorebug());
-
   setGfxLayer('channelbug','#layer-channelbug',gfxChannelBugLayer());
 
-  // Event slot overrides: goal/card/sub/lowerThird (fall back to built-in)
   const goalScene = (!overlayExiting('goal') && t.goal) ? activeSlotOverrideScene('goal') : null;
   const cardScene = (!overlayExiting('card') && t.card) ? activeSlotOverrideScene('card') : null;
   const subScene  = (!overlayExiting('substitution') && t.substitution) ? activeSlotOverrideScene('sub') : null;
@@ -1893,7 +1848,6 @@ function renderObs(){
   setGfxLayer('replay','#layer-replay',gfxReplayLayer());
   setGfxLayer('wipe','#layer-wipe',gfxWipeLayer());
 
-  // activeStudioScene renders in grid layer (ad-hoc), never blocks built-in grid graphic
   const gridGraphicHtml = gfxGridLayer();
   const studioHtml = gfxStudioLayer();
   setGfxLayer('grid','#layer-grid', gridGraphicHtml + studioHtml);
@@ -1923,9 +1877,6 @@ function renderObs(){
   scaleObs();
 }
 
-/* ============================================================
-   AUDIO / SFX STINGERS (OBS BROWSER SOURCE ONLY)
-   ============================================================ */
 let _sfxCtx = null;
 function sfxCtx(){
   if(_sfxCtx) return _sfxCtx;
@@ -1974,23 +1925,21 @@ function playSfx(kind){
   };
 
   if(kind === 'goal'){
-    beep(523.25, 0, 0.35, 'sine', 0.9);    // C5
-    beep(659.25, 0.08, 0.35, 'sine', 0.8); // E5
-    beep(783.99, 0.16, 0.45, 'sine', 0.9); // G5
-    beep(1046.5, 0.28, 0.55, 'sine', 0.6); // C6
+    beep(523.25, 0, 0.35, 'sine', 0.9);
+    beep(659.25, 0.08, 0.35, 'sine', 0.8);
+    beep(783.99, 0.16, 0.45, 'sine', 0.9);
+    beep(1046.5, 0.28, 0.55, 'sine', 0.6);
   } else if(kind === 'wipe' || kind === 'liveWipe' || kind === 'highlightWipe' || kind === 'replay'){
     noiseBurst(0, 0.28, 0.45);
     beep(220, 0, 0.18, 'sawtooth', 0.25);
     beep(440, 0.04, 0.12, 'triangle', 0.2);
   } else {
-    // whistle tone for cards/offside
     beep(1800, 0, 0.12, 'sine', 0.35);
     beep(2200, 0.12, 0.18, 'sine', 0.35);
     beep(1800, 0.34, 0.2, 'sine', 0.3);
   }
 }
 
-/* ---- Safe {{...}} template resolver (values esc()'d, never raw HTML) ---- */
 function getEventData(){
   if (isObj(window.__studioEventData)) return window.__studioEventData;
   const t = state.activeOverlayTriggers || {};
@@ -2038,12 +1987,9 @@ function resolveVarToken(key, eventData){
   for (const [ck, cvv] of Object.entries(cv)) if (String(ck).toLowerCase() === lk) return cvv;
   return '';
 }
-// Back-compat alias
 function resolveBinding(text, eventData){ return resolveTemplateVars(text, eventData || getEventData()); }
 function bindingValue(key){ return resolveVarToken(key, getEventData()); }
-
 function studioScenes(){ return Array.isArray(state.studioScenes) ? state.studioScenes : []; }
-
 function findSceneById(id){
   if (!id) return null;
   return studioScenes().find(s => s.id === id) || null;
@@ -2055,7 +2001,6 @@ function sceneForSlot(slot){
   return findSceneById(id);
 }
 
-  /* ---- Boot (persistent layers + DOM-only clock, no layer rebuild on ticks) ---- */
   document.documentElement.classList.add('is-obs');
   document.body.classList.add('is-obs', 'live-output');
   onSkinChange(() => {
