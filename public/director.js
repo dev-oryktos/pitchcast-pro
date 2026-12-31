@@ -2774,8 +2774,6 @@ function directorTemplate(){
               <button class="event-card card-ev" data-event="double-yellow"><span class="emoji">🟨🟥</span><strong>2nd Yellow → Red</strong><small>Dual-card reveal</small></button>
               <button class="event-card card-ev" data-event="offside"><span class="emoji">🚩</span><strong>Offside flag</strong><small>Flag sweep</small></button>
               <button class="event-card var" data-event="replay"><span class="emoji">⏪</span><strong>Replay wipe</strong><small>Transition sweep</small></button>
-              <button class="event-card" data-event="live-wipe"><span class="emoji">🔴</span><strong>Live wipe</strong><small>Channel logo + LIVE</small></button>
-              <button class="event-card goal" data-event="highlight-wipe"><span class="emoji">✨</span><strong>Highlight wipe</strong><small>Channel logo + highlights</small></button>
               <button class="event-card goal" data-event="penalties"><span class="emoji">🎯</span><strong>Penalty board</strong><small>Shootout score card</small></button>
               <button class="event-card goal" data-event="matchday"><span class="emoji">🏟️</span><strong>Matchday intro</strong><small>Full-screen slate</small></button>
               <button class="event-card" data-event="referee"><span class="emoji">📋</span><strong>Match officials</strong><small>Referee card</small></button>
@@ -2838,8 +2836,6 @@ function directorTemplate(){
               <div class="section-hint">Optional text used by the broadcast graphics above. You can leave these as they are during a live match.</div>
               <div class="grid2">
                 <div class="field"><label>Replay label</label><input id="bc-replay-label" placeholder="REPLAY"></div>
-                <div class="field"><label>Live wipe subtitle</label><input id="bc-live-sub" placeholder="ON AIR NOW"></div>
-                <div class="field"><label>Highlight wipe label</label><input id="bc-highlight-label" placeholder="HIGHLIGHTS"></div>
                 <div class="field"><label>Competition</label><input id="bc-competition" placeholder="Competition name"></div>
                 <div class="field"><label>Venue</label><input id="bc-venue" placeholder="Emirates Stadium"></div>
                 <div class="field"><label>Kick-off</label><input id="bc-kickoff" placeholder="20:00"></div>
