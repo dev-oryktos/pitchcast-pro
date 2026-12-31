@@ -2766,15 +2766,10 @@ function directorTemplate(){
             <h3>One-tap event graphics</h3>
             <div class="section-hint">Tap a button to show the graphic on OBS. Goal graphics do not change the score.</div>
             <div class="event-list">
-              <button class="event-card goal" data-event="goal-home"><span class="emoji">⚽</span><strong>Home goal</strong><small>Goal pop-out</small></button>
-              <button class="event-card goal" data-event="goal-away"><span class="emoji">⚽</span><strong>Away goal</strong><small>Goal pop-out</small></button>
-              <button class="event-card card-ev" data-event="yellow-home"><span class="emoji">🟨</span><strong>Home yellow</strong><small>Card animation</small></button>
-              <button class="event-card card-ev" data-event="yellow-away"><span class="emoji">🟨</span><strong>Away yellow</strong><small>Card animation</small></button>
-              <button class="event-card card-ev" data-event="red-home"><span class="emoji">🟥</span><strong>Home red</strong><small>Card animation</small></button>
-              <button class="event-card card-ev" data-event="red-away"><span class="emoji">🟥</span><strong>Away red</strong><small>Card animation</small></button>
-              <button class="event-card sub" data-event="sub-home"><span class="emoji">🔁</span><strong>Home sub</strong><small>Single / double</small></button>
-              <button class="event-card sub" data-event="sub-away"><span class="emoji">🔁</span><strong>Away sub</strong><small>Single / double</small></button>
-              <button class="event-card var" data-event="var"><span class="emoji">📺</span><strong>VAR check</strong><small>Review banner</small></button>
+              <button class="event-card goal" data-event="goal-home"><span class="emoji">⚽</span><strong>Goal</strong><small>Home / Away modal</small></button>
+              <button class="event-card card-ev" data-event="yellow-home"><span class="emoji">🟨</span><strong>Yellow card</strong><small>Home / Away modal</small></button>
+              <button class="event-card card-ev" data-event="red-home"><span class="emoji">🟥</span><strong>Red card</strong><small>Home / Away modal</small></button>
+              <button class="event-card sub" data-event="sub-home"><span class="emoji">🔁</span><strong>Substitution</strong><small>Single / double</small></button>
               <button class="event-card" data-event="lower-third"><span class="emoji">🎙️</span><strong>Lower third</strong><small>Player / presenter</small></button>
               <button class="event-card card-ev" data-event="double-yellow"><span class="emoji">🟨🟥</span><strong>2nd Yellow → Red</strong><small>Dual-card reveal</small></button>
               <button class="event-card card-ev" data-event="offside"><span class="emoji">🚩</span><strong>Offside flag</strong><small>Flag sweep</small></button>
@@ -2789,22 +2784,6 @@ function directorTemplate(){
               <button class="event-card" data-event="standings"><span class="emoji">🏆</span><strong>Table standings</strong><small>League table</small></button>
               <button class="event-card" data-event="channelbug"><span class="emoji">🔴</span><strong>Channel bug</strong><small>On / off + LIVE</small></button>
             </div>
-          </div>
-
-          <div class="dir-section">
-            <h3>Penalty Shootout Tracker</h3>
-            <div class="section-hint">Records each shot for the scorebug shootout strip (green ✓ goal, red ✕ miss, dot pending). Best of 5 + sudden death.</div>
-            <div class="row wrap" style="gap:6px">
-              <button type="button" class="btn sm good" data-pen-step="home">Home ✓</button>
-              <button type="button" class="btn sm bad" data-pen-step="home-miss">Home ✗</button>
-              <button type="button" class="btn sm good" data-pen-step="away">Away ✓</button>
-              <button type="button" class="btn sm bad" data-pen-step="away-miss">Away ✗</button>
-              <button type="button" class="btn sm" data-pen-step="undo">Undo Shot</button>
-              <button type="button" class="btn sm" data-pen-step="reset">Reset Shootout</button>
-              <button type="button" class="btn sm primary" data-pen-bar-toggle>Show/Hide Shootout Bar</button>
-              <span class="pill" data-pen-bar-state>OFF</span>
-            </div>
-            <div class="tiny muted" data-pen-status style="margin-top:8px">Best of 5 · round 1</div>
           </div>
 
           <div class="dir-section">
@@ -2840,7 +2819,7 @@ function directorTemplate(){
 
           <div class="dir-section">
             <h3>Broadcast graphics suite</h3>
-            <div class="section-hint">Extra broadcast cards and wipes. Pick a team when needed, then trigger a graphic.</div>
+            <div class="section-hint">Event labels, target side, and optional broadcast text settings. Trigger graphics from One-tap event graphics above.</div>
             <div style="margin:10px 0 2px">
               <div class="tiny muted" style="margin-bottom:6px">Event language presets — one click fills all 8 event labels:</div>
               <div class="row wrap" style="gap:6px">
@@ -2854,20 +2833,6 @@ function directorTemplate(){
               </div>
             </details>
             <div class="field"><label>Target side for card / offside</label><select id="bc-side"><option value="home">Home</option><option value="away">Away</option></select></div>
-            <div class="row wrap" style="margin-top:10px">
-              <button class="btn sm" data-broadcast-trigger="double-yellow">2nd Yellow → Red</button>
-              <button class="btn sm" data-broadcast-trigger="offside">Offside flag</button>
-              <button class="btn sm" data-broadcast-trigger="replay">Replay wipe</button>
-              <button class="btn sm" data-broadcast-trigger="live-wipe">Live wipe</button>
-              <button class="btn sm" data-broadcast-trigger="highlight-wipe">Highlight wipe</button>
-              <button class="btn sm" data-broadcast-trigger="penalties">Penalty board</button>
-              <button class="btn sm" data-broadcast-trigger="matchday">Matchday intro</button>
-              <button class="btn sm" data-broadcast-trigger="referee">Match officials</button>
-              <button class="btn sm" data-broadcast-trigger="fixtures">Next 5 fixtures</button>
-              <button class="btn sm" data-broadcast-trigger="form">Team form</button>
-              <button class="btn sm" data-broadcast-trigger="standings">Table standings</button>
-              <button class="btn sm" id="toggle-channel-bug">Channel bug on/off</button>
-            </div>
             <details class="dir-details" style="margin-top:12px">
               <summary>Broadcast details &amp; settings</summary>
               <div class="section-hint">Optional text used by the broadcast graphics above. You can leave these as they are during a live match.</div>
@@ -2901,9 +2866,8 @@ function directorTemplate(){
 
           <div class="dir-section">
             <h3>Tactical lineup output</h3>
-            <div class="section-hint">Show or hide the lineup graphic on OBS.</div>
-            <div class="row wrap"><button class="btn sm" data-lineup-view="home">Show Home XI</button><button class="btn sm" data-lineup-view="away">Show Away XI</button><button class="btn sm" data-lineup-view="both">Side-by-Side Comparison</button><button class="btn sm bad" data-lineup-view="hide">Hide Lineup</button></div>
-            <label class="check" style="margin-top:10px"><input type="checkbox" id="auto-update-lineup" checked> Auto-update Lineup</label>
+            <div class="section-hint">Lineup display buttons live in Quick overlay controls. Auto-update keeps the OBS lineup in sync with roster edits.</div>
+            <label class="check"><input type="checkbox" id="auto-update-lineup" checked> Auto-update Lineup</label>
           </div>
 
           <div class="dir-section">
@@ -2932,7 +2896,7 @@ function directorTemplate(){
           <div class="dir-section" style="margin-bottom:0">
             <h3>Reset / clear</h3>
             <div class="section-hint">Use these only when you need to clear graphics or start a fresh match.</div>
-            <div class="row wrap"><button class="btn bad" id="clear-overlays">Clear all overlays</button><button class="btn sm bad" id="btn-reset-new-match">Reset for New Match</button></div>
+            <div class="row wrap"><button class="btn sm bad" id="btn-reset-new-match">Reset for New Match</button></div>
           </div>
         </section>
         <section class="tab-pane" data-pane="lineups">
@@ -3288,7 +3252,7 @@ function directorTemplate(){
           <div class="row" style="margin-top:10px"><button class="btn primary" id="preset-save">Save preset</button><button class="btn sm" id="preset-clear-form">Clear form</button><span class="tiny muted" id="preset-status">Presets sync to every device and survive server restarts.</span></div>
           <div class="sep"></div>
           <h3>Saved presets — one-click trigger</h3>
-          <div class="tiny muted" style="margin:-4px 0 8px">Click <strong>Trigger</strong> to send a preset live to OBS. Use <strong>Clear all overlays</strong> to remove it.</div>
+          <div class="tiny muted" style="margin:-4px 0 8px">Click <strong>Trigger</strong> to send a preset live to OBS. Use <strong>Clear graphics</strong> in the right sidebar to remove it.</div>
           <div id="preset-list" class="preset-list"></div>
         </section>
         <section class="tab-pane" data-pane="skins">
