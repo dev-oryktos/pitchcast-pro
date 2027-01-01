@@ -2717,7 +2717,7 @@ function directorTemplate(){
             <div class="sep"></div>
             <div class="grid4">
               <div class="field"><label>Period</label><select id="period"><option>1ST</option><option>2ND</option><option>HT</option><option>FT</option><option>ET</option><option>ET1</option><option>ET2</option><option>PEN</option><option>PENS</option><option>PRE</option></select></div>
-              <div class="field"><label>Clock</label><div class="row"><button class="btn good" id="clock-toggle">Start</button><button class="btn sm" id="clock-reset">Reset</button></div></div>
+              <div class="field"><label>Clock</label><div class="row"><button class="btn good" id="clock-toggle">Start</button><button class="btn sm" id="clock-reset">Reset</button><button class="btn sm" id="match-undo-btn" title="Undo the most recent goal, card, or sub">↩ Undo Last Event</button></div></div>
               <div class="field"><label>Added Time (+1–15)</label><div class="row"><input id="added-time-input" type="number" min="1" max="15" value="1" style="max-width:72px" title="Stoppage minutes (+1 to +15)"><button class="btn sm primary" id="added-time-show">Show Board</button><button class="btn sm" id="added-time-hide">Hide</button></div></div>
               <div class="field"><label>Scorebug</label><div class="row"><button class="btn sm" id="scorebug-toggle">Toggle</button><span class="pill" id="scorebug-state">ON</span></div></div>
             </div>
@@ -2763,17 +2763,54 @@ function directorTemplate(){
         </section>
         <section class="tab-pane" data-pane="events">
           <div class="dir-section">
-            <h3>One-tap event graphics</h3>
-            <div class="section-hint">Tap a button to show the graphic on OBS. Goal graphics do not change the score.</div>
+            <div class="row wrap" style="justify-content:space-between;align-items:flex-start;gap:10px">
+              <div>
+                <h3 style="margin-bottom:4px">One-tap event graphics</h3>
+                <div class="section-hint" style="margin:0">Tap a button to show the graphic on OBS. Goal graphics do not change the score.</div>
+              </div>
+              <label class="check" id="preview-take-wrap" style="margin:2px 0 0;gap:8px;padding:8px 10px;border:1px solid rgba(255,255,255,.08);border-radius:10px;background:rgba(255,255,255,.03);white-space:nowrap">
+                <input type="checkbox" id="preview-take-toggle">
+                <span style="font-size:12px;font-weight:700;letter-spacing:.02em">Preview → Take</span>
+              </label>
+            </div>
+            <div id="staged-graphic-bar" style="display:none;margin:10px 0 0;padding:10px 12px;border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.08);border-radius:12px;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;position:sticky;top:0;z-index:5;backdrop-filter:blur(6px)">
+              <div style="min-width:0">
+                <div style="font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#fbbf24">Staged / Up Next</div>
+                <div id="staged-graphic-label" style="font-size:13px;font-weight:700;color:#fff;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</div>
+              </div>
+              <div class="row" style="gap:8px;flex-shrink:0">
+                <button type="button" class="btn sm good" id="staged-take-btn">TAKE ON AIR</button>
+                <button type="button" class="btn sm" id="staged-discard-btn">Discard</button>
+              </div>
+            </div>
+            <details class="dir-details" style="margin:0 0 10px">
+              <summary>⏱️ Auto-hide timers (seconds)</summary>
+              <div class="grid3" style="gap:6px;margin-top:8px">
+                <div class="field"><label>Goal</label><input id="ah-goal" type="number" min="1" max="60" step="1" value="7"></div>
+                <div class="field"><label>Card</label><input id="ah-card" type="number" min="1" max="60" step="1" value="5"></div>
+                <div class="field"><label>Sub</label><input id="ah-sub" type="number" min="1" max="60" step="1" value="6"></div>
+                <div class="field"><label>Lower Third</label><input id="ah-lowerThird" type="number" min="1" max="60" step="1" value="8"></div>
+                <div class="field"><label>Wipe</label><input id="ah-wipe" type="number" min="1" max="60" step="1" value="2"></div>
+              </div>
+            </details>
+            <details class="dir-details" style="margin:0 0 10px">
+              <summary>🔊 Broadcast SFX</summary>
+              <div class="tiny muted" style="margin-top:8px">Plays only in the OBS Browser Source. Built-in Web Audio stingers (offline, no files). Muted by default.</div>
+              <div class="grid3" style="gap:8px;margin-top:8px;align-items:end">
+                <label class="check" style="margin:0"><input type="checkbox" id="sfx-enabled"> Enable SFX</label>
+                <div class="field" style="margin:0"><label>Volume — <span id="sfx-volume-val">50%</span></label><input type="range" id="sfx-volume" min="0" max="100" step="5" value="50"></div>
+                <div class="field" style="margin:0"><label>Test</label><div class="row wrap" style="gap:6px"><button type="button" class="btn sm" id="sfx-test-goal">Goal</button><button type="button" class="btn sm" id="sfx-test-card">Card</button><button type="button" class="btn sm" id="sfx-test-sub">Sub</button><button type="button" class="btn sm" id="sfx-test-wipe">Wipe</button></div></div>
+              </div>
+            </details>
             <div class="event-list">
-              <button class="event-card goal" data-event="goal-home"><span class="emoji">⚽</span><strong>Goal</strong><small>Home / Away modal</small></button>
-              <button class="event-card card-ev" data-event="yellow-home"><span class="emoji">🟨</span><strong>Yellow card</strong><small>Home / Away modal</small></button>
-              <button class="event-card card-ev" data-event="red-home"><span class="emoji">🟥</span><strong>Red card</strong><small>Home / Away modal</small></button>
-              <button class="event-card sub" data-event="sub-home"><span class="emoji">🔁</span><strong>Substitution</strong><small>Single / double</small></button>
-              <button class="event-card" data-event="lower-third"><span class="emoji">🎙️</span><strong>Lower third</strong><small>Player / presenter</small></button>
+              <button class="event-card goal" data-event="goal-home" data-ah="goal"><span class="emoji">⚽</span><strong>Goal</strong><small>Home / Away modal</small><span class="event-on-air-badge">● ON AIR</span><div class="event-progress-bar"></div></button>
+              <button class="event-card card-ev" data-event="yellow-home" data-ah="card"><span class="emoji">🟨</span><strong>Yellow card</strong><small>Home / Away modal</small><span class="event-on-air-badge">● ON AIR</span><div class="event-progress-bar"></div></button>
+              <button class="event-card card-ev" data-event="red-home" data-ah="card"><span class="emoji">🟥</span><strong>Red card</strong><small>Home / Away modal</small><span class="event-on-air-badge">● ON AIR</span><div class="event-progress-bar"></div></button>
+              <button class="event-card sub" data-event="sub-home" data-ah="sub"><span class="emoji">🔁</span><strong>Substitution</strong><small>Single / double</small><span class="event-on-air-badge">● ON AIR</span><div class="event-progress-bar"></div></button>
+              <button class="event-card" data-event="lower-third" data-ah="lowerThird"><span class="emoji">🎙️</span><strong>Lower third</strong><small>Player / presenter</small><span class="event-on-air-badge">● ON AIR</span><div class="event-progress-bar"></div></button>
               <button class="event-card card-ev" data-event="double-yellow"><span class="emoji">🟨🟥</span><strong>2nd Yellow → Red</strong><small>Dual-card reveal</small></button>
               <button class="event-card card-ev" data-event="offside"><span class="emoji">🚩</span><strong>Offside flag</strong><small>Flag sweep</small></button>
-              <button class="event-card var" data-event="replay"><span class="emoji">⏪</span><strong>Replay wipe</strong><small>Transition sweep</small></button>
+              <button class="event-card var" data-event="replay" data-ah="wipe"><span class="emoji">⏪</span><strong>Replay wipe</strong><small>Transition sweep</small><span class="event-on-air-badge">● ON AIR</span><div class="event-progress-bar"></div></button>
               <button class="event-card goal" data-event="penalties"><span class="emoji">🎯</span><strong>Penalty board</strong><small>Shootout score card</small></button>
               <button class="event-card goal" data-event="matchday"><span class="emoji">🏟️</span><strong>Matchday intro</strong><small>Full-screen slate</small></button>
               <button class="event-card" data-event="referee"><span class="emoji">📋</span><strong>Match officials</strong><small>Referee card</small></button>
@@ -3194,18 +3231,27 @@ function directorTemplate(){
             <div class="field"><label>Visibility</label><div class="row"><button class="btn sm" id="sponsor-bug-toggle">Show sponsor bug</button><span class="tiny muted">Hidden in OBS until shown.</span></div></div>
           </div>
           <div class="sponsor-preview" id="sponsor-preview"><span class="empty">No sponsor bug assigned yet.</span></div>
-          <div class="dir-toolbar-box" style="margin-top:10px">
+          <div class="dir-toolbar-box" style="margin-top:10px" id="sponsor-logo-rotation-box">
             <div class="row wrap" style="gap:8px;align-items:center;justify-content:space-between">
               <div>
-                <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Sponsor Rotation</strong>
-                <div class="tiny muted">Cycle uploaded sponsor / channel bug URLs on a timer.</div>
+                <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Sponsor Logo Rotation</strong>
+                <div class="tiny muted">Rotate sponsor logos on the scorebug or match ticker with a smooth crossfade.</div>
               </div>
-              <div class="row" style="gap:6px;align-items:center">
-                <label class="check tiny" style="gap:4px"><input type="checkbox" id="sponsor-rotation-toggle"> Rotate</label>
-                <select id="sponsor-rotation-interval" style="width:88px"><option value="15">15s</option><option value="30" selected>30s</option><option value="60">60s</option></select>
-              </div>
+              <label class="check tiny" style="gap:4px"><input type="checkbox" id="sponsors-enabled"> Enable</label>
             </div>
-            <div class="tiny muted" id="sponsor-rotation-status" style="margin-top:6px"></div>
+            <div class="grid3" style="margin-top:10px;align-items:end">
+              <div class="field" style="margin:0"><label>Slot position</label><select id="sponsors-position"><option value="scorebug">Scorebug Corner</option><option value="ticker">Match Ticker</option></select></div>
+              <div class="field" style="margin:0"><label>Rotation interval (10–120s)</label><input type="number" id="sponsors-interval" min="10" max="120" step="5" value="30"></div>
+              <div class="field" style="margin:0"><label>Short name (optional)</label><input id="sponsors-name" placeholder="Sponsor name"></div>
+            </div>
+            <div class="row wrap" style="margin-top:10px;gap:8px;align-items:center">
+              <input type="file" id="sponsors-file" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif" style="max-width:260px">
+              <button class="btn sm" id="sponsors-add-file" type="button">Add upload</button>
+              <input id="sponsors-url" type="url" placeholder="https://… image URL" style="flex:1;min-width:180px">
+              <button class="btn sm" id="sponsors-add-url" type="button">Add URL</button>
+            </div>
+            <div class="tiny muted" id="sponsors-status" style="margin-top:8px"></div>
+            <div id="sponsors-list" class="asset-library" style="margin-top:8px"><div class="tiny muted">No sponsor logos yet. Add a local upload or image URL.</div></div>
           </div>
           <div class="sep"></div>
           <h3>Audio / SFX Stingers (OBS only)</h3>
@@ -3254,10 +3300,10 @@ function directorTemplate(){
         <section class="tab-pane" data-pane="skins">
           <div class="tiny muted" style="margin-bottom:10px">Themes visibly change OBS scorebug style (shape/colors/font/accents). Pick one, then optionally fine-tune custom colors.</div>
           <div class="grid4">
-            <button class="btn skin-btn" data-skin="pl">Premier League</button>
-            <button class="btn skin-btn" data-skin="laliga">LaLiga</button>
-            <button class="btn skin-btn" data-skin="ucl">UEFA Champions</button>
-            <button class="btn skin-btn" data-skin="custom">Custom League</button>
+            <button class="btn skin-btn" data-skin="pl" style="display:flex;align-items:center;gap:10px;text-align:left"><span aria-hidden="true" style="flex:0 0 18px;width:18px;height:18px;border-radius:4px;background:linear-gradient(135deg,#37003c,#5b0b63);border:1px solid rgba(0,255,133,.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)"></span><span>Premier League</span></button>
+            <button class="btn skin-btn" data-skin="laliga" style="display:flex;align-items:center;gap:10px;text-align:left"><span aria-hidden="true" style="flex:0 0 18px;width:18px;height:18px;border-radius:2px;background:linear-gradient(135deg,#121212,#2a2a2a);border:1px solid rgba(255,75,68,.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)"></span><span>LaLiga</span></button>
+            <button class="btn skin-btn" data-skin="ucl" style="display:flex;align-items:center;gap:10px;text-align:left"><span aria-hidden="true" style="flex:0 0 18px;width:18px;height:18px;border-radius:2px;background:linear-gradient(135deg,#040b1d 0%,#091633 55%,#0b2f7a 100%);border:1px solid rgba(34,211,238,.9);box-shadow:0 0 0 1px rgba(59,130,246,.28),inset 0 1px 0 rgba(255,255,255,.22)"></span><span>UCL / Night Cup</span></button>
+            <button class="btn skin-btn" data-skin="custom" style="display:flex;align-items:center;gap:10px;text-align:left"><span aria-hidden="true" style="flex:0 0 18px;width:18px;height:18px;border-radius:4px;background:linear-gradient(135deg,#111827,#334155);border:1px solid rgba(76,201,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)"></span><span>Custom League</span></button>
           </div>
           <div class="sep"></div>
           <h3>Custom league colors</h3>
@@ -3286,6 +3332,20 @@ function directorTemplate(){
             </div>
           </div>
           <div class="tiny muted" style="margin-top:8px">Corner style and motion apply live to the Custom skin (and can be previewed by switching to Custom).</div>
+          <div class="sep"></div>
+          <div class="dir-toolbar-box" style="margin-top:10px">
+            <div class="row wrap" style="gap:8px;align-items:center;justify-content:space-between">
+              <div>
+                <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Brand Kit</strong>
+                <div class="tiny muted">Export/Import full brand settings (colors, sponsors, presets).</div>
+              </div>
+              <div class="row" style="gap:6px">
+                <button type="button" class="btn sm" id="brand-kit-export" title="Download current settings as a .json file">Export Kit</button>
+                <button type="button" class="btn sm primary" id="brand-kit-import-btn">Import Kit</button>
+                <input type="file" id="brand-kit-file" accept=".json" style="display:none">
+              </div>
+            </div>
+          </div>
         </section>
       </div>
     </div>
@@ -3301,8 +3361,12 @@ function directorTemplate(){
           <button class="btn" data-lineup-view="both">Both XI</button>
           <button class="btn bad clear-all-btn" id="clear-side">Clear graphics</button>
         </div>
-        <div class="tiny muted" style="margin-top:10px">Use Home/Away XI to show that team's pitch card/lineup on OBS.</div>
-        <div class="hotkey-legend"><strong>Hotkeys</strong> <button type="button" class="btn sm" id="hotkeys-manage-btn" style="padding:2px 6px;font-size:10px">⌨ Customize</button><br><span id="hotkey-legend-text">Space: Clock · G: Goal · Y/R: Card · O: Offside · W: Wipe · C: Clear · 1/2/3: Home/Away/Both XI</span><br><span class="tiny muted">Shift+Key = Away (G/Y/R/O)</span></div>
+        <div class="row wrap" style="gap:8px;margin-top:10px;align-items:center">
+          <button class="btn sm" id="toggle-match-ticker">Match Ticker: Off</button>
+          <input id="ticker-custom-text" placeholder="Custom ticker note (optional)" style="flex:1;min-width:160px">
+        </div>
+        <div class="tiny muted" style="margin-top:10px">Use Home/Away XI to show that team's pitch card/lineup on OBS. Match ticker auto-rotates key events + live stats.</div>
+        <div class="hotkey-legend"><strong>Hotkeys</strong> <button type="button" class="btn sm" id="hotkeys-manage-btn" style="padding:2px 6px;font-size:10px">⌨ Customize</button> <button type="button" class="btn sm" id="hotkeys-cheatsheet-btn" style="padding:2px 6px;font-size:10px">? Hotkeys</button><br><span id="hotkey-legend-text">Space: Clock · G: Goal · Y/R: Card · O: Offside · W: Wipe · C: Clear · 1/2/3: Home/Away/Both XI</span><br><span class="tiny muted">Shift+Key = Away (G/Y/R/O)</span></div>
       </div>
       <div class="card side-card obs-ws-card" id="obs-bridge-card">
         <div class="obs-ws-head">
@@ -3445,6 +3509,98 @@ function psDurationPref(){
     const v = Number(localStorage.getItem('pitchcast-ps-duration'));
     return [8000,10000,15000,20000,30000].includes(v) ? v : 10000;
   } catch { return 10000; }
+}
+const EVENT_AUTOHIDE_KEY = 'pitchcast-autohide-durations-v1';
+const EVENT_AUTOHIDE_DEFAULTS = { goal: 7000, card: 5000, sub: 6000, lowerThird: 8000, wipe: 2000 };
+function loadAutoHideDurations(){
+  try {
+    const raw = localStorage.getItem(EVENT_AUTOHIDE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    const out = { ...EVENT_AUTOHIDE_DEFAULTS };
+    for(const [key, val] of Object.entries(parsed)){
+      if(typeof val === 'number' && val >= 1 && val <= 60) out[key] = val * 1000;
+    }
+    return out;
+  } catch { return EVENT_AUTOHIDE_DEFAULTS; }
+}
+function saveAutoHideDurations(d){
+  try { localStorage.setItem(EVENT_AUTOHIDE_KEY, JSON.stringify(d)); } catch {}
+}
+function autoHideDurationMs(key){
+  const durations = loadAutoHideDurations();
+  const v = durations[key];
+  return typeof v === 'number' && v > 0 ? v : (EVENT_AUTOHIDE_DEFAULTS[key] || 5000);
+}
+const cardProgressTimers = new Map();
+function clearCardProgressTimer(key){
+  const t = cardProgressTimers.get(key);
+  if(!t) return;
+  clearInterval(t.interval);
+  clearTimeout(t.timeout);
+  cardProgressTimers.delete(key);
+}
+function setCardBadge(key, remainingMs){
+  const sec = Math.max(0, Math.ceil(remainingMs / 1000));
+  $$(`[data-ah="${key}"] .event-on-air-badge`).forEach(badge=>{
+    badge.textContent = `● ON AIR • ${sec}s`;
+  });
+}
+function activateCardProgress(key, eventName){
+  let buttons = $$(`[data-ah="${key}"]`);
+  if(!buttons.length) return;
+  // If multiple cards share the same key (e.g. yellow/red), only activate the matching one.
+  if(eventName){
+    const specific = buttons.filter(b => String(b.dataset.event || '').includes(eventName));
+    if(specific.length) buttons = specific;
+  }
+  // Remove active from any other event card (only one overlay is shown at a time).
+  $$(`[data-ah]`).forEach(b=>{
+    const k = b.dataset.ah;
+    if(k && k !== key) deactivateCardProgress(k);
+  });
+  // Also clear same-key siblings that are not the active target.
+  $$(`[data-ah="${key}"]`).forEach(b=>{ if(!buttons.includes(b)){ b.classList.remove('event-active'); b.style.removeProperty('--progress-duration'); const badge=b.querySelector('.event-on-air-badge'); if(badge) badge.textContent='● ON AIR'; } });
+  clearCardProgressTimer(key);
+  const durationMs = autoHideDurationMs(key);
+  const startedAt = Date.now();
+  buttons.forEach(b=>{
+    b.classList.remove('event-active');
+    b.style.removeProperty('--progress-duration');
+    // Restart the CSS animation on re-trigger.
+    void b.offsetWidth;
+    b.classList.add('event-active');
+    b.style.setProperty('--progress-duration', `${durationMs / 1000}s`);
+  });
+  setCardBadge(key, durationMs);
+  const interval = setInterval(()=>{
+    const remaining = durationMs - (Date.now() - startedAt);
+    if(remaining <= 0){
+      clearCardProgressTimer(key);
+      deactivateCardProgress(key);
+      return;
+    }
+    // Update only active buttons for this key.
+    buttons.forEach(b=>{
+      const badge = b.querySelector('.event-on-air-badge');
+      if(badge) badge.textContent = `● ON AIR • ${Math.max(0, Math.ceil(remaining / 1000))}s`;
+    });
+  }, 250);
+  const timeout = setTimeout(()=>{
+    clearCardProgressTimer(key);
+    deactivateCardProgress(key);
+  }, durationMs);
+  cardProgressTimers.set(key, { interval, timeout, startedAt, durationMs });
+}
+function deactivateCardProgress(key){
+  clearCardProgressTimer(key);
+  const buttons = $$(`[data-ah="${key}"]`);
+  if(!buttons.length) return;
+  buttons.forEach(b=>{
+    b.classList.remove('event-active');
+    b.style.removeProperty('--progress-duration');
+    const badge = b.querySelector('.event-on-air-badge');
+    if(badge) badge.textContent = '● ON AIR';
+  });
 }
 function psEntry(side = psSide, key = psSelectedKey[side]){
   const s = side === 'away' ? 'away' : 'home';
@@ -3994,6 +4150,22 @@ function wirePlayerStatsPanel(){
     }
   });
 }
+function wireAutoHideTimers(){
+  ['goal','card','sub','lowerThird','wipe'].forEach(key=>{
+    const el = $(`#ah-${key}`);
+    if(!el) return;
+    const durations = loadAutoHideDurations();
+    el.value = String(Math.round((durations[key] || EVENT_AUTOHIDE_DEFAULTS[key]) / 1000));
+    el.addEventListener('change', ()=>{
+      const next = loadAutoHideDurations();
+      const v = Math.max(1, Math.min(60, Math.round(Number(el.value) || EVENT_AUTOHIDE_DEFAULTS[key] / 1000)));
+      el.value = String(v);
+      next[key] = v * 1000;
+      saveAutoHideDurations(next);
+      syncPresetsToServer({ autoHideDurations: next });
+    });
+  });
+}
 
 const DIRECTOR_EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 const CLOCK_ONLY_KEYS = new Set(['serverNow', 'clockSeconds', 'clockSec', 'clockBaseSec', 'clockBaseSeconds', 'clockStartedAt', 'clockRunning', 'updatedAt']);
@@ -4103,6 +4275,8 @@ function renderDirector(){
   const tr2=$('#ticker-row2'); if(tr2 && document.activeElement!==tr2) tr2.value=state.ticker?.row2||'';
   const tr3=$('#ticker-row3'); if(tr3 && document.activeElement!==tr3) tr3.value=state.ticker?.row3||'';
   const tScroll=$('#ticker-scroll-chk'); if(tScroll && document.activeElement!==tScroll) tScroll.checked = state.ticker?.scroll !== false;
+  const matchTickerBtn=$('#toggle-match-ticker'); if(matchTickerBtn){ const on=!!state.ticker?.matchEnabled; matchTickerBtn.textContent=on?'Match Ticker: On':'Match Ticker: Off'; matchTickerBtn.classList.toggle('primary',on); }
+  const tCustom=$('#ticker-custom-text'); if(tCustom && document.activeElement!==tCustom) tCustom.value = state.ticker?.customText || '';
   const sfx = state.sfx || {};
   const sfxEn=$('#sfx-enabled'); if(sfxEn) sfxEn.checked = !!sfx.enabled;
   const sfxVol=$('#sfx-volume'); if(sfxVol && document.activeElement!==sfxVol) sfxVol.value = Math.round(Math.max(0,Math.min(1,Number(sfx.volume ?? 0.65)))*100);
@@ -4129,6 +4303,7 @@ function renderDirector(){
     sbPreview.dataset.url=sb.url||'';
     sbPreview.innerHTML=sb.url?mediaLayer(sb.url,'sponsor-preview-media'):'<span class="empty">No sponsor bug assigned yet.</span>';
   }
+  renderSponsorsUI();
   renderPresetList();
   const pens=penaltiesState();
   const penView=computePenaltyStatus(pens);
@@ -4149,6 +4324,13 @@ function renderDirector(){
   });
   const barOn = !!(state.penalties?.visible || state.activeOverlayTriggers?.penalties);
   $$('#pen-bar-state,[data-pen-bar-state]').forEach(el=>{ el.textContent=barOn?'Bar ON':'Bar OFF'; });
+  const undoBtn = $('#match-undo-btn');
+  if(undoBtn){
+    const hasUndo = (Array.isArray(state.eventLog) ? state.eventLog : []).some(e => ['goal','yellow','red','sub'].includes(e?.type));
+    undoBtn.disabled = !hasUndo;
+    undoBtn.classList.toggle('muted', !hasUndo);
+    undoBtn.title = hasUndo ? 'Undo the most recent goal, card, or sub' : 'No goal, card, or sub to undo';
+  }
   $$('[data-lineup-view]').forEach(b=>b.classList.toggle('active',b.dataset.lineupView===(state.lineupView||'home')));
   const lcs=$('#lineup-card-style'); if(lcs && document.activeElement!==lcs) lcs.value=state.lineupCardStyle==='jerseys'?'jerseys':'cards';
   const ldm=$('#lineup-display-mode'); if(ldm && document.activeElement!==ldm) ldm.value=state.lineupDisplayMode==='showcase'?'showcase':'wave';
@@ -4233,9 +4415,14 @@ function logMatchEvent(type,side,player,detail,snapshot){
 }
 function undoLastEvent(){
   const log = Array.isArray(state.eventLog) ? state.eventLog : [];
-  if(!log.length){ toast('Nothing to undo — the event log is empty.'); return; }
-  const entry = log[0], snap = isObj(entry.snapshot) ? entry.snapshot : {};
-  const patch = { eventLog: log.slice(1) };
+  const undoable = new Set(['goal','yellow','red','sub']);
+  const idx = log.findIndex(e => undoable.has(e?.type));
+  if(idx < 0){ toast('No goal, card, or sub to undo.'); return; }
+  const entry = log[idx];
+  const snap = isObj(entry.snapshot) ? entry.snapshot : {};
+  const nextLog = log.slice();
+  nextLog.splice(idx, 1);
+  const patch = { eventLog: nextLog };
   if(entry.type === 'goal'){
     if(isObj(snap.scores)) patch.scores = { ...(state.scores||{}), ...snap.scores };
     if(isObj(snap.stats)){
@@ -4247,7 +4434,7 @@ function undoLastEvent(){
       };
     }
   }
-  if(['yellow','red','doubleYellow','sub'].includes(entry.type) && Array.isArray(snap.xi)){
+  if(['yellow','red','sub'].includes(entry.type) && Array.isArray(snap.xi)){
     const side = entry.side === 'away' ? 'away' : 'home';
     const xi = snap.xi.map(p=>({...p}));
     const bench = Array.isArray(snap.bench) ? snap.bench.map(p=>({...p})) : benchRoster(side);
@@ -4263,13 +4450,26 @@ function undoLastEvent(){
       };
     }
   }
-  // Clear whichever event banner is on screen after an undo.
-  patch.activeOverlay = null;
-  patch.activeOverlayTriggers = { ...(state.activeOverlayTriggers||{}), goal:null, card:null, substitution:null, offside:null };
-  patch.activeOverlays = { ...(state.activeOverlays||{}), eventBanner:null };
+  // Clear matching active event overlay if it corresponds to the undone event.
+  const triggers = { ...(state.activeOverlayTriggers||{}) };
+  const overlays = { ...(state.activeOverlays||{}) };
+  const active = isObj(triggers.goal) ? { key:'goal', t:triggers.goal } : isObj(triggers.card) ? { key:'card', t:triggers.card } : isObj(triggers.substitution) ? { key:'substitution', t:triggers.substitution } : null;
+  const activeType = active?.key === 'goal' ? 'goal' : active?.key === 'card' ? (active.t?.type === 'red' ? 'red' : 'yellow') : active?.key === 'substitution' ? 'sub' : null;
+  const sameSide = !active || !active.t?.side || active.t.side === entry.side;
+  const sameMinute = !active || !active.t?.minute || !entry.minute || String(active.t.minute) === String(entry.minute);
+  const samePlayer = !active || !active.t?.player?.name || !entry.player?.name || String(active.t.player.name) === String(entry.player.name);
+  if(active && activeType === entry.type && sameSide && (samePlayer || sameMinute)){
+    triggers[active.key] = null;
+    patch.activeOverlay = null;
+    overlays.eventBanner = null;
+  }
+  patch.activeOverlayTriggers = triggers;
+  patch.activeOverlays = overlays;
   sync.update(patch);
-  const label = {goal:'Goal',yellow:'Yellow card',red:'Red card',doubleYellow:'2nd yellow',sub:'Substitution',offside:'Offside'}[entry.type] || 'Event';
-  toast(`Undid ${label}${entry.player?.name ? ` · ${entry.player.name}` : ''}`);
+  const label = {goal:'Goal',yellow:'Yellow Card',red:'Red Card',sub:'Sub'}[entry.type] || 'Event';
+  const sideLabel = entry.side === 'away' ? 'Away' : 'Home';
+  const minute = entry.minute ? `${entry.minute} ` : '';
+  toast(`Undid ${minute}${label} — ${sideLabel}`);
 }
 function clearEventLog(){
   if(!(Array.isArray(state.eventLog) && state.eventLog.length)){ toast('Event log is already empty.'); return; }
@@ -4358,8 +4558,9 @@ function triggerGoal(side,player={num:'',name:'Goal scorer'},assist=''){
     };
   }
   // Score is operator-controlled only; the goal graphic never mutates it.
-  sync.trigger({type:'goal',overlay:'goal',side:s,player,assist,minute:minuteNow(),label:evLabels.goal,eventLabels:evLabels, ...patch});
+  sync.trigger({type:'goal',overlay:'goal',side:s,player,assist,minute:minuteNow(),label:evLabels.goal,eventLabels:evLabels,duration:autoHideDurationMs('goal'),...patch});
   if(Object.keys(patch).length) sync.update(patch);
+  activateCardProgress('goal');
   logMatchEvent('goal', s, player, assist ? `Assist: ${assist}` : `${evLabels.goal} · ${s==='home'?'Home':'Away'}`, snapshot);
   obsBridgeOnGoal();
 }
@@ -4370,7 +4571,8 @@ function triggerCard(side,type,player={num:'',name:'Player'},reason){
   const secondYellow=/2nd\s*yellow|second\s*yellow/i.test(why);
   const logType = secondYellow ? 'doubleYellow' : (type === 'red' ? 'red' : 'yellow');
   const snapshot = captureEventSnapshot(logType, s);
-  sync.trigger({type:'card',overlay:'card',side:s,type,player,reason:why,secondYellow,minute:minuteNow(),label:type==='red'?evLabels.redCard:evLabels.yellowCard,eventLabels:evLabels});
+  sync.trigger({type:'card',overlay:'card',side:s,type,player,reason:why,secondYellow,minute:minuteNow(),label:type==='red'?evLabels.redCard:evLabels.yellowCard,eventLabels:evLabels,duration:autoHideDurationMs('card')});
+  activateCardProgress('card', type === 'red' ? 'red' : 'yellow');
   const statsPatch = {stats:{[type==='red'?'redCards':'yellowCards']:{[s]:Number(state.stats?.[type==='red'?'redCards':'yellowCards']?.[s]||0)+1}}};
   if(type==='red' || secondYellow){
     statsPatch.redCards = { ...(state.redCards||{home:0,away:0}), [s]: Math.max(0, Number(state.redCards?.[s]||0) + 1) };
@@ -4391,8 +4593,9 @@ function triggerSubs(side,changes, autoSwap=state.autoUpdateLineup!==false){
   }));
   const roster = autoSwap ? substitutionPatch(side,clean) : {};
   const evLabels = currentEventLabels();
-  const payload={type:'substitution',overlay:'substitution',side:s,ins:clean.map(c=>c.in),outs:clean.map(c=>c.out),changes:clean,minute,label:evLabels.substitution,eventLabels:evLabels,...roster};
+  const payload={type:'substitution',overlay:'substitution',side:s,ins:clean.map(c=>c.in),outs:clean.map(c=>c.out),changes:clean,minute,label:evLabels.substitution,eventLabels:evLabels,duration:autoHideDurationMs('sub'),...roster};
   sync.trigger(payload);
+  activateCardProgress('sub');
   const detail = clean.map(c=>`${c.out?.name||'Out'} → ${c.in?.name||'In'}`).join(', ');
   logMatchEvent('sub', s, clean[0]?.in, detail || `${clean.length} change(s)`, snapshot);
 }
@@ -4404,7 +4607,7 @@ function triggerOffside(side){
   logMatchEvent('offside', s, null, `${evLabels.offside} flag`, snapshot);
 }
 function triggerVar(){ sync.trigger({type:'var',overlay:'var',text:'CHECK IN PROGRESS'}); }
-function triggerLowerThird(){ sync.trigger({type:'lowerThird',overlay:'lowerThird',tag:'MATCHDAY',title:'Live from the touchline',sub:'PitchCast Pro broadcast' }); }
+function triggerLowerThird(){ sync.trigger({type:'lowerThird',overlay:'lowerThird',tag:'MATCHDAY',title:'Live from the touchline',sub:'PitchCast Pro broadcast',duration:autoHideDurationMs('lowerThird')}); activateCardProgress('lowerThird'); }
 function bcVal(id){ return $(`#${id}`)?.value?.trim() || ''; }
 function standingsRows(){
   const rows = Array.isArray(state.standings?.rows) ? state.standings.rows : [];
@@ -4515,7 +4718,7 @@ function triggerBroadcastOverlay(kind){
   const side=bcVal('bc-side')==='away'?'away':'home';
   if(kind==='double-yellow'){ openRosterEventModal('card',side,'yellow','2nd Yellow'); return; }
   if(kind==='offside'){ triggerOffside(side); return; }
-  if(kind==='replay'){ sync.trigger({type:'replay',overlay:'replay',label:bcVal('bc-replay-label')||'REPLAY',duration:1400}); return; }
+  if(kind==='replay'){ sync.trigger({type:'replay',overlay:'replay',label:bcVal('bc-replay-label')||'REPLAY',duration:autoHideDurationMs('wipe')}); activateCardProgress('wipe'); return; }
   if(kind==='live-wipe'){
     sync.trigger({type:'liveWipe',overlay:'liveWipe',label:'LIVE',sub:bcVal('bc-live-sub')||'ON AIR NOW',duration:1800});
     return;
@@ -4562,6 +4765,8 @@ function wipeAndClearOverlays() {
   lineupHideTimer = null;
   clearSpotlightTimersFor();
   stopLineupShowcase();
+  // clear event card progress bars
+  ['goal','card','sub','lowerThird','wipe'].forEach(deactivateCardProgress);
   const name = String(state.channelName || 'LIVE').toUpperCase();
   sync.trigger({ type: 'replay', overlay: 'replay', label: name, duration: 1100 });
   clearWipeTimer = setTimeout(() => {
@@ -4591,6 +4796,7 @@ function clearOverlays(){
   clearTimeout(lineupHideTimer); lineupHideTimer=null;
   clearSpotlightTimersFor();
   stopLineupShowcase();
+  ['goal','card','sub','lowerThird','wipe'].forEach(deactivateCardProgress);
   sync.update({
     activeOverlay:null,
     activeOverlayTriggers:{
@@ -4613,7 +4819,73 @@ function clearOverlays(){
   });
   const grid=$('#layer-grid'); if(grid) grid.innerHTML='';
 }
-function handleEventName(name){
+/* ============================================================
+   PREVIEW → TAKE (optional two-step event trigger)
+   ============================================================ */
+const PREVIEW_TAKE_LS_KEY = 'pitchcast-preview-take';
+const PREVIEW_TAKE_EVENT_NAMES = new Set(['goal-home','yellow-home','red-home','sub-home','lower-third','replay']);
+let previewTakeEnabled = false;
+let stagedGraphic = null; // { name, label }
+
+function loadPreviewTakePref() {
+  try { previewTakeEnabled = localStorage.getItem(PREVIEW_TAKE_LS_KEY) === '1'; } catch { previewTakeEnabled = false; }
+}
+function savePreviewTakePref() {
+  try { localStorage.setItem(PREVIEW_TAKE_LS_KEY, previewTakeEnabled ? '1' : '0'); } catch {}
+}
+function stagedLabelFor(name) {
+  const map = {
+    'goal-home': 'Goal',
+    'yellow-home': 'Yellow card',
+    'red-home': 'Red card',
+    'sub-home': 'Substitution',
+    'lower-third': 'Lower third',
+    'replay': 'Replay wipe',
+  };
+  if (map[name]) return map[name];
+  const btn = document.querySelector(`[data-event="${CSS.escape(String(name))}"]`);
+  const strong = btn?.querySelector('strong');
+  return strong?.textContent?.trim() || String(name || 'Graphic');
+}
+function renderStagedGraphic() {
+  const bar = $('#staged-graphic-bar');
+  const label = $('#staged-graphic-label');
+  const toggle = $('#preview-take-toggle');
+  if (toggle) toggle.checked = !!previewTakeEnabled;
+  if (!bar) return;
+  const show = !!(previewTakeEnabled && stagedGraphic);
+  bar.style.display = show ? 'flex' : 'none';
+  if (label) label.textContent = stagedGraphic?.label || '—';
+}
+function setPreviewTakeEnabled(on) {
+  previewTakeEnabled = !!on;
+  savePreviewTakePref();
+  if (!previewTakeEnabled) stagedGraphic = null;
+  renderStagedGraphic();
+  toast(previewTakeEnabled ? 'Preview → Take enabled: event cards will stage before going live.' : 'Preview → Take disabled.');
+}
+function stageGraphic(name) {
+  stagedGraphic = { name: String(name), label: stagedLabelFor(name) };
+  renderStagedGraphic();
+  toast(`Staged: ${stagedGraphic.label}. Press Enter to take or Escape to discard.`);
+}
+function discardStagedGraphic(opts = {}) {
+  if (!stagedGraphic) { renderStagedGraphic(); return; }
+  const was = stagedGraphic.label;
+  stagedGraphic = null;
+  renderStagedGraphic();
+  if (!opts.silent) toast(`Discarded staged graphic: ${was}`);
+}
+function takeStagedGraphic() {
+  if (!stagedGraphic) return false;
+  const next = stagedGraphic;
+  stagedGraphic = null;
+  renderStagedGraphic();
+  executeEventName(next.name);
+  return true;
+}
+
+function executeEventName(name){
   if(['double-yellow-home','double-yellow-away','offside-home','offside-away'].includes(name)){
     const side = name.endsWith('away') ? 'away' : 'home';
     if(name.startsWith('double-yellow')) openRosterEventModal('card', side, 'yellow', '2nd Yellow');
@@ -4632,6 +4904,14 @@ function handleEventName(name){
   else if(kind==='sub') openRosterEventModal('sub',side);
   else if(kind==='var') triggerVar();
   else if(kind==='lower') triggerLowerThird();
+}
+
+function handleEventName(name){
+  if (previewTakeEnabled && PREVIEW_TAKE_EVENT_NAMES.has(String(name))) {
+    stageGraphic(name);
+    return;
+  }
+  executeEventName(name);
 }
 
 /* ============================================================
@@ -5205,10 +5485,40 @@ function wireDirector(){
   /* ===== P2: Director Hotkeys (only in Director mode, customizable) ===== */
   const HOTKEY_GUARD = 'input, textarea, select, [contenteditable="true"]';
   document.addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    const inField = !!(e.target?.closest?.(HOTKEY_GUARD) || e.target?.closest?.('.hotkeys-modal') || e.target?.closest?.('.hotkeys-cheatsheet-modal'));
+
+    // Preview -> Take controls (work even when preview toggle itself is focused).
+    if (e.key === 'Escape' && stagedGraphic) {
+      e.preventDefault();
+      discardStagedGraphic();
+      return;
+    }
+    if (e.key === 'Enter' && stagedGraphic && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      // Let Enter behave normally inside text inputs/textareas/contenteditable.
+      if (!inField) {
+        e.preventDefault();
+        takeStagedGraphic();
+        return;
+      }
+    }
+
+    if (e.key === 'Escape' && document.querySelector('.hotkeys-cheatsheet-modal')) {
+      e.preventDefault();
+      closeHotkeyCheatSheet();
+      return;
+    }
+    const isQuestion = e.key === '?' || (e.key === '/' && e.shiftKey) || (e.code === 'Slash' && e.shiftKey);
+    if (isQuestion) {
+      if (inField || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      openHotkeyCheatSheet();
+      return;
+    }
     // Never intercept keystrokes while typing (e.g. "2" in a jersey # field
     // used to be swallowed by case '2' → setLineupView('away'), turning "20" into "0").
-    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.target?.closest?.(HOTKEY_GUARD) || e.target?.closest?.('.hotkeys-modal')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (inField) return;
     const prefs = loadHotkeyPrefs();
     if (!prefs.enabled) return;
     const side = e.shiftKey ? 'away' : ($('#bc-side')?.value === 'away' ? 'away' : 'home');
@@ -5231,7 +5541,7 @@ function wireDirector(){
       case 'yellow': openRosterEventModal('card', side, 'yellow'); break;
       case 'red': openRosterEventModal('card', side, 'red'); break;
       case 'offside': triggerOffside(side); break;
-      case 'wipe': sync.trigger({type:'replay',overlay:'replay',label: state.channelName || 'LIVE', duration:1400}); break;
+      case 'wipe': sync.trigger({type:'replay',overlay:'replay',label: state.channelName || 'LIVE', duration:autoHideDurationMs('wipe')}); activateCardProgress('wipe'); break;
       case 'clear': wipeAndClearOverlays(); break;
       case 'lineupHome': setLineupView('home'); break;
       case 'lineupAway': setLineupView('away'); break;
@@ -5286,6 +5596,7 @@ function wireDirector(){
     });
   });
   $('#hotkeys-manage-btn')?.addEventListener('click',openHotkeysModal);
+  $('#hotkeys-cheatsheet-btn')?.addEventListener('click',openHotkeyCheatSheet);
   updateHotkeyLegend();
   refreshServerStatus();
   setInterval(refreshServerStatus, 5000);
@@ -5411,9 +5722,15 @@ function wireDirector(){
 
   $$('[data-event-label-preset]').forEach(b=>b.addEventListener('click',()=>applyEventLabelPreset(b.dataset.eventLabelPreset)));
   $$('[data-event-label]').forEach(el=>el.addEventListener('change',()=>commitEventLabelField(el)));
+  loadPreviewTakePref();
+  renderStagedGraphic();
+  $('#preview-take-toggle')?.addEventListener('change', (e) => setPreviewTakeEnabled(!!e.target.checked));
+  $('#staged-take-btn')?.addEventListener('click', takeStagedGraphic);
+  $('#staged-discard-btn')?.addEventListener('click', () => discardStagedGraphic());
   $$('[data-event]').forEach(b=>b.onclick=()=>handleEventName(b.dataset.event));
   $$('[data-broadcast-trigger]').forEach(b=>b.onclick=()=>triggerBroadcastOverlay(b.dataset.broadcastTrigger));
   $('#toggle-channel-bug')?.addEventListener('click',toggleChannelBug);
+  $('#match-undo-btn')?.addEventListener('click',undoLastEvent);
   wireLineupViewButtons();
   wireLineupBuilder();
   $('#standings-add')?.addEventListener('click',()=>{
@@ -5441,6 +5758,7 @@ function wireDirector(){
   wireFixtures();
   wireLowerThirdPlaylist();
   wireSponsorRotation();
+  wireSponsorLogoRotation();
   wireMatchReport();
   $('#import-json-file')?.addEventListener('change',e=>{ importMatchJson(e.target.files?.[0]); e.target.value=''; });
   $('#player-photo-file')?.addEventListener('change',e=>{
@@ -5559,35 +5877,97 @@ function wireDirector(){
   });
 
   /* SFX stingers */
-  const syncSfx = (patch)=>sync.update({sfx:{...(state.sfx||{}),...patch}});
-  $('#sfx-enabled')?.addEventListener('change',e=>syncSfx({enabled:e.target.checked}));
-  $('#sfx-volume')?.addEventListener('input',e=>{ const v=$('#sfx-volume-val'); if(v) v.textContent=`${e.target.value}%`; });
-  $('#sfx-volume')?.addEventListener('change',e=>syncSfx({volume:Math.max(0,Math.min(1,Number(e.target.value||65)/100))}));
-  $('#sfx-goal-url')?.addEventListener('change',e=>syncSfx({goalUrl:e.target.value.trim()}));
-  $('#sfx-card-url')?.addEventListener('change',e=>syncSfx({cardUrl:e.target.value.trim()}));
-  $('#sfx-whistle-url')?.addEventListener('change',e=>syncSfx({whistleUrl:e.target.value.trim()}));
-  $('#sfx-wipe-url')?.addEventListener('change',e=>syncSfx({wipeUrl:e.target.value.trim()}));
+  const SFX_PREF_KEY = 'pitchcast-sfx-prefs-v1';
+  const SFX_DEFAULTS = { enabled: false, volume: 0.5 };
+  const loadSfxPrefs = () => {
+    try {
+      const raw = localStorage.getItem(SFX_PREF_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      const vol = Number(parsed.volume);
+      return {
+        enabled: parsed.enabled === true,
+        volume: Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : SFX_DEFAULTS.volume,
+      };
+    } catch { return { ...SFX_DEFAULTS }; }
+  };
+  const saveSfxPrefs = (prefs) => { try { localStorage.setItem(SFX_PREF_KEY, JSON.stringify(prefs)); } catch {} };
+  const syncSfx = (patch) => {
+    const next = { ...loadSfxPrefs(), ...(state.sfx || {}), ...(patch || {}) };
+    next.enabled = next.enabled === true;
+    next.volume = Math.max(0, Math.min(1, Number.isFinite(Number(next.volume)) ? Number(next.volume) : SFX_DEFAULTS.volume));
+    const sfx = { enabled: next.enabled, volume: next.volume };
+    saveSfxPrefs(sfx);
+    sync.update({ sfx: { ...(state.sfx || {}), ...sfx } });
+    syncPresetsToServer({ sfx });
+    return sfx;
+  };
+  // Apply persisted local prefs into state/presets once (keeps default muted/off).
+  {
+    const localSfx = loadSfxPrefs();
+    const cur = state.sfx || {};
+    if (cur.enabled !== localSfx.enabled || Number(cur.volume) !== localSfx.volume) {
+      sync.update({ sfx: { ...cur, ...localSfx } });
+    }
+    syncPresetsToServer({ sfx: localSfx });
+  }
+  const paintSfxUi = (sfx) => {
+    const v = Math.round(Math.max(0, Math.min(1, Number(sfx?.volume ?? 0.5))) * 100);
+    const en = $('#sfx-enabled'); if (en) en.checked = !!sfx?.enabled;
+    const vol = $('#sfx-volume'); if (vol && document.activeElement !== vol) vol.value = String(v);
+    const label = $('#sfx-volume-val'); if (label) label.textContent = `${v}%`;
+  };
+  paintSfxUi({ ...SFX_DEFAULTS, ...(state.sfx || {}), ...loadSfxPrefs() });
+  $('#sfx-enabled')?.addEventListener('change', e => paintSfxUi(syncSfx({ enabled: e.target.checked })));
+  $('#sfx-volume')?.addEventListener('input', e => { const v = $('#sfx-volume-val'); if (v) v.textContent = `${e.target.value}%`; });
+  $('#sfx-volume')?.addEventListener('change', e => paintSfxUi(syncSfx({ volume: Math.max(0, Math.min(1, Number(e.target.value || 50) / 100)) })));
+  // Optional URL fields (kept for compatibility with existing saved configs)
+  $('#sfx-goal-url')?.addEventListener('change', e => sync.update({ sfx: { ...(state.sfx||{}), goalUrl: e.target.value.trim() } }));
+  $('#sfx-card-url')?.addEventListener('change', e => sync.update({ sfx: { ...(state.sfx||{}), cardUrl: e.target.value.trim() } }));
+  $('#sfx-whistle-url')?.addEventListener('change', e => sync.update({ sfx: { ...(state.sfx||{}), whistleUrl: e.target.value.trim() } }));
+  $('#sfx-wipe-url')?.addEventListener('change', e => sync.update({ sfx: { ...(state.sfx||{}), wipeUrl: e.target.value.trim() } }));
   let _sfxCtx = null;
-  const testSfx=(kind)=>{
-    const sfx = state.sfx || {};
-    const vol = Math.max(0, Math.min(1, Number(sfx.volume ?? 0.65)));
-    const urlMap = { goal: sfx.goalUrl, card: sfx.cardUrl, yellow: sfx.cardUrl, whistle: sfx.whistleUrl, wipe: sfx.wipeUrl };
-    const url = String(urlMap[kind]||'').trim();
-    if(url){ try{ const a=new Audio(url); a.volume=vol; a.play().catch(()=>{});}catch{} return; }
-    // synth preview (director-side)
+  const testSfx = (kind) => {
+    const sfx = { ...loadSfxPrefs(), ...(state.sfx || {}) };
+    const vol = Math.max(0, Math.min(1, Number(sfx.volume ?? 0.5)));
     const Ctx = window.AudioContext || window.webkitAudioContext; if(!Ctx) return;
     const ctx = _sfxCtx || (_sfxCtx = new Ctx());
-    try{ if(ctx.state==='suspended') ctx.resume().catch(()=>{}); }catch{}
-    const now=ctx.currentTime;
-    const beep=(freq,start,dur,type='sine',g=1)=>{ const o=ctx.createOscillator(); const gg=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(freq,now+start); gg.gain.setValueAtTime(0.0001,now+start); gg.gain.exponentialRampToValueAtTime(Math.max(0.001,vol*g),now+start+0.01); gg.gain.exponentialRampToValueAtTime(0.0001,now+start+dur); o.connect(gg); gg.connect(ctx.destination); o.start(now+start); o.stop(now+start+dur+0.02); };
-    const noiseBurst=(start,dur,g=0.5)=>{ const bufferSize=Math.floor(ctx.sampleRate*dur); const buffer=ctx.createBuffer(1,bufferSize,ctx.sampleRate); const data=buffer.getChannelData(0); for(let i=0;i<bufferSize;i++) data[i]=(Math.random()*2-1)*(1-i/bufferSize); const src=ctx.createBufferSource(); src.buffer=buffer; const gg=ctx.createGain(); gg.gain.setValueAtTime(Math.max(0.001,vol*g),now+start); gg.gain.exponentialRampToValueAtTime(0.0001,now+start+dur); src.connect(gg); gg.connect(ctx.destination); src.start(now+start); };
-    if(kind==='goal'){ beep(523.25,0,0.35,'sine',0.9); beep(659.25,0.08,0.35,'sine',0.8); beep(783.99,0.16,0.45,'sine',0.9); beep(1046.5,0.28,0.55,'sine',0.6); }
-    else if(kind==='wipe'){ noiseBurst(0,0.28,0.45); beep(220,0,0.18,'sawtooth',0.25); beep(440,0.04,0.12,'triangle',0.2); }
-    else { beep(1800,0,0.12,'sine',0.35); beep(2200,0.12,0.18,'sine',0.35); beep(1800,0.34,0.2,'sine',0.3); }
+    try { if (ctx.state === 'suspended') ctx.resume().catch(()=>{}); } catch {}
+    const now = ctx.currentTime;
+    const master = ctx.createGain(); master.connect(ctx.destination);
+    master.gain.setValueAtTime(0.0001, now); master.gain.linearRampToValueAtTime(vol, now + 0.015);
+    master.gain.setValueAtTime(vol, now + 0.55); master.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+    const tone = (freq, start, dur, wave='sine', level=1, slideTo=null) => {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.type = wave; o.frequency.setValueAtTime(freq, now + start);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + start + dur);
+      g.gain.setValueAtTime(0.0001, now + start);
+      g.gain.linearRampToValueAtTime(Math.max(0.0001, vol * level), now + start + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+      o.connect(g); g.connect(master); o.start(now + start); o.stop(now + start + dur + 0.03);
+    };
+    const noiseWhoosh = (start, dur, level=0.35) => {
+      const bufferSize = Math.max(1, Math.floor(ctx.sampleRate * dur));
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0); for (let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1);
+      const src = ctx.createBufferSource(); src.buffer = buffer;
+      const filter = ctx.createBiquadFilter(); filter.type='bandpass';
+      filter.frequency.setValueAtTime(500, now + start);
+      filter.frequency.exponentialRampToValueAtTime(3200, now + start + dur * 0.55);
+      filter.frequency.exponentialRampToValueAtTime(700, now + start + dur);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now + start);
+      g.gain.linearRampToValueAtTime(Math.max(0.0001, vol * level), now + start + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+      src.connect(filter); filter.connect(g); g.connect(master); src.start(now + start); src.stop(now + start + dur + 0.03);
+    };
+    if(kind==='goal'){ tone(220,0,0.62,'sawtooth',0.18,330); tone(440,0,0.60,'triangle',0.28,660); tone(554.37,0.04,0.56,'sine',0.22,740); tone(659.25,0.06,0.54,'sine',0.20,880); tone(880,0.10,0.45,'sine',0.12,1320); }
+    else if(kind==='card'){ tone(280,0,0.22,'square',0.16,220); tone(560,0,0.18,'triangle',0.18); tone(840,0.02,0.12,'sine',0.08); }
+    else if(kind==='sub'){ tone(660,0,0.18,'sine',0.22); tone(990,0.10,0.20,'sine',0.20); }
+    else if(kind==='wipe'){ noiseWhoosh(0,0.50,0.34); tone(180,0,0.20,'triangle',0.06,120); }
   };
   $('#sfx-test-goal')?.addEventListener('click',()=>testSfx('goal'));
   $('#sfx-test-card')?.addEventListener('click',()=>testSfx('card'));
-  $('#sfx-test-whistle')?.addEventListener('click',()=>testSfx('whistle'));
+  $('#sfx-test-sub')?.addEventListener('click',()=>testSfx('sub'));
+  $('#sfx-test-whistle')?.addEventListener('click',()=>testSfx('card')); // legacy button (Assets panel)
   $('#sfx-test-wipe')?.addEventListener('click',()=>testSfx('wipe'));
   $('#ticker-hide')?.addEventListener('click',()=>{
     sync.update({ticker:{...(state.ticker||{}),visible:false},activeOverlays:{ticker:false}});
@@ -5597,6 +5977,13 @@ function wireDirector(){
       const key=id==='ticker-row1'?'row1':id==='ticker-row2'?'row2':'row3';
       sync.update({ticker:{[key]:e.target.value}});
     });
+  });
+  $('#toggle-match-ticker')?.addEventListener('click',()=>{
+    const next = !state.ticker?.matchEnabled;
+    sync.update({ticker:{...(state.ticker||{}), matchEnabled: next}});
+  });
+  $('#ticker-custom-text')?.addEventListener('change',(e)=>{
+    sync.update({ticker:{...(state.ticker||{}), customText: e.target.value}});
   });
   $('#asset-library')?.addEventListener('click',e=>{
     const del=e.target.closest?.('[data-delete-asset]');
@@ -5648,12 +6035,17 @@ function wireDirector(){
   }));
   wirePlayerStatsPanel();
   wireAnalyticsPanel();
+  wireAutoHideTimers();
   $$('.skin-btn').forEach(b=>b.onclick=()=>sync.update({activeTheme:b.dataset.skin}));
   [['skin-bg','bg'],['skin-fg','fg'],['skin-accent','accent'],['skin-accent2','accent2']].forEach(([id,key])=>{
     $('#'+id)?.addEventListener('change',e=>sync.update({activeTheme:'custom',skin:{[key]:e.target.value}}));
   });
   $('#skin-corner')?.addEventListener('change',e=>sync.update({activeTheme:'custom',skin:{corner:e.target.value}}));
   $('#skin-motion')?.addEventListener('change',e=>sync.update({activeTheme:'custom',skin:{motion:e.target.value}}));
+
+  $('#brand-kit-export')?.addEventListener('click', exportBrandKit);
+  $('#brand-kit-import-btn')?.addEventListener('click', ()=>{ $('#brand-kit-file')?.click(); });
+  $('#brand-kit-file')?.addEventListener('change', e=>{ importBrandKit(e.target.files?.[0]); });
 
   loadNetworkInfo();
 }
@@ -6195,15 +6587,19 @@ function isEmptyServerPresets(presets){
   return Array.isArray(presets?.teamPresets) && presets.teamPresets.length===0
     && Array.isArray(presets?.fixtures) && presets.fixtures.length===0
     && Array.isArray(presets?.lowerThirds) && presets.lowerThirds.length===0
-    && presets?.hotkeys==null;
+    && presets?.hotkeys==null
+    && !isObj(presets?.sponsors);
 }
 function collectLocalPresets(){
-  let team=[], fixture=[], lt=[], hk=null;
+  let team=[], fixture=[], lt=[], hk=null, ah=null, sfx=null, sponsors=null;
   try{ const p=JSON.parse(localStorage.getItem(TEAM_PRESET_KEY)||'[]'); team=Array.isArray(p)?p.filter(x=>x&&typeof x==='object'&&x.name):[]; }catch{}
   try{ const p=JSON.parse(localStorage.getItem(FIXTURE_KEY)||'[]'); fixture=Array.isArray(p)?p.filter(x=>x&&typeof x==='object'&&x.home&&x.away):[]; }catch{}
   try{ const p=JSON.parse(localStorage.getItem(LOWER_THIRD_KEY)||'[]'); lt=Array.isArray(p)?p.filter(x=>x&&typeof x==='object'&&(x.title||x.sub)):[]; }catch{}
   try{ const raw=localStorage.getItem(HOTKEY_PREFS_KEY); if(raw){ const p=JSON.parse(raw); if(isObj(p)) hk=p; } }catch{}
-  return { teamPresets:team, fixtures:fixture, lowerThirds:lt, hotkeys:hk };
+  try{ const raw=localStorage.getItem(EVENT_AUTOHIDE_KEY); if(raw){ const p=JSON.parse(raw); if(isObj(p)) ah=p; } }catch{}
+  try{ const raw=localStorage.getItem('pitchcast-sfx-prefs-v1'); if(raw){ const p=JSON.parse(raw); if(isObj(p)) sfx={ enabled: p.enabled===true, volume: Math.max(0, Math.min(1, Number.isFinite(Number(p.volume)) ? Number(p.volume) : 0.5)) }; } }catch{}
+  try{ const raw=localStorage.getItem(SPONSORS_KEY); if(raw){ const p=JSON.parse(raw); if(isObj(p)) sponsors=p; } }catch{}
+  return { teamPresets:team, fixtures:fixture, lowerThirds:lt, hotkeys:hk, autoHideDurations:ah, sfx, sponsors };
 }
 function syncPresetsToServer(patch){
   const payload={ ...collectLocalPresets(), ...(isObj(patch)?patch:{}) };
@@ -6249,11 +6645,142 @@ async function hydratePresetsFromServer(){
       const next={ enabled:hk.enabled!==false, bindings:{...base.bindings,...(isObj(hk.bindings)?hk.bindings:{})}, disabled:isObj(hk.disabled)?hk.disabled:{} };
       try{ localStorage.setItem(HOTKEY_PREFS_KEY, JSON.stringify(next)); }catch{}
     }
+    if(isObj(presets.autoHideDurations)){
+      try{ localStorage.setItem(EVENT_AUTOHIDE_KEY, JSON.stringify(presets.autoHideDurations)); }catch{}
+      const localDur = loadAutoHideDurations();
+      ['goal','card','sub','lowerThird','wipe'].forEach(key=>{
+        const el=$(`#ah-${key}`);
+        if(el && document.activeElement!==el) el.value=String(Math.round((localDur[key]||EVENT_AUTOHIDE_DEFAULTS[key])/1000));
+      });
+    }
+    if(isObj(presets.sfx)){
+      const sfx = {
+        enabled: presets.sfx.enabled === true,
+        volume: Math.max(0, Math.min(1, Number.isFinite(Number(presets.sfx.volume)) ? Number(presets.sfx.volume) : 0.5)),
+      };
+      try{ localStorage.setItem('pitchcast-sfx-prefs-v1', JSON.stringify(sfx)); }catch{}
+      const sfxEn=$('#sfx-enabled'); if(sfxEn) sfxEn.checked = sfx.enabled;
+      const sfxVol=$('#sfx-volume'); if(sfxVol && document.activeElement!==sfxVol) sfxVol.value = String(Math.round(sfx.volume*100));
+      const sfxVolVal=$('#sfx-volume-val'); if(sfxVolVal) sfxVolVal.textContent = `${Math.round(sfx.volume*100)}%`;
+      sync.update({ sfx: { ...(state.sfx||{}), ...sfx } });
+    }
+    if(isObj(presets.sponsors)){
+      const sp = presets.sponsors;
+      const items = Array.isArray(sp.items) ? sp.items.map((it,i)=>{ const o=isObj(it)?it:{}; const src=String(o.src||o.url||'').trim(); if(!src) return null; return {id:String(o.id||`sp_${i+1}`), name:String(o.name||'').trim().slice(0,40), src}; }).filter(Boolean).slice(0,12) : [];
+      const sponsors = { enabled: !!sp.enabled, position: sp.position === 'ticker' ? 'ticker' : 'scorebug', intervalSec: Math.max(10, Math.min(120, Math.round(Number(sp.intervalSec)||30))), items };
+      try{ localStorage.setItem(SPONSORS_KEY, JSON.stringify(sponsors)); }catch{}
+      sync.update({ sponsors });
+      renderSponsorsUI();
+    }
     renderTeamPresetList();
     renderFixtureList();
     renderLowerThirdPlaylist();
     updateHotkeyLegend();
   }catch{}
+}
+
+/* ---- Brand Kit Export / Import (.json) ---- */
+function exportBrandKit() {
+  const local = collectLocalPresets();
+  const kit = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    skin: {
+      id: state.activeTheme || 'pl',
+      vars: state.skin || {}
+    },
+    sponsors: local.sponsors || { enabled: false, position: 'scorebug', intervalSec: 30, items: [] },
+    ticker: {
+      enabled: !!state.ticker?.visible,
+      customText: state.ticker?.customText || ''
+    },
+    timers: local.autoHideDurations || { goal: 7000, card: 5000, sub: 6000, lowerThird: 8000, wipe: 2000 },
+    sfx: local.sfx || { enabled: false, volume: 0.5 },
+    presets: {
+      teamPresets: local.teamPresets || [],
+      fixtures: local.fixtures || [],
+      lowerThirds: local.lowerThirds || []
+    }
+  };
+  const blob = new Blob([JSON.stringify(kit, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const date = new Date().toISOString().split('T')[0];
+  const skinId = String(kit.skin.id).toLowerCase();
+  a.href = url;
+  a.download = `pitchcast-brand-kit-${skinId}-${date}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('Brand Kit exported');
+}
+
+async function importBrandKit(file) {
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const kit = JSON.parse(text);
+    if (kit.version !== 1) throw new Error('Unsupported version');
+
+    // Apply skin
+    if (kit.skin) {
+      const patch = { activeTheme: kit.skin.id || 'pl' };
+      if (kit.skin.vars) patch.skin = kit.skin.vars;
+      sync.update(patch);
+    }
+
+    // Apply sponsors
+    if (kit.sponsors) {
+      localStorage.setItem(SPONSORS_KEY, JSON.stringify(kit.sponsors));
+      sync.update({ sponsors: kit.sponsors });
+    }
+
+    // Apply ticker
+    if (kit.ticker) {
+      sync.update({ ticker: { ...(state.ticker || {}), visible: !!kit.ticker.enabled, customText: kit.ticker.customText || '' } });
+    }
+
+    // Apply timers
+    if (kit.timers) {
+      localStorage.setItem(EVENT_AUTOHIDE_KEY, JSON.stringify(kit.timers));
+    }
+
+    // Apply SFX
+    if (kit.sfx) {
+      localStorage.setItem('pitchcast-sfx-prefs-v1', JSON.stringify(kit.sfx));
+      sync.update({ sfx: kit.sfx });
+    }
+
+    // Apply presets
+    if (kit.presets) {
+      if (Array.isArray(kit.presets.teamPresets)) {
+        teamPresets = kit.presets.teamPresets;
+        localStorage.setItem(TEAM_PRESET_KEY, JSON.stringify(teamPresets));
+      }
+      if (Array.isArray(kit.presets.fixtures)) {
+        fixtures = kit.presets.fixtures;
+        localStorage.setItem(FIXTURE_KEY, JSON.stringify(fixtures));
+      }
+      if (Array.isArray(kit.presets.lowerThirds)) {
+        lowerThirdItems = kit.presets.lowerThirds;
+        localStorage.setItem(LOWER_THIRD_KEY, JSON.stringify(lowerThirdItems));
+      }
+    }
+
+    // Final sync to server and re-render
+    syncPresetsToServer();
+    
+    // Summary
+    const skinName = { pl:'PL', laliga:'LaLiga', ucl:'UCL', custom:'Custom' }[kit.skin?.id] || (kit.skin?.id || 'Default');
+    let summary = `Brand Kit loaded: ${skinName} skin`;
+    if (kit.sponsors?.items?.length) summary += `, ${kit.sponsors.items.length} sponsors`;
+    toast(summary);
+    
+    // Full re-render after a tiny delay to ensure state update propagated
+    setTimeout(() => { renderDirector(); }, 50);
+  } catch (err) {
+    console.error(err);
+    toast('Error loading Brand Kit: Invalid or malformed file');
+  }
 }
 
 /* ---- Team & Match Preset Library (localStorage) ---- */
@@ -6675,6 +7202,149 @@ function wireSponsorRotation(){
   startSponsorRotation(false);
 }
 
+/* ---- Sponsor Logo Rotation (scorebug/ticker badge) ---- */
+const SPONSORS_KEY = 'pitchcast-sponsors-v1';
+function readSponsorsCfg(){
+  const s = isObj(state.sponsors) ? state.sponsors : {};
+  const items = Array.isArray(s.items) ? s.items.map((it,i)=>{
+    const o=isObj(it)?it:{};
+    const src=String(o.src||o.url||'').trim();
+    if(!src) return null;
+    return { id:String(o.id||`sp_${Date.now()}_${i}`), name:String(o.name||'').trim().slice(0,40), src };
+  }).filter(Boolean) : [];
+  const position = s.position === 'ticker' ? 'ticker' : 'scorebug';
+  const intervalSec = Math.max(10, Math.min(120, Math.round(Number(s.intervalSec)||30)));
+  return { enabled: !!s.enabled, position, intervalSec, items };
+}
+function saveSponsorsLocal(cfg){
+  try{ localStorage.setItem(SPONSORS_KEY, JSON.stringify(cfg)); }catch{}
+}
+function loadSponsorsLocal(){
+  try{
+    const raw = localStorage.getItem(SPONSORS_KEY);
+    if(!raw) return null;
+    const p = JSON.parse(raw);
+    return isObj(p) ? p : null;
+  }catch{ return null; }
+}
+function commitSponsors(patch){
+  const cur = readSponsorsCfg();
+  const next = { ...cur, ...(isObj(patch)?patch:{}) };
+  next.position = next.position === 'ticker' ? 'ticker' : 'scorebug';
+  next.intervalSec = Math.max(10, Math.min(120, Math.round(Number(next.intervalSec)||30)));
+  next.items = Array.isArray(next.items) ? next.items.slice(0,12).map((it,i)=>{
+    const o=isObj(it)?it:{};
+    const src=String(o.src||o.url||'').trim();
+    if(!src) return null;
+    return { id:String(o.id||`sp_${Date.now()}_${i}`), name:String(o.name||'').trim().slice(0,40), src };
+  }).filter(Boolean) : [];
+  saveSponsorsLocal(next);
+  sync.update({ sponsors: next });
+  syncPresetsToServer({ sponsors: next });
+  renderSponsorsUI();
+}
+function renderSponsorsUI(){
+  const cfg = readSponsorsCfg();
+  const en = $('#sponsors-enabled'); if(en && document.activeElement !== en) en.checked = !!cfg.enabled;
+  const pos = $('#sponsors-position'); if(pos && document.activeElement !== pos) pos.value = cfg.position;
+  const iv = $('#sponsors-interval'); if(iv && document.activeElement !== iv) iv.value = String(cfg.intervalSec);
+  const st = $('#sponsors-status');
+  if(st) st.textContent = cfg.items.length
+    ? `${cfg.enabled ? 'Enabled' : 'Disabled'} · ${cfg.position === 'ticker' ? 'Match Ticker' : 'Scorebug Corner'} · every ${cfg.intervalSec}s · ${cfg.items.length} logo${cfg.items.length===1?'':'s'}`
+    : 'No sponsor logos configured yet.';
+  const list = $('#sponsors-list');
+  if(!list) return;
+  if(!cfg.items.length){
+    list.innerHTML = '<div class="tiny muted">No sponsor logos yet. Add a local upload or image URL.</div>';
+    return;
+  }
+  list.innerHTML = cfg.items.map(item => `
+    <div class="asset-item" style="align-items:center">
+      <span class="asset-thumb">${item.src ? `<img src="${esc(item.src)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''}</span>
+      <div class="asset-meta">
+        <div class="asset-name">${esc(item.name || 'Sponsor logo')}</div>
+        <div class="asset-sub">${item.src.startsWith('data:') ? 'Local upload (data URL)' : esc(item.src)}</div>
+      </div>
+      <div class="asset-actions">
+        <button class="btn sm danger" type="button" data-sponsor-del="${esc(item.id)}">Delete</button>
+      </div>
+    </div>`).join('');
+}
+function wireSponsorLogoRotation(){
+  const local = loadSponsorsLocal();
+  // Seed state from localStorage if state has no sponsors yet (first run / fresh browser).
+  const cur = readSponsorsCfg();
+  if(local && (!cur.items || cur.items.length === 0) && Array.isArray(local.items) && local.items.length){
+    const seeded = {
+      enabled: !!local.enabled,
+      position: local.position === 'ticker' ? 'ticker' : 'scorebug',
+      intervalSec: Math.max(10, Math.min(120, Math.round(Number(local.intervalSec)||30))),
+      items: local.items.map((it,i)=>{ const o=isObj(it)?it:{}; const src=String(o.src||o.url||'').trim(); if(!src) return null; return {id:String(o.id||`sp_${i+1}`), name:String(o.name||'').trim().slice(0,40), src}; }).filter(Boolean)
+    };
+    if(seeded.items.length) { saveSponsorsLocal(seeded); sync.update({ sponsors: seeded }); }
+  } else {
+    // Keep local mirror in sync with state.
+    saveSponsorsLocal(cur);
+  }
+
+  $('#sponsors-enabled')?.addEventListener('change', e => commitSponsors({ enabled: !!e.target.checked }));
+  $('#sponsors-position')?.addEventListener('change', e => commitSponsors({ position: e.target.value === 'ticker' ? 'ticker' : 'scorebug' }));
+  $('#sponsors-interval')?.addEventListener('change', e => {
+    const v = Math.max(10, Math.min(120, Math.round(Number(e.target.value)||30)));
+    e.target.value = String(v);
+    commitSponsors({ intervalSec: v });
+  });
+
+  $('#sponsors-add-url')?.addEventListener('click', ()=>{
+    const input = $('#sponsors-url');
+    const nameEl = $('#sponsors-name');
+    const url = String(input?.value||'').trim();
+    if(!url){ toast('Enter an image URL first.'); return; }
+    const name = String(nameEl?.value||'').trim().slice(0,40);
+    const cfg = readSponsorsCfg();
+    cfg.items.push({ id:`sp_${Date.now()}_${Math.random().toString(36).slice(2,7)}`, name, src:url });
+    commitSponsors({ items: cfg.items });
+    if(input) input.value='';
+    if(nameEl) nameEl.value='';
+    toast('Sponsor logo added.');
+  });
+
+  $('#sponsors-add-file')?.addEventListener('click', async ()=>{
+    const fileInput = $('#sponsors-file');
+    const nameEl = $('#sponsors-name');
+    const file = fileInput?.files?.[0];
+    if(!file){ toast('Choose a local image file first.'); return; }
+    if(!/^image\//i.test(file.type)){ toast('Please select an image file.'); return; }
+    if(file.size > 1.5 * 1024 * 1024){ toast('Image is too large (max 1.5 MB for local sponsor logos).'); return; }
+    const name = String(nameEl?.value||'').trim().slice(0,40) || file.name.replace(/\.[^.]+$/,'').slice(0,40);
+    const dataUrl = await new Promise((resolve, reject)=>{
+      const r = new FileReader();
+      r.onload = ()=>resolve(String(r.result||''));
+      r.onerror = ()=>reject(new Error('read failed'));
+      r.readAsDataURL(file);
+    }).catch(()=>null);
+    if(!dataUrl){ toast('Could not read that image file.'); return; }
+    const cfg = readSponsorsCfg();
+    cfg.items.push({ id:`sp_${Date.now()}_${Math.random().toString(36).slice(2,7)}`, name, src:dataUrl });
+    commitSponsors({ items: cfg.items });
+    if(fileInput) fileInput.value='';
+    if(nameEl) nameEl.value='';
+    toast('Sponsor logo uploaded.');
+  });
+
+  $('#sponsors-list')?.addEventListener('click', (e)=>{
+    const btn = e.target?.closest?.('[data-sponsor-del]');
+    if(!btn) return;
+    const id = btn.dataset.sponsorDel;
+    const cfg = readSponsorsCfg();
+    const next = cfg.items.filter(it=>it.id !== id);
+    if(next.length === cfg.items.length) return;
+    commitSponsors({ items: next });
+  });
+
+  renderSponsorsUI();
+}
+
 /* ---- One-Click Full-Time Match Report Export ---- */
 const REPORT_STAT_LABELS = [
   ['possession','Possession'], ['shots','Shots'], ['shotsOnTarget','Shots on target'],
@@ -6974,6 +7644,58 @@ function normalizeHotkeyKey(raw){
   return s.length===1?s.toLowerCase():'';
 }
 function hotkeyDisplay(key){ return key===' '?'Space':String(key||'').toUpperCase(); }
+function hotkeyCheatSheetGroups(prefs){
+  const groups = { Match: [], Events: [], Overlays: [], Studio: [] };
+  const place = (id, group, label, extra='') => {
+    const key = prefs.bindings?.[id] || HOTKEY_DEFS.find(d=>d.id===id)?.key || '';
+    const enabled = !!prefs.enabled && hotkeyEnabled(prefs,id) && !!key;
+    groups[group].push({ label: label || HOTKEY_DEFS.find(d=>d.id===id)?.label || id, key: hotkeyDisplay(key), enabled, extra });
+  };
+  place('clock','Match','Start / pause match clock');
+  place('goal','Events','Goal event','Shift = Away');
+  place('yellow','Events','Yellow card','Shift = Away');
+  place('red','Events','Red card','Shift = Away');
+  place('offside','Events','Offside flag','Shift = Away');
+  place('wipe','Overlays','Replay wipe');
+  place('clear','Overlays','Clear all graphics');
+  place('lineupHome','Overlays','Show Home XI');
+  place('lineupAway','Overlays','Show Away XI');
+  place('lineupBoth','Overlays','Show Both XI');
+  // Studio has no registered global hotkeys yet; keep group visible for completeness.
+  groups.Studio.push({ label:'(No studio hotkeys configured)', key:'—', enabled:false, extra:'', placeholder:true });
+  return groups;
+}
+function closeHotkeyCheatSheet(){
+  document.querySelector('.hotkeys-cheatsheet-modal')?.remove();
+}
+function openHotkeyCheatSheet(){
+  const existing = document.querySelector('.hotkeys-cheatsheet-modal');
+  if(existing){ existing.remove(); return; }
+  const prefs = loadHotkeyPrefs();
+  const groups = hotkeyCheatSheetGroups(prefs);
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-backdrop hotkeys-cheatsheet-modal';
+  const groupHtml = Object.entries(groups).map(([name, rows])=>`
+    <div style="min-width:220px;flex:1">
+      <div class="tiny muted" style="font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px">${esc(name)}</div>
+      <div style="display:grid;gap:6px">
+        ${rows.map(r=>`
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.03);opacity:${r.enabled || r.placeholder ? '1' : '.45'}">
+            <span style="font-size:12px">${esc(r.label)}${r.extra?` <span class="tiny muted">(${esc(r.extra)})</span>`:''}</span>
+            <span class="mono" style="font-size:11px;padding:2px 7px;border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.2);white-space:nowrap">${esc(r.key)}${(!r.enabled && !r.placeholder)?' · off':''}</span>
+          </div>`).join('')}
+      </div>
+    </div>`).join('');
+  overlay.innerHTML = `<div class="modal" style="max-width:980px;width:min(980px,96vw)">
+    <div class="modal-head"><h2>⌨ Keyboard Shortcuts</h2><button class="btn icon" id="hk-sheet-close">×</button></div>
+    <div class="tiny muted" style="margin-bottom:10px">Shows your current saved bindings. Press <span class="mono">?</span> to toggle this sheet. Shortcuts are ignored while typing in fields.</div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">${groupHtml}</div>
+  </div>`;
+  document.body.appendChild(overlay);
+  const close = ()=>overlay.remove();
+  overlay.querySelector('#hk-sheet-close')?.addEventListener('click', close);
+  overlay.addEventListener('click', (e)=>{ if(e.target===overlay) close(); });
+}
 function updateHotkeyLegend(){
   const el=$('#hotkey-legend-text'); if(!el) return;
   const prefs=loadHotkeyPrefs();
@@ -6986,7 +7708,7 @@ function updateHotkeyLegend(){
     }
   });
   const parts=Object.entries(byKey).map(([k,labels])=>`${hotkeyDisplay(k)}: ${labels[0]}`);
-  el.textContent=parts.join(' · ')||'No hotkeys enabled — click Customize.';
+  el.textContent=(parts.join(' · ')||'No hotkeys enabled — click Customize.') + ' · ?: Shortcut sheet';
 }
 function openHotkeysModal(){
   const prefs=loadHotkeyPrefs();

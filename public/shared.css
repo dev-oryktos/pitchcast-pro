@@ -47,9 +47,11 @@ a{color:var(--accent)}
   border:1px solid var(--line);background:rgba(255,255,255,.045);font-size:11px;font-weight:800;
   letter-spacing:.09em;text-transform:uppercase;white-space:nowrap;
 }
-.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 3px rgba(255,77,94,.14)}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 3px rgba(255,77,94,.14);flex:0 0 auto}
 .sync-badge.is-live .sync-dot{background:var(--good);box-shadow:0 0 0 3px rgba(34,211,138,.14);animation:pulse 1.8s infinite}
 .sync-badge.is-local .sync-dot{background:var(--warn);box-shadow:0 0 0 3px rgba(255,194,71,.14)}
+.sync-badge.is-slow .sync-dot{background:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.16)}
+.sync-badge.is-offline .sync-dot{background:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.16)}
 .sync-count{color:var(--muted);font-weight:700}
 @keyframes pulse{50%{opacity:.45;transform:scale(.85)}}
 

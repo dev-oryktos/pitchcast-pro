@@ -437,6 +437,104 @@ function gfxSponsorBug(){
   const width=Math.round(220*sb.scale/100);
   return `<div class="gfx sponsor-bug pos-${sb.position}" style="width:${width}px">${mediaLayer(sb.url,'sponsor-bug-media')}</div>`;
 }
+
+function sponsorRotationConfig(){
+  const s=isObj(state.sponsors)?state.sponsors:{};
+  const items=Array.isArray(s.items)?s.items.map((it,i)=>{
+    const o=isObj(it)?it:{};
+    const src=String(o.src||o.url||'').trim();
+    if(!src) return null;
+    return {id:String(o.id||`sp_${i+1}`), name:String(o.name||'').trim().slice(0,40), src};
+  }).filter(Boolean):[];
+  const pos=s.position==='ticker'?'ticker':'scorebug';
+  const intervalSec=Math.max(10,Math.min(120,Math.round(Number(s.intervalSec)||30)));
+  return {enabled:!!s.enabled, position:pos, intervalSec, items};
+}
+const sponsorRot={idx:0,timer:null,sig:'',slot:'',currentId:'',prevId:'',prevUntil:0};
+function sponsorRotSig(cfg){
+  return `${cfg.enabled?'1':'0'}|${cfg.position}|${cfg.intervalSec}|${cfg.items.map(i=>`${i.id}:${i.src}`).join(',')}`;
+}
+function stopSponsorRotTimer(){
+  if(sponsorRot.timer){ clearInterval(sponsorRot.timer); sponsorRot.timer=null; }
+}
+function syncSponsorRotation(cfg){
+  const sig=sponsorRotSig(cfg);
+  if(sig===sponsorRot.sig) return;
+  const prev=sponsorRot.sig;
+  sponsorRot.sig=sig;
+  sponsorRot.slot=cfg.position;
+  if(!cfg.enabled || cfg.items.length===0){
+    stopSponsorRotTimer();
+    sponsorRot.idx=0; sponsorRot.currentId=''; sponsorRot.prevId=''; sponsorRot.prevUntil=0;
+    return;
+  }
+  const prevIds = prev ? prev.split('|').slice(3).join('|') : '';
+  const nextIds = cfg.items.map(i=>`${i.id}:${i.src}`).join(',');
+  const itemsChanged = prevIds !== nextIds;
+  if(itemsChanged || sponsorRot.idx>=cfg.items.length) sponsorRot.idx=0;
+  const next=sponsorRot.idx % cfg.items.length;
+  const nextId=cfg.items[next]?.id||'';
+  if(sponsorRot.currentId && sponsorRot.currentId!==nextId && prev){
+    sponsorRot.prevId=sponsorRot.currentId;
+    sponsorRot.prevUntil=Date.now()+550;
+  }
+  sponsorRot.currentId=nextId;
+  stopSponsorRotTimer();
+  if(cfg.items.length>1){
+    sponsorRot.timer=setInterval(()=>{
+      const live=sponsorRotationConfig();
+      if(!live.enabled || live.items.length<2 || sponsorRotSig(live)!==sponsorRot.sig){ stopSponsorRotTimer(); return; }
+      const cur=sponsorRot.idx % live.items.length;
+      const nextIdx=(cur+1)%live.items.length;
+      sponsorRot.prevId=live.items[cur]?.id||'';
+      sponsorRot.prevUntil=Date.now()+550;
+      sponsorRot.idx=nextIdx;
+      sponsorRot.currentId=live.items[nextIdx]?.id||'';
+      paintSponsorBadges();
+      setTimeout(paintSponsorBadges, 560);
+    }, cfg.intervalSec*1000);
+  }
+}
+function sponsorBadgeInnerHtml(slot){
+  const cfg=sponsorRotationConfig();
+  syncSponsorRotation(cfg);
+  if(!cfg.enabled || !cfg.items.length || cfg.position!==slot) return '';
+  const items=cfg.items;
+  const cur=items[sponsorRot.idx % items.length];
+  if(!cur) return '';
+  const now=Date.now();
+  const prev = (sponsorRot.prevId && now < sponsorRot.prevUntil) ? items.find(i=>i.id===sponsorRot.prevId) : null;
+  const imgAttrs=(it,cls)=>`<span class="sponsor-badge-logo ${cls}" data-sponsor-id="${esc(it.id)}"><img src="${esc(it.src)}" alt="${esc(it.name||'Sponsor')}" referrerpolicy="no-referrer" onerror="this.style.display='none'"></span>`;
+  return `<div class="sponsor-badge sponsor-badge-${slot}" aria-label="Sponsor">
+    ${prev && prev.id!==cur.id ? imgAttrs(prev,'is-out') : ''}
+    ${imgAttrs(cur,'is-in')}
+  </div>`;
+}
+function gfxSponsorBadgeLayer(){
+  const cfg=sponsorRotationConfig();
+  if(!cfg.enabled || !cfg.items.length || cfg.position!=='scorebug') return '';
+  if(state.activeOverlayTriggers?.scoreboard === false) return '';
+  // stable shell; content painted by paintSponsorBadges() to avoid flicker/restart on unrelated renders
+  return `<div class="gfx sponsor-badge-float pos-scorebug"><div class="sponsor-badge-slot" data-slot="scorebug"></div></div>`;
+}
+function paintSponsorBadges(){
+  const cfg=sponsorRotationConfig();
+  syncSponsorRotation(cfg);
+  ['scorebug','ticker'].forEach(slot=>{
+    const host = slot==='scorebug'
+      ? (document.querySelector('#layer-sponsorbug .sponsor-badge-slot[data-slot="scorebug"]') || document.querySelector('#layer-scorebug .sponsor-badge-slot[data-slot="scorebug"]'))
+      : document.querySelector('#layer-ticker .sponsor-badge-slot[data-slot="ticker"]');
+    if(!host) return;
+    const activePrev = (sponsorRot.prevId && Date.now() < sponsorRot.prevUntil) ? sponsorRot.prevId : '';
+    const html = sponsorBadgeInnerHtml(slot);
+    const sig = sponsorRot.sig + ':' + (html?'1':'0') + ':' + sponsorRot.currentId + ':' + activePrev;
+    if(host.dataset.sig === sig) return;
+    // Avoid unnecessary DOM replacement when nothing visible changed (prevents flicker).
+    if(!html){ if(host.innerHTML !== '') { host.innerHTML=''; host.dataset.sig=sig; } else { host.dataset.sig=sig; } return; }
+    host.innerHTML = html;
+    host.dataset.sig = sig;
+  });
+}
 function fcCardHtml(player, side, roleClass, tagText) {
   const p = displayPlayer(player, 'PLAYER');
   const photo = player?.photo || player?.img || player?.image || '';
@@ -1232,17 +1330,19 @@ function maybePlaySfxForOverlay(){
   const t = state.activeOverlayTriggers || {};
   const candidates = [];
   if(t.goal && !overlayExiting('goal')) candidates.push(['goal', t.goal]);
-  if(t.card && !overlayExiting('card')) candidates.push([t.card.secondYellow||t.card.doubleYellow ? 'doubleYellow' : (String(t.card.type).toLowerCase().includes('red') ? 'red' : 'yellow'), t.card]);
-  if(t.offside && !overlayExiting('offside')) candidates.push(['offside', t.offside]);
-  if(t.replay) candidates.push(['replay', t.replay]);
-  if(t.liveWipe) candidates.push(['liveWipe', t.liveWipe]);
-  if(t.highlightWipe) candidates.push(['highlightWipe', t.highlightWipe]);
+  if(t.card && !overlayExiting('card')) candidates.push(['card', t.card]);
+  if(t.substitution && !overlayExiting('substitution')) candidates.push(['sub', t.substitution]);
+  if(t.replay) candidates.push(['wipe', t.replay]);
+  if(t.liveWipe) candidates.push(['wipe', t.liveWipe]);
+  if(t.highlightWipe) candidates.push(['wipe', t.highlightWipe]);
   if(!candidates.length){ lastSfxKey=''; return; }
   const [kind, payload] = candidates[0];
-  const key = [kind, payload?.ts||payload?.minute||payload?.id||payload?.label||payload?.name||payload?.player?.name||'', payload?.side||''].join('|');
+  // Use stable trigger identity/timestamp so refreshes or HTML diffs never re-trigger audio.
+  const triggerId = payload?.id ?? payload?.ts ?? payload?.startedAt ?? payload?.triggeredAt ?? payload?.time ?? '';
+  const key = [kind, triggerId, payload?.minute||'', payload?.side||'', payload?.player?.name||payload?.name||'', payload?.label||''].join('|');
   if(key && key !== lastSfxKey){
     lastSfxKey = key;
-    playSfx(kind);
+    playStinger(kind);
   }
 }
 function gfxLowerThirdLayer(){
@@ -1713,6 +1813,120 @@ function gfxPlayerStageLayer(){
   }
   return '';
 }
+function buildMatchTickerItems(){
+  const t = state.ticker || {};
+  const items = [];
+  const homeCode = abbrev('home');
+  const awayCode = abbrev('away');
+  const log = Array.isArray(state.eventLog) ? state.eventLog : [];
+  const keyEvents = log.filter(e => e && ['goal','yellow','red','doubleYellow','sub'].includes(e.type)).slice(0, 10).reverse();
+  for(const e of keyEvents){
+    const sideCode = e.side === 'away' ? awayCode : homeCode;
+    const pName = (e.player && (e.player.name || e.player.label)) ? String(e.player.name || e.player.label) : '';
+    const min = String(e.minute || '').trim();
+    const minTxt = min ? `${min}  ` : '';
+    if(e.type === 'goal'){
+      items.push({ text: `GOAL  ${minTxt}${sideCode}  ${pName}`.trim() });
+    } else if(e.type === 'yellow'){
+      items.push({ text: `YELLOW CARD  ${minTxt}${sideCode}  ${pName}`.trim() });
+    } else if(e.type === 'red' || e.type === 'doubleYellow'){
+      items.push({ text: `RED CARD  ${minTxt}${sideCode}  ${pName}`.trim() });
+    } else if(e.type === 'sub'){
+      const detail = String(e.detail || '').trim();
+      items.push({ text: `SUB  ${minTxt}${sideCode}  ${pName}${detail ? `  ${detail}` : ''}`.trim() });
+    }
+  }
+  const st = isObj(state.stats) ? state.stats : {};
+  const ph = Math.round(Number(st.possession?.home ?? 50));
+  const pa = Math.round(Number(st.possession?.away ?? 50));
+  const sh = Number(st.shots?.home ?? 0), sa = Number(st.shots?.away ?? 0);
+  const sotSrc = isObj(st.shotsOnTarget) ? st.shotsOnTarget : (isObj(st.sot) ? st.sot : {});
+  const sotH = Number(sotSrc.home ?? 0), sotA = Number(sotSrc.away ?? 0);
+  const ch = Number(st.corners?.home ?? 0), ca = Number(st.corners?.away ?? 0);
+  items.push({ text: `POSSESSION  ${homeCode} ${ph}% - ${pa}% ${awayCode}` });
+  items.push({ text: `SHOTS  ${homeCode} ${sh} - ${sa} ${awayCode}` });
+  items.push({ text: `ON TARGET  ${homeCode} ${sotH} - ${sotA} ${awayCode}` });
+  items.push({ text: `CORNERS  ${homeCode} ${ch} - ${ca} ${awayCode}` });
+  const note = String(t.customText || '').trim();
+  if(note) items.push({ text: note });
+  return items.filter(it => it.text).map((it, i) => ({ ...it, id: `${i}:${it.text}` }));
+}
+
+let matchTickerItems = [];
+let matchTickerIdx = 0;
+let matchTickerTimer = null;
+let matchTickerSig = '';
+
+function shouldTuckMatchTicker(){
+  const t = state.activeOverlayTriggers || {};
+  const lowerThirdActive = !!(t.lowerThird || (isObj(state.activeOverlays?.lowerThird) && state.activeOverlays.lowerThird));
+  const goalActive = !!(t.goal && !overlayExiting('goal'));
+  const promoTickerActive = !!(state.ticker?.visible || state.activeOverlays?.ticker);
+  return lowerThirdActive || goalActive || promoTickerActive;
+}
+
+function stopMatchTickerRotation(){
+  if(matchTickerTimer){ clearInterval(matchTickerTimer); matchTickerTimer = null; }
+}
+
+function paintMatchTicker(){
+  const el = document.querySelector('#layer-ticker .match-ticker-text');
+  if(!el) return;
+  const item = matchTickerItems[matchTickerIdx] || matchTickerItems[0];
+  if(!item){ el.textContent=''; el.dataset.tid=''; return; }
+  if(el.dataset.tid === item.id && el.textContent === item.text) return;
+  el.textContent = item.text;
+  el.dataset.tid = item.id;
+  el.classList.remove('is-entering');
+  // restart animation
+  void el.offsetWidth;
+  el.classList.add('is-entering');
+}
+
+function syncMatchTickerDom(){
+  const t = state.ticker || {};
+  const enabled = !!t.matchEnabled;
+  const root = document.querySelector('#layer-ticker .match-ticker');
+  if(!enabled || !root){ stopMatchTickerRotation(); return; }
+  const items = buildMatchTickerItems();
+  const sig = items.map(i=>i.text).join('||');
+  if(sig !== matchTickerSig){
+    matchTickerSig = sig;
+    matchTickerItems = items;
+    if(matchTickerIdx >= matchTickerItems.length) matchTickerIdx = 0;
+  } else {
+    matchTickerItems = items;
+  }
+  if(!matchTickerItems.length){ stopMatchTickerRotation(); paintMatchTicker(); return; }
+  paintMatchTicker();
+  if(!matchTickerTimer && matchTickerItems.length > 1){
+    matchTickerTimer = setInterval(()=>{
+      if(!matchTickerItems.length) return;
+      matchTickerIdx = (matchTickerIdx + 1) % matchTickerItems.length;
+      paintMatchTicker();
+    }, 5500);
+  } else if(matchTickerTimer && matchTickerItems.length <= 1){
+    stopMatchTickerRotation();
+  }
+}
+
+function gfxMatchTicker(){
+  const t = state.ticker || {};
+  if(!t.matchEnabled) { matchTickerSig=''; matchTickerItems=[]; matchTickerIdx=0; stopMatchTickerRotation(); return ''; }
+  const tucked = shouldTuckMatchTicker();
+  // stable shell (no item text) so unrelated renders don't replace/flicker
+  return `<div class="match-ticker${tucked ? ' is-tucked' : ''}" aria-hidden="true">
+    <div class="match-ticker-inner">
+      <span class="match-ticker-label">MATCH TICKER</span>
+      <span class="match-ticker-track"><span class="match-ticker-text" data-tid=""></span></span>
+    </div>
+  </div>`;
+}
+
+function gfxTickerLayer(){
+  return `${gfxTicker()}${gfxMatchTicker()}`;
+}
+
 function gfxTicker(){
   const t=state.ticker||{};
   const show = !!(t.visible || state.activeOverlays?.ticker);
@@ -1740,6 +1954,7 @@ function gfxTicker(){
         <div class="strip-row r2">${esc(r2)}</div>
         <div class="strip-row r3">${row3Content}</div>
       </div>
+      <div class="sponsor-badge-slot" data-slot="ticker"></div>
     </div>
   </div>`;
 }
@@ -1887,8 +2102,11 @@ function renderObs(){
 
   setGfxLayer('player','#layer-player', playerStageHtml);
   setGfxLayer('sponsor','#layer-sponsor',gfxSponsorBug());
-  setGfxLayer('sponsorbug','#layer-sponsorbug','');
-  setGfxLayer('ticker','#layer-ticker',gfxTicker());
+  setGfxLayer('sponsorbug','#layer-sponsorbug',gfxSponsorBadgeLayer());
+  setGfxLayer('ticker','#layer-ticker',gfxTickerLayer());
+  syncMatchTickerDom();
+  syncSponsorRotation(sponsorRotationConfig());
+  paintSponsorBadges();
   maybePlaySfxForOverlay();
   scaleObs();
 }
@@ -1901,59 +2119,83 @@ function sfxCtx(){
   _sfxCtx = new Ctx();
   return _sfxCtx;
 }
-function playSfx(kind){
+function playStinger(type){
   if(!IS_OBS) return;
   const sfx = state.sfx || {};
-  if(!sfx.enabled) return;
-  const vol = Math.max(0, Math.min(1, Number(sfx.volume ?? 0.65)));
-  const urlMap = { goal: sfx.goalUrl, card: sfx.cardUrl, yellow: sfx.cardUrl, red: sfx.cardUrl, doubleYellow: sfx.cardUrl, offside: sfx.whistleUrl, wipe: sfx.wipeUrl, liveWipe: sfx.wipeUrl, highlightWipe: sfx.wipeUrl, replay: sfx.wipeUrl };
-  const url = String(urlMap[kind] || '').trim();
-  if(url){
-    try { const a = new Audio(url); a.volume = vol; a.play().catch(()=>{}); } catch {}
-    return;
-  }
+  if(sfx.enabled !== true) return; // muted/off by default
+  const vol = Math.max(0, Math.min(1, Number(sfx.volume ?? 0.5)));
+  if(vol <= 0) return;
   const ctx = sfxCtx(); if(!ctx) return;
   try { if(ctx.state === 'suspended') ctx.resume().catch(()=>{}); } catch {}
   const now = ctx.currentTime;
-  const gain = ctx.createGain(); gain.connect(ctx.destination);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), now + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+  const master = ctx.createGain();
+  master.connect(ctx.destination);
+  master.gain.setValueAtTime(0.0001, now);
+  master.gain.linearRampToValueAtTime(vol, now + 0.015);
+  master.gain.setValueAtTime(vol, now + 0.55);
+  master.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
 
-  const beep = (freq, start, dur, type='sine', g=1) => {
-    const o = ctx.createOscillator(); const gg = ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, now + start);
-    gg.gain.setValueAtTime(0.0001, now + start);
-    gg.gain.exponentialRampToValueAtTime(Math.max(0.001, vol*g), now + start + 0.01);
-    gg.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
-    o.connect(gg); gg.connect(ctx.destination);
-    o.start(now + start); o.stop(now + start + dur + 0.02);
+  const tone = (freq, start, dur, wave='sine', level=1, slideTo=null) => {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = wave;
+    o.frequency.setValueAtTime(freq, now + start);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), now + start + dur);
+    g.gain.setValueAtTime(0.0001, now + start);
+    g.gain.linearRampToValueAtTime(Math.max(0.0001, vol * level), now + start + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+    o.connect(g); g.connect(master);
+    o.start(now + start);
+    o.stop(now + start + dur + 0.03);
   };
-  const noiseBurst = (start, dur, g=0.5) => {
-    const bufferSize = Math.floor(ctx.sampleRate * dur);
+
+  const noiseWhoosh = (start, dur, level=0.35) => {
+    const bufferSize = Math.max(1, Math.floor(ctx.sampleRate * dur));
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
-    for(let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1) * (1 - i/bufferSize);
+    for(let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1);
     const src = ctx.createBufferSource(); src.buffer = buffer;
-    const gg = ctx.createGain(); gg.gain.setValueAtTime(Math.max(0.001, vol*g), now+start);
-    gg.gain.exponentialRampToValueAtTime(0.0001, now+start+dur);
-    src.connect(gg); gg.connect(ctx.destination); src.start(now+start);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(500, now + start);
+    filter.frequency.exponentialRampToValueAtTime(3200, now + start + dur * 0.55);
+    filter.frequency.exponentialRampToValueAtTime(700, now + start + dur);
+    filter.Q.setValueAtTime(0.8, now + start);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now + start);
+    g.gain.linearRampToValueAtTime(Math.max(0.0001, vol * level), now + start + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+    src.connect(filter); filter.connect(g); g.connect(master);
+    src.start(now + start);
+    src.stop(now + start + dur + 0.03);
   };
 
-  if(kind === 'goal'){
-    beep(523.25, 0, 0.35, 'sine', 0.9);
-    beep(659.25, 0.08, 0.35, 'sine', 0.8);
-    beep(783.99, 0.16, 0.45, 'sine', 0.9);
-    beep(1046.5, 0.28, 0.55, 'sine', 0.6);
-  } else if(kind === 'wipe' || kind === 'liveWipe' || kind === 'highlightWipe' || kind === 'replay'){
-    noiseBurst(0, 0.28, 0.45);
-    beep(220, 0, 0.18, 'sawtooth', 0.25);
-    beep(440, 0.04, 0.12, 'triangle', 0.2);
-  } else {
-    beep(1800, 0, 0.12, 'sine', 0.35);
-    beep(2200, 0.12, 0.18, 'sine', 0.35);
-    beep(1800, 0.34, 0.2, 'sine', 0.3);
+  if(type === 'goal'){
+    // Short, punchy rising broadcast chord/swell (~0.65s)
+    tone(220, 0.00, 0.62, 'sawtooth', 0.18, 330);
+    tone(440, 0.00, 0.60, 'triangle', 0.28, 660);
+    tone(554.37, 0.04, 0.56, 'sine', 0.22, 740);
+    tone(659.25, 0.06, 0.54, 'sine', 0.20, 880);
+    tone(880, 0.10, 0.45, 'sine', 0.12, 1320);
+  } else if(type === 'card'){
+    // Crisp low-mid alert tone (~0.25s)
+    tone(280, 0.00, 0.22, 'square', 0.16, 220);
+    tone(560, 0.00, 0.18, 'triangle', 0.18);
+    tone(840, 0.02, 0.12, 'sine', 0.08);
+  } else if(type === 'sub'){
+    // Subtle two-note chime (~0.3s)
+    tone(660, 0.00, 0.18, 'sine', 0.22);
+    tone(990, 0.10, 0.20, 'sine', 0.20);
+  } else if(type === 'wipe'){
+    // Filtered noise whoosh sweep (~0.5s)
+    noiseWhoosh(0.00, 0.50, 0.34);
+    tone(180, 0.00, 0.20, 'triangle', 0.06, 120);
   }
+}
+// Backward-compatible alias for any existing callers.
+function playSfx(kind){
+  const map = { goal:'goal', yellow:'card', red:'card', doubleYellow:'card', card:'card', offside:'card', sub:'sub', substitution:'sub', wipe:'wipe', replay:'wipe', liveWipe:'wipe', highlightWipe:'wipe' };
+  playStinger(map[kind] || 'card');
 }
 
 function getEventData(){

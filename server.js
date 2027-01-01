@@ -130,7 +130,7 @@ function defaultCustomOverlays() {
 }
 
 function defaultPresets() {
-  return { teamPresets: [], fixtures: [], lowerThirds: [], hotkeys: null };
+  return { teamPresets: [], fixtures: [], lowerThirds: [], hotkeys: null, autoHideDurations: null, sfx: null };
 }
 
 function normalizePresetsPayload(payload) {
@@ -140,6 +140,8 @@ function normalizePresetsPayload(payload) {
   if (Array.isArray(raw.fixtures)) out.fixtures = raw.fixtures;
   if (Array.isArray(raw.lowerThirds)) out.lowerThirds = raw.lowerThirds;
   if (hasOwn(raw, 'hotkeys')) out.hotkeys = isPlainObject(raw.hotkeys) || Array.isArray(raw.hotkeys) || raw.hotkeys === null ? raw.hotkeys : null;
+  if (hasOwn(raw, 'autoHideDurations')) out.autoHideDurations = isObj(raw.autoHideDurations) ? raw.autoHideDurations : null;
+  if (hasOwn(raw, 'sfx')) out.sfx = isPlainObject(raw.sfx) ? raw.sfx : null;
   return out;
 }
 
@@ -1621,9 +1623,15 @@ function broadcastToAll(message) {
   }
 }
 
+function getObsCount() {
+  let n = 0;
+  for (const c of clients.values()) if (c.mode === 'obs') n++;
+  return n;
+}
+
 function getPresencePayload() {
   const list = [...clients.values()];
-  return { count: list.length, devices: list };
+  return { count: list.length, obsCount: getObsCount(), devices: list };
 }
 
 function broadcastPresence() {
@@ -2103,6 +2111,19 @@ function attachWsHandlers() {
         parsed = JSON.parse(text);
       } catch (_err) {
         try { ws.send(JSON.stringify({ type: 'ERROR', payload: { message: 'Invalid JSON message' } })); } catch (_) { /* ignore */ }
+        return;
+      }
+
+      // Lightweight health check (no state mutation/broadcast).
+      if (isPlainObject(parsed) && (parsed.type === 'PING' || parsed.type === 'ping')) {
+        try {
+          ws.send(JSON.stringify({
+            type: 'PONG',
+            ts: typeof parsed.ts === 'number' ? parsed.ts : Date.now(),
+            obsCount: getObsCount(),
+            serverTime: new Date().toISOString(),
+          }));
+        } catch (_) { /* ignore */ }
         return;
       }
 

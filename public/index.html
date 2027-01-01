@@ -142,6 +142,17 @@ input[type=color]{padding:3px;height:38px}
 .event-card strong{font-size:13px}.event-card small{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
 .event-card.goal{border-color:rgba(34,211,138,.35)}.event-card.card-ev{border-color:rgba(255,194,71,.35)}
 .event-card.sub{border-color:rgba(76,201,255,.35)}.event-card.var{border-color:rgba(124,92,255,.4)}
+.event-card { position: relative; overflow: hidden; transition: background 0.2s; }
+.event-progress-bar { position: absolute; bottom: 0; left: 0; height: 3px; background: #3b82f6; width: 0%; z-index: 5; transform-origin: left; }
+.event-card.event-active .event-progress-bar { width: 100%; animation: eventProgressShrink var(--progress-duration, 5s) linear forwards; }
+@keyframes eventProgressShrink { from { width: 100%; } to { width: 0%; } }
+.event-on-air-badge {
+  position: absolute; top: 8px; right: 8px; background: #ef4444; color: white;
+  font-size: 9px; font-weight: 800; padding: 2px 5px; border-radius: 4px;
+  display: none; align-items: center; gap: 3px; z-index: 5; animation: pulse 2s infinite;
+}
+@keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+.event-card.event-active .event-on-air-badge { display: flex; }
 @media (max-width: 900px){.event-list{grid-template-columns:repeat(2,minmax(0,1fr));}}
 
 /* Lineups builder */

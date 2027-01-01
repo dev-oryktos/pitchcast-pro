@@ -15,6 +15,8 @@
 /* ---------------- OBS / Broadcast stage ---------------- */
 html.is-obs,body.is-obs{
   font-family:var(--font-ui),'Noto Sans Gurmukhi','Noto Sans Devanagari',sans-serif;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:geometricPrecision;
   background:transparent !important;
   background-image:none !important;
   overflow:hidden !important;
@@ -447,6 +449,88 @@ body.is-obs.live-output .obs-toolbar{display:none}
   text-overflow: ellipsis;
 }
 
+/* Slim match ticker ribbon (event timeline / stats snapshots) */
+.match-ticker{
+  position:absolute;
+  left:var(--safe-x);
+  right:var(--safe-x);
+  bottom:var(--safe-bottom);
+  height:38px;
+  z-index:27;
+  pointer-events:none;
+  display:flex;
+  align-items:flex-end;
+  transition:opacity .28s ease, transform .32s cubic-bezier(.22,1,.36,1);
+}
+.match-ticker.is-tucked{
+  opacity:0;
+  transform:translate3d(0,18px,0);
+}
+.match-ticker-inner{
+  width:min(1180px,100%);
+  height:38px;
+  margin:0 auto;
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:0 18px 0 0;
+  border-radius:10px;
+  overflow:hidden;
+  background:linear-gradient(135deg,rgba(7,13,24,.96),rgba(10,18,34,.94));
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 10px 28px rgba(0,0,0,.42);
+  font-family:var(--font-ui);
+}
+.match-ticker-label{
+  height:100%;
+  display:inline-flex;
+  align-items:center;
+  padding:0 16px;
+  background:var(--skin-accent);
+  color:#06101e;
+  font-size:12px;
+  font-weight:1000;
+  letter-spacing:.18em;
+  text-transform:uppercase;
+  white-space:nowrap;
+  flex:none;
+}
+.match-ticker-track{
+  min-width:0;
+  flex:1;
+  display:flex;
+  align-items:center;
+  overflow:hidden;
+  height:100%;
+}
+.match-ticker-text{
+  display:inline-block;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  max-width:100%;
+  font-size:15px;
+  font-weight:800;
+  letter-spacing:.04em;
+  color:#f8fbff;
+  font-variant-numeric:tabular-nums;
+}
+.match-ticker-text.is-entering{
+  animation:matchTickerSwap .34s cubic-bezier(.22,1,.36,1);
+}
+@keyframes matchTickerSwap{
+  from{opacity:0;transform:translate3d(0,10px,0)}
+  to{opacity:1;transform:translate3d(0,0,0)}
+}
+/* skin tints */
+body[data-skin="pl"] .match-ticker-inner{background:linear-gradient(135deg,rgba(34,0,56,.96),rgba(56,0,72,.94));border-color:rgba(0,255,133,.25)}
+body[data-skin="pl"] .match-ticker-label{background:#00ff85;color:#1b0030}
+body[data-skin="laliga"] .match-ticker-inner{background:linear-gradient(135deg,rgba(18,18,20,.96),rgba(40,16,16,.94));border-color:rgba(255,75,68,.28)}
+body[data-skin="laliga"] .match-ticker-label{background:#ff4b44;color:#fff}
+body[data-skin="ucl"] .match-ticker-inner{background:linear-gradient(135deg,rgba(4,11,29,.97),rgba(9,22,51,.96));border-color:rgba(34,211,238,.34);box-shadow:0 12px 28px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.22)}
+body[data-skin="ucl"] .match-ticker-label{background:linear-gradient(180deg,#22d3ee,#3b82f6);color:#04111f}
+body[data-skin="custom"] .match-ticker-label{background:var(--skin-accent);color:#091018}
+
 /* Premier League / LaLiga tactical lineup slate */
 .lineup-overlay{inset:0;opacity:1;pointer-events:none;overflow:hidden;transition:none}
 .lineup-overlay.show{opacity:1}
@@ -692,6 +776,41 @@ body.is-obs.live-output .obs-toolbar{display:none}
 .sponsor-bug.pos-bottom-left{left:var(--safe-x);bottom:var(--safe-bottom);justify-content:flex-start}
 .sponsor-bug.pos-bottom-right{right:var(--safe-x);bottom:var(--safe-bottom);justify-content:flex-end}
 .sponsor-bug-media{display:block;width:100%;height:auto;max-height:240px;object-fit:contain}
+
+/* Sponsor logo rotation badge (scorebug corner / match ticker) */
+.sponsor-badge-slot{display:inline-flex;align-items:center;justify-content:center;min-width:0}
+.sponsor-badge{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
+  min-width:72px;height:34px;max-width:150px;padding:4px 10px;
+  border-radius:999px;
+  background:rgba(8,12,20,.72);
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 6px 16px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.08);
+  backdrop-filter:blur(6px);
+  overflow:hidden;
+  pointer-events:none;
+}
+.sponsor-badge-logo{
+  position:absolute;inset:4px 10px;display:flex;align-items:center;justify-content:center;
+  opacity:0;transition:opacity .5s ease;will-change:opacity;
+}
+.sponsor-badge-logo.is-in{opacity:1}
+.sponsor-badge-logo.is-out{opacity:0}
+.sponsor-badge-logo img{
+  display:block;max-height:28px;max-width:100%;width:auto;height:auto;
+  object-fit:contain;image-rendering:auto;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35));
+}
+.sponsor-badge-float{z-index:29;pointer-events:none}
+.sponsor-badge-float.pos-scorebug{top:132px;left:48px;}
+.match-ticker .sponsor-badge-slot{margin-left:10px;flex:0 0 auto}
+.match-ticker .sponsor-badge{height:28px;min-width:64px;max-width:130px;padding:3px 8px;background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.12);box-shadow:none}
+.match-ticker .sponsor-badge-logo{inset:3px 8px}
+.match-ticker .sponsor-badge-logo img{max-height:22px}
+.ticker-overlay .sponsor-badge-slot{margin-left:auto;flex:0 0 auto;padding-right:10px;display:flex;align-items:center}
+.ticker-overlay .sponsor-badge{height:30px;min-width:68px;max-width:140px;padding:3px 8px;background:rgba(0,0,0,.32);border-color:rgba(255,255,255,.14);box-shadow:none}
+.ticker-overlay .sponsor-badge-logo{inset:3px 8px}
+.ticker-overlay .sponsor-badge-logo img{max-height:24px}
+
 
 /* ============================================================
    2. MATCH TITLE CARD & 3. FULL-TIME SUMMARY (FIX GREEN BAR BUG)
@@ -2429,19 +2548,19 @@ body[data-skin="laliga"] .pens-marks .pen-dot.pending::after{border-radius:0;bac
 body[data-skin="laliga"] .pens-marks .pen-dot.next{border-color:#00d4d4;box-shadow:0 0 0 2px rgba(0,212,212,.35)}
 body[data-skin="laliga"] .replay-wipe::before{background:linear-gradient(115deg,#121212 0%,#121212 34%,#ff4b44 50%,#00d4d4 62%,#121212 100%)}
 
-/* ---------------- UCL ---------------- */
+/* ---------------- UCL / Night Cup ---------------- */
 body[data-skin="ucl"]{
-  --skin-bg:#0a1b5c; --skin-fg:#ffffff; --skin-accent:#45d2ff; --skin-accent2:#d7ecff;
-  --skin-score-bg:#0b2ea8; --skin-score-fg:#ffffff; --skin-meta-bg:#041038;
-  --skin-radius:28px; --skin-radius-lg:34px; --skin-border-w:1px;
+  --skin-bg:#040b1d; --skin-fg:#f8fafc; --skin-accent:#22d3ee; --skin-accent2:#3b82f6;
+  --skin-score-bg:#0b2f7a; --skin-score-fg:#f8fafc; --skin-meta-bg:#06122b;
+  --skin-radius:3px; --skin-radius-lg:4px; --skin-border-w:1px;
   --skin-skew:0deg; --skin-counter-skew:0deg;
   --skin-ease:cubic-bezier(0.22, 0.61, 0.36, 1);
-  --skin-dur:.62s;
-  --skin-shadow:0 20px 50px rgba(0,0,0,.5),0 0 26px rgba(69,210,255,.18);
-  --skin-heading-track:.12em; --skin-heading-style:normal;
-  --skin-card-bg:linear-gradient(155deg,rgba(10,27,92,.82),rgba(5,15,56,.9));
+  --skin-dur:.5s;
+  --skin-shadow:0 12px 28px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.22);
+  --skin-heading-track:.08em; --skin-heading-style:normal;
+  --skin-card-bg:linear-gradient(160deg,rgba(9,22,51,.97),rgba(4,11,29,.98));
   --skin-anim-in:uclCinemaIn;
-  --skin-font:var(--font-ui),'Avenir Next','Montserrat',system-ui,sans-serif;
+  --skin-font:var(--font-ui),'Inter',system-ui,-apple-system,sans-serif;
 }
 body[data-skin="ucl"] .scorebug,
 body[data-skin="ucl"] .lt-inner,
@@ -2451,45 +2570,147 @@ body[data-skin="ucl"] .standings-rail,
 body[data-skin="ucl"] .pen-bar,
 body[data-skin="ucl"] .fc-goal-strip,
 body[data-skin="ucl"] .fc-event-banner,
+body[data-skin="ucl"] .fc-sub-slate,
 body[data-skin="ucl"] .lineup-slate,
-body[data-skin="ucl"] .strip-shell{border-radius:var(--skin-radius-lg);font-family:var(--skin-font);box-shadow:0 0 26px rgba(69,210,255,.2),0 18px 44px rgba(0,0,0,.45)}
-body[data-skin="ucl"] .scorebug{overflow:visible;border:1px solid rgba(69,210,255,.35);backdrop-filter:blur(10px)}
+body[data-skin="ucl"] .strip-shell,
+body[data-skin="ucl"] .xg-card,
+body[data-skin="ucl"] .mom-card,
+body[data-skin="ucl"] .motm-card,
+body[data-skin="ucl"] .pcmp-card{
+  border-radius:var(--skin-radius-lg);
+  font-family:var(--skin-font);
+  background:var(--skin-card-bg);
+  border:1px solid rgba(34,211,238,.34);
+  border-top-color:rgba(125,211,252,.55);
+  box-shadow:0 12px 28px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.22);
+  color:var(--skin-fg);
+}
+body[data-skin="ucl"] .scorebug{overflow:visible;border-left:4px solid #22d3ee;backdrop-filter:blur(10px)}
 body[data-skin="ucl"] .sb-team,
-body[data-skin="ucl"] .sb-meta{backdrop-filter:blur(14px)}
-body[data-skin="ucl"] .sb-score{background:linear-gradient(180deg,#1438b8,#0b2ea8);color:#fff}
+body[data-skin="ucl"] .sb-meta{background:linear-gradient(180deg,rgba(14,30,66,.96),rgba(6,14,34,.98));backdrop-filter:blur(12px)}
+body[data-skin="ucl"] .sb-code,
+body[data-skin="ucl"] .sb-score,
+body[data-skin="ucl"] .sb-clock,
+body[data-skin="ucl"] .sb-added{font-family:var(--font-display),'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+body[data-skin="ucl"] .sb-code{color:#f8fafc;font-weight:900}
+body[data-skin="ucl"] .sb-score{background:linear-gradient(180deg,#1d4ed8 0%,#0b2f7a 100%);color:#f8fafc;text-shadow:0 1px 10px rgba(0,0,0,.35)}
+body[data-skin="ucl"] .sb-score.is-goal-flash{background:linear-gradient(180deg,#22d3ee 0%,#2563eb 100%);color:#04111f}
+body[data-skin="ucl"] .sb-meta{color:#e2e8f0;border-left:1px solid rgba(34,211,238,.22)}
+body[data-skin="ucl"] .sb-period,
+body[data-skin="ucl"] .sb-added-board-label,
+body[data-skin="ucl"] .sb-added-board-unit,
+body[data-skin="ucl"] .lt-tag,
+body[data-skin="ucl"] .match-ticker-label,
+body[data-skin="ucl"] .stats-head span,
+body[data-skin="ucl"] .xg-kicker,
+body[data-skin="ucl"] .mom-kicker,
+body[data-skin="ucl"] .motm-kicker,
+body[data-skin="ucl"] .pcmp-kicker,
+body[data-skin="ucl"] .lineup-meta{font-family:var(--font-ui),'Inter',sans-serif;letter-spacing:.14em}
+body[data-skin="ucl"] .sb-added{color:#22d3ee}
+body[data-skin="ucl"] .sb-added-board{
+  background:linear-gradient(180deg,rgba(9,22,51,.98),rgba(4,11,29,.98));
+  border:1px solid rgba(34,211,238,.34);
+  border-top:2px solid #22d3ee;
+  border-radius:3px;
+  box-shadow:0 12px 28px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.22);
+}
+body[data-skin="ucl"] .sb-added-board-label{color:rgba(248,250,252,.72)}
+body[data-skin="ucl"] .sb-added-board-value{color:#22d3ee;font-family:var(--font-display),'Barlow Condensed',sans-serif;text-shadow:0 0 18px rgba(34,211,238,.22)}
+body[data-skin="ucl"] .sb-added-board-unit{color:#f8fafc}
+body[data-skin="ucl"] .sb-red-dots{top:-6px;left:14px;gap:4px}
+body[data-skin="ucl"] .sb-team.away .sb-red-dots{left:auto;right:14px}
+body[data-skin="ucl"] .sb-red-dot{width:12px;height:18px;border-radius:2px;background:linear-gradient(180deg,#ef4444,#b91c1c);box-shadow:0 4px 10px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.2);border-top:0}
 body[data-skin="ucl"] .fc-goal-dock,
 body[data-skin="ucl"] .fc-card-event,
 body[data-skin="ucl"] .fc-sub-dock,
 body[data-skin="ucl"] .stats-card,
 body[data-skin="ucl"] .standings-rail,
 body[data-skin="ucl"] .pen-overlay,
-body[data-skin="ucl"] .custom-intro{animation-name:uclCinemaIn;animation-timing-function:cubic-bezier(0.22,0.61,0.36,1)}
-body[data-skin="ucl"] .fc-card,
-body[data-skin="ucl"] .custom-intro-inner,
+body[data-skin="ucl"] .custom-intro,
+body[data-skin="ucl"] .xg-card,
+body[data-skin="ucl"] .mom-card,
+body[data-skin="ucl"] .motm-card,
+body[data-skin="ucl"] .pcmp-card{animation-name:uclCinemaIn;animation-timing-function:cubic-bezier(0.22,0.61,0.36,1)}
+body[data-skin="ucl"] .fc-goal-strip,
+body[data-skin="ucl"] .fc-event-banner,
+body[data-skin="ucl"] .fc-sub-slate,
 body[data-skin="ucl"] .lt-inner,
-body[data-skin="ucl"] .stats-card,
-body[data-skin="ucl"] .standings-rail,
-body[data-skin="ucl"] .pen-bar{background:var(--skin-card-bg);border:1px solid rgba(69,210,255,.28);backdrop-filter:blur(14px)}
+body[data-skin="ucl"] .custom-intro-inner{background:var(--skin-card-bg);border-left:4px solid #22d3ee}
 body[data-skin="ucl"] .fc-goal-word,
-body[data-skin="ucl"] .custom-intro-title,
+body[data-skin="ucl"] .fc-event-type,
+body[data-skin="ucl"] .fc-sub-label,
 body[data-skin="ucl"] .lt-title,
+body[data-skin="ucl"] .custom-intro-title,
 body[data-skin="ucl"] .stats-head h2,
+body[data-skin="ucl"] .xg-title,
+body[data-skin="ucl"] .mom-name,
+body[data-skin="ucl"] .motm-name,
+body[data-skin="ucl"] .pcmp-name,
 body[data-skin="ucl"] .bc-card-head,
 body[data-skin="ucl"] .pen-head,
-body[data-skin="ucl"] .lineup-id h2{font-family:Georgia,'Times New Roman',serif;letter-spacing:.12em}
-body[data-skin="ucl"] .sb-score,
-body[data-skin="ucl"] .stat-num,
-body[data-skin="ucl"] .pen-score-box,
+body[data-skin="ucl"] .lineup-id h2,
+body[data-skin="ucl"] .fc-goal-player,
+body[data-skin="ucl"] .fc-event-player,
+body[data-skin="ucl"] .fc-sub-name,
+body[data-skin="ucl"] .player-plate-name{font-family:var(--font-display),'Barlow Condensed',sans-serif;letter-spacing:.04em;color:#f8fafc}
+body[data-skin="ucl"] .fc-goal-score,
 body[data-skin="ucl"] .goal-score,
-body[data-skin="ucl"] .fc-goal-score{font-family:'Avenir Next','Montserrat',system-ui,sans-serif}
-body[data-skin="ucl"] .player-plate{border-radius:999px;border:1px solid rgba(69,210,255,.28);box-shadow:0 0 16px rgba(69,210,255,.16)}
+body[data-skin="ucl"] .stat-num,
+body[data-skin="ucl"] .xg-val,
+body[data-skin="ucl"] .mom-stat-val,
+body[data-skin="ucl"] .pcmp-val,
+body[data-skin="ucl"] .pen-score-box{font-family:var(--font-display),'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;color:#f8fafc}
+body[data-skin="ucl"] .fc-goal-meta,
+body[data-skin="ucl"] .fc-event-meta,
+body[data-skin="ucl"] .fc-sub-meta,
+body[data-skin="ucl"] .lt-sub,
+body[data-skin="ucl"] .custom-intro-sub,
+body[data-skin="ucl"] .match-ticker-text,
+body[data-skin="ucl"] .stat-row,
+body[data-skin="ucl"] .xg-sub,
+body[data-skin="ucl"] .mom-meta,
+body[data-skin="ucl"] .motm-meta,
+body[data-skin="ucl"] .pcmp-meta{font-family:var(--font-ui),'Inter',sans-serif;color:#e2e8f0}
+body[data-skin="ucl"] .fc-goal-word,
+body[data-skin="ucl"] .fc-event-type{color:#22d3ee}
+body[data-skin="ucl"] .fc-goal-strip::after,
+body[data-skin="ucl"] .fc-event-banner::after,
+body[data-skin="ucl"] .lt-inner::after,
+body[data-skin="ucl"] .stats-card::after,
+body[data-skin="ucl"] .xg-card::after,
+body[data-skin="ucl"] .mom-card::after,
+body[data-skin="ucl"] .motm-card::after,
+body[data-skin="ucl"] .pcmp-card::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,#22d3ee,#3b82f6);opacity:.9;pointer-events:none}
+body[data-skin="ucl"] .fc-goal-strip,
+body[data-skin="ucl"] .fc-event-banner,
+body[data-skin="ucl"] .lt-inner,
+body[data-skin="ucl"] .stats-card,
+body[data-skin="ucl"] .xg-card,
+body[data-skin="ucl"] .mom-card,
+body[data-skin="ucl"] .motm-card,
+body[data-skin="ucl"] .pcmp-card{position:relative;overflow:hidden}
+body[data-skin="ucl"] .player-plate{border-radius:3px;border:1px solid rgba(34,211,238,.28);background:linear-gradient(180deg,rgba(14,30,66,.96),rgba(6,14,34,.98));box-shadow:0 10px 22px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18)}
 body[data-skin="ucl"] .lineup-crest,
 body[data-skin="ucl"] .pen-crest,
 body[data-skin="ucl"] .md-crest,
-body[data-skin="ucl"] .sb-badge{box-shadow:0 0 0 2px rgba(69,210,255,.28),0 0 18px rgba(69,210,255,.2)}
-body[data-skin="ucl"] .replay-wipe::before{background:radial-gradient(circle at 50% 50%,rgba(69,210,255,.9),rgba(10,27,92,.95) 35%,#050f38 70%)}
+body[data-skin="ucl"] .sb-badge{box-shadow:0 0 0 1px rgba(34,211,238,.35),0 8px 18px rgba(0,0,0,.45);border-radius:3px;background:rgba(4,11,29,.35)}
 body[data-skin="ucl"] .stat-bar,
-body[data-skin="ucl"] .poss-bar{border-radius:999px;overflow:hidden}
+body[data-skin="ucl"] .poss-bar,
+body[data-skin="ucl"] .xg-bar-track,
+body[data-skin="ucl"] .mom-meter{border-radius:2px;overflow:hidden;background:rgba(148,163,184,.18)}
+body[data-skin="ucl"] .stat-fill,
+body[data-skin="ucl"] .poss-fill,
+body[data-skin="ucl"] .xg-bar-fill,
+body[data-skin="ucl"] .mom-meter-fill{background:linear-gradient(90deg,#22d3ee,#3b82f6);box-shadow:0 0 12px rgba(34,211,238,.28)}
+body[data-skin="ucl"] .sponsor-badge{background:rgba(4,11,29,.82);border:1px solid rgba(34,211,238,.28);border-radius:3px;box-shadow:0 8px 18px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.16)}
+body[data-skin="ucl"] .match-ticker{font-family:var(--font-ui),'Inter',sans-serif}
+body[data-skin="ucl"] .match-ticker-text{color:#f8fafc}
+body[data-skin="ucl"] .lineup-slate{border-left:4px solid #3b82f6}
+body[data-skin="ucl"] .lineup-id h2,
+body[data-skin="ucl"] .player-plate-name,
+body[data-skin="ucl"] .stats-head h2{letter-spacing:.06em}
+body[data-skin="ucl"] .replay-wipe::before{background:radial-gradient(circle at 50% 50%,rgba(34,211,238,.85),rgba(9,22,51,.96) 35%,#040b1d 72%)}
 
 /* ---------------- Custom ---------------- */
 body[data-skin="custom"]{
@@ -3699,39 +3920,39 @@ body[data-skin] .sb-clock,body:not([data-skin]) .sb-clock{
   font-variant-numeric:tabular-nums;
 }
 
-/* ---------------- Live scorebug reaction & sheen sweep ---------------- */
+/* ---------------- Live scorebug reaction & sheen sweep (sharp broadcast) ---------------- */
 /* Sheen lives on ::after only; .scorebug stays overflow:visible so .sb-added-board
    and .sb-red-dots protrude cleanly without layout shift. */
 .scorebug::after{
   content:"";position:absolute;inset:0;z-index:6;pointer-events:none;
   border-radius:var(--sb-shape,14px);overflow:hidden;
-  background-image:linear-gradient(105deg,transparent 32%,rgba(255,255,255,.28) 50%,transparent 68%);
+  background-image:linear-gradient(105deg,transparent 32%,rgba(255,255,255,.32) 50%,transparent 68%);
   background-size:48% 100%;background-repeat:no-repeat;background-position:-120% 0;
   opacity:0;
 }
 @keyframes sbSheenSweep{
   0%{background-position:-120% 0;opacity:0}
-  12%{opacity:1}
-  88%{opacity:1}
+  10%{opacity:1}
+  90%{opacity:1}
   100%{background-position:220% 0;opacity:0}
 }
 .scorebug.is-goal-flash::after,.scorebug.is-card-flash::after{
-  animation:sbSheenSweep .75s cubic-bezier(.2,.9,.2,1) 1;
+  animation:sbSheenSweep .7s cubic-bezier(.2,.9,.2,1) 1;
 }
-.scorebug[data-card-tone="red"]{--card-tone:#ef4444}
-.scorebug[data-card-tone="yellow"]{--card-tone:#facc15}
+.scorebug[data-card-tone="red"]{--card-tone:#ff3b4e}
+.scorebug[data-card-tone="yellow"]{--card-tone:#fde047}
 @keyframes sbGoalGlow{
   0%{box-shadow:inset 0 0 0 0 transparent}
-  35%{box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--team,var(--skin-accent,#00ff85)) 82%,#fff),inset 0 0 38px color-mix(in srgb,var(--team,var(--skin-accent,#00ff85)) 42%,transparent)}
+  12%,82%{box-shadow:inset 0 4px 0 0 var(--team,var(--skin-accent,#00ff85)),inset 0 0 0 2px color-mix(in srgb,var(--team,var(--skin-accent,#00ff85)) 85%,#fff)}
   100%{box-shadow:inset 0 0 0 0 transparent}
 }
 .scorebug.is-goal-flash[data-flash-side="home"] .sb-team.home,
 .scorebug.is-goal-flash[data-flash-side="away"] .sb-team.away{
-  animation:sbGoalGlow .75s cubic-bezier(.2,.9,.2,1) 1;
+  animation:sbGoalGlow .7s cubic-bezier(.2,.9,.2,1) 1;
 }
 @keyframes sbCardPulse{
   0%{box-shadow:inset 0 0 0 0 transparent}
-  30%{box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--card-tone,#facc15) 80%,transparent),0 0 26px color-mix(in srgb,var(--card-tone,#facc15) 45%,transparent)}
+  18%,72%{box-shadow:inset 0 0 0 3px var(--card-tone,#fde047)}
   100%{box-shadow:inset 0 0 0 0 transparent}
 }
 .scorebug.is-card-flash[data-flash-side="home"] .sb-team.home,
@@ -3739,10 +3960,89 @@ body[data-skin] .sb-clock,body:not([data-skin]) .sb-clock{
   animation:sbCardPulse .6s ease-out 1;
 }
 @keyframes sbDigitBump{
-  0%{transform:scale(1.28)}
+  0%{transform:scale(1.24)}
   100%{transform:scale(1)}
 }
 body[data-skin] .sb-score span.digit-bump,body:not([data-skin]) .sb-score span.digit-bump{
-  display:inline-block;transform-origin:center center;
-  animation:sbDigitBump .35s cubic-bezier(.2,1.4,.3,1) 1;
+  display:inline-block;transform-origin:center center;filter:none;
+  animation:sbDigitBump .32s cubic-bezier(.2,1.4,.3,1) 1;
+}
+
+/* ---------------- Sharpness & contrast boost — goal banner + scorer card ---------------- */
+/* Solid high-contrast bases, crisp 2px accent edges, zero blur on display type. */
+@keyframes fcGoalPop{
+  0%{opacity:0;transform:translate3d(0,60px,0) scale(.6) rotate(-6deg)}
+  100%{opacity:1;transform:translate3d(0,0,0)}
+}
+body[data-skin] .fc-goal-dock .fc-card,body:not([data-skin]) .fc-goal-dock .fc-card,
+body[data-skin] .fc-card-big,body:not([data-skin]) .fc-card-big{
+  background:linear-gradient(155deg,#26002c,#18001d);
+  border:2px solid #00ff85;
+  box-shadow:0 12px 28px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.22);
+  filter:none;
+}
+body[data-skin] .fc-goal-strip,body:not([data-skin]) .fc-goal-strip{
+  background:linear-gradient(125deg,#26002c,#18001d);
+  border:2px solid var(--skin-accent2,#facc15);
+  box-shadow:0 12px 28px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.22);
+  filter:none;
+}
+body[data-skin="pl"] .fc-goal-dock .fc-card,body[data-skin="pl"] .fc-card-big{
+  background:linear-gradient(155deg,#26002c,#18001d);
+  border:2px solid #00ff85;
+  box-shadow:0 12px 28px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.22);
+}
+body[data-skin="pl"] .fc-goal-dock .fc-goal-strip{
+  background:linear-gradient(125deg,#26002c,#18001d);
+  border:2px solid #ff2882;border-left-color:#00ff85;
+  box-shadow:0 12px 28px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.22);
+}
+body[data-skin="pl"] .fc-goal-dock .fc-goal-strip::before{
+  width:2px;background:#00ff85;opacity:1;
+}
+body[data-skin="laliga"] .fc-goal-dock .fc-card,body[data-skin="laliga"] .fc-card-big{
+  background:linear-gradient(155deg,#14171f,#0d0f15);
+  border:2px solid #ff4b44;
+  box-shadow:0 12px 28px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.22);
+}
+body[data-skin="laliga"] .fc-goal-dock .fc-card::before{
+  height:3px;background:#ff4b44;
+}
+body[data-skin="laliga"] .fc-goal-dock .fc-card .fc-num,
+body[data-skin="laliga"] .fc-goal-dock .fc-card .fc-name{
+  color:#ffffff;text-shadow:0 2px 0 rgba(0,0,0,.45);
+}
+body[data-skin="laliga"] .fc-goal-dock .fc-card .fc-plate{
+  background:linear-gradient(180deg,transparent,rgba(13,15,21,.95) 35%);
+}
+body[data-skin="laliga"] .fc-goal-dock .fc-goal-strip{
+  background:linear-gradient(125deg,#14171f,#0d0f15);
+  border:2px solid #ff4b44;
+  box-shadow:0 12px 28px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.22);
+}
+body[data-skin="laliga"] .fc-goal-dock .fc-goal-strip::before{
+  height:3px;background:#ff4b44;
+}
+body[data-skin="laliga"] .fc-goal-dock .fc-goal-score span{
+  border:1.5px solid #ff4b44;
+}
+body[data-skin] .fc-goal-dock .fc-goal-word,body:not([data-skin]) .fc-goal-dock .fc-goal-word,
+body[data-skin] .fc-goal-word,body:not([data-skin]) .fc-goal-word{
+  color:#ffffff;
+  text-shadow:0 2px 0 rgba(0,0,0,.45);
+  filter:none;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:geometricPrecision;
+}
+body[data-skin] .fc-goal-dock .fc-event-detail,body:not([data-skin]) .fc-goal-dock .fc-event-detail{
+  color:rgba(241,245,249,.95);
+  opacity:.95;
+  text-shadow:none;
+  filter:none;
+}
+body[data-skin] .fc-goal-strip,body:not([data-skin]) .fc-goal-strip,
+body[data-skin] .fc-goal-dock .fc-card,body:not([data-skin]) .fc-goal-dock .fc-card,
+body[data-skin] .fc-goal-score span,body:not([data-skin]) .fc-goal-score span{
+  -webkit-font-smoothing:antialiased;
+  text-rendering:geometricPrecision;
 }

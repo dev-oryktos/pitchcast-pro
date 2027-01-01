@@ -88,6 +88,7 @@
     'addedTime', 'aggregate', 'redCards', 'clockBaseSec', 'clockBaseSeconds',
     'clockStartedAt', 'clockSec', 'clockSeconds', 'clockRunning', 'sportProfile',
     'customLabels', 'customVars', 'studioScenes', 'slotOverrides', 'activeStudioScene',
+    'sponsors',
   ];
 
   function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -298,6 +299,7 @@
       sfx: { enabled: false, volume: 0.65, goalUrl: '', cardUrl: '', whistleUrl: '', wipeUrl: '' },
       eventAssets: { goalStinger: { home: '', away: '' }, competitionLogo: '', sponsorBug: { url: '', position: 'top-right', scale: 100, visible: false } },
       assetsConfig: { goalStingerUrl: '', sponsorBugUrl: '', sponsorPosition: 'bottom-right', sponsorScale: 100, sponsorVisible: false },
+      sponsors: { enabled: false, position: 'scorebug', intervalSec: 30, items: [] },
       customOverlays: [
         { id: 'preset-match-title', name: 'Match Title Card', variant: 'title-card', tag: 'MATCHDAY', title: 'Man City vs Real Madrid', sub: 'UEFA Champions League', logoUrl: '', venue: 'Etihad Stadium', kickoff: '20:00', duration: 8000, hold: false },
         { id: 'preset-commentators', name: 'Commentator Names', variant: 'lower-third', tag: 'COMMENTARY', title: 'Your Commentators', sub: 'Lead commentator · Co-commentator', logoUrl: '', venue: '', kickoff: '', duration: 7000, hold: false },
@@ -323,6 +325,8 @@
         row1: 'PITCHCAST CHAMPIONS CUP 2026  •  LIVE COMMUNITY BROADCAST',
         row2: 'METRO ROVERS 1 - 0 HARBOR UNITED  |  RIVERSIDE SPORTS ARENA',
         row3: 'Original YouTube-Safe Broadcast Package  •  Follow @PitchCastMedia  •  Next Match: RDG vs VLY at 8:00 PM',
+        matchEnabled: false,
+        customText: '',
       },
       lastEvent: null, updatedAt: new Date().toISOString(),
     };
@@ -396,7 +400,7 @@
         if (!hasOwn(cfg, key)) continue;
         const val = cfg[key];
         if (['eventLog', 'customOverlays', 'presets'].includes(key) && !Array.isArray(val)) continue;
-        if (['stats', 'penalties', 'ticker', 'standings', 'sfx', 'home', 'away', 'teamNames', 'abbreviations', 'logos', 'kitColors', 'lineupDisplayMode'].includes(key) && !isObj(val)) continue;
+        if (['stats', 'penalties', 'ticker', 'standings', 'sfx', 'home', 'away', 'teamNames', 'abbreviations', 'logos', 'kitColors', 'lineupDisplayMode', 'sponsors'].includes(key) && !isObj(val)) continue;
         picked[key] = val; count++;
       }
       if (!count) { toast('Import failed — no recognised match sections found.'); return; }
@@ -560,6 +564,23 @@
     for (const k of SLOT_OVERRIDE_KEYS) out[k] = (typeof src[k] === 'string' && src[k].trim()) ? src[k].trim().slice(0, 80) : null;
     return out;
   }
+  function normalizeSponsors(v) {
+    const src = isObj(v) ? v : {};
+    const rawItems = Array.isArray(src.items) ? src.items : [];
+    const items = rawItems.slice(0, 12).map((it, i) => {
+      const o = isObj(it) ? it : {};
+      const srcUrl = String(o.src || o.url || '').trim().slice(0, 500000);
+      if (!srcUrl) return null;
+      return {
+        id: String(o.id || `sp_${i + 1}`).slice(0, 80),
+        name: String(o.name || '').trim().slice(0, 40),
+        src: srcUrl,
+      };
+    }).filter(Boolean);
+    const pos = src.position === 'ticker' ? 'ticker' : 'scorebug';
+    const intervalSec = Math.max(10, Math.min(120, Math.round(Number(src.intervalSec) || 30)));
+    return { enabled: !!src.enabled, position: pos, intervalSec, items };
+  }
   function normalizeSceneElement(el, i) {
     const raw = isObj(el) ? el : {};
     const num = (v, fb) => Number.isFinite(Number(v)) ? Number(v) : fb;
@@ -657,7 +678,12 @@
       }
       if (hasOwn(ao, 'ticker')) patch.ticker = { ...(payload.ticker || {}), visible: !!ao.ticker };
     }
-    if (isObj(payload.ticker)) patch.ticker = { ...(state.ticker || {}), ...payload.ticker, scroll: payload.ticker.scroll !== false };
+    if (isObj(payload.ticker)) {
+      const nextTicker = { ...(state.ticker || {}), ...payload.ticker, scroll: payload.ticker.scroll !== false };
+      if (hasOwn(payload.ticker, 'matchEnabled')) nextTicker.matchEnabled = !!payload.ticker.matchEnabled;
+      if (hasOwn(payload.ticker, 'customText')) nextTicker.customText = String(payload.ticker.customText || '').slice(0, 160);
+      patch.ticker = nextTicker;
+    }
     if (isObj(payload.standings)) patch.standings = { rows: Array.isArray(payload.standings.rows) ? payload.standings.rows.slice(0, 20).map((r) => ({ team: String(r?.team || '').slice(0, 60), p: String(r?.p ?? '').slice(0, 6), gd: String(r?.gd ?? '').slice(0, 6), pts: String(r?.pts ?? '').slice(0, 6) })) : [] };
     if (isObj(payload.penalties)) patch.penalties = normalizePenalties(payload.penalties);
     if (hasOwn(payload, 'addedTime')) patch.addedTime = Math.max(0, Number(payload.addedTime) || 0);
@@ -673,21 +699,69 @@
     if (Array.isArray(payload.studioScenes)) patch.studioScenes = payload.studioScenes.slice(0, 40).map(normalizeStudioScene).filter(Boolean);
     if (isObj(payload.slotOverrides)) patch.slotOverrides = normalizeSlotOverrides(payload.slotOverrides);
     if (hasOwn(payload, 'activeStudioScene')) patch.activeStudioScene = isObj(payload.activeStudioScene) ? normalizeStudioScene(payload.activeStudioScene) : (payload.activeStudioScene ? String(payload.activeStudioScene).slice(0, 80) : null);
+    if (hasOwn(payload, 'sponsors')) patch.sponsors = normalizeSponsors(payload.sponsors);
     return patch;
   }
 
   /* ---- Sync engine (server-authoritative WS + BroadcastChannel fallback) ---- */
-  let presence = { count: IS_FILE ? 1 : 0, devices: [] };
+  let presence = { count: IS_FILE ? 1 : 0, obsCount: 0, devices: [] };
   let connection = { status: IS_FILE ? 'local' : 'reconnecting', channel: null, ws: null, retryTimer: null, peers: new Set(), attempt: 0 };
+  let health = { latencyMs: null, obsCount: 0, lastPongAt: 0, pingTimer: null };
+
+  function obsCountValue() {
+    const n = Number.isFinite(Number(presence.obsCount)) ? Number(presence.obsCount) : Number(health.obsCount) || 0;
+    return Math.max(0, n);
+  }
 
   function renderBadge() {
     const live = connection.status === 'live', local = connection.status === 'local';
-    const label = live ? 'LIVE SYNCED' : local ? 'LOCAL FALLBACK' : 'RECONNECTING';
+    const obsN = obsCountValue();
+    const lat = Number.isFinite(Number(health.latencyMs)) ? Math.max(0, Math.round(health.latencyMs)) : null;
+    let label;
+    let cls = '';
+    let dotStyle = '';
+    if (local) {
+      label = 'LOCAL FALLBACK';
+      cls = 'is-local';
+    } else if (!live) {
+      label = 'OFFLINE';
+      cls = 'is-offline';
+    } else if (obsN === 0) {
+      label = lat !== null ? `NO OBS • ${lat}ms` : 'NO OBS';
+      cls = 'is-slow';
+      dotStyle = 'background:#f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.18)';
+    } else if (lat !== null && lat >= 120) {
+      label = `SLOW • ${lat}ms · ${obsN} OBS`;
+      cls = 'is-slow';
+      dotStyle = 'background:#f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.18)';
+    } else {
+      label = lat !== null ? `LIVE • ${lat}ms · ${obsN} OBS` : `LIVE · ${obsN} OBS`;
+      cls = 'is-live';
+      dotStyle = 'background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.18)';
+    }
     const count = live ? Math.max(1, presence.count || 0) : (local ? Math.max(1, presence.count || 1) : 0);
+    const detail = count > 0 ? count + ' device' + (count === 1 ? '' : 's') : '';
     document.querySelectorAll('[data-sync-badge]').forEach((el) => {
-      el.className = 'sync-badge ' + (live ? 'is-live' : local ? 'is-local' : '');
-      el.innerHTML = `<i class="sync-dot"></i><span>${label}</span><span class="sync-count">${count > 0 ? count + ' device' + (count === 1 ? '' : 's') : ''}</span>`;
+      el.className = 'sync-badge ' + cls;
+      el.innerHTML = `<i class="sync-dot" style="${dotStyle}"></i><span class="sync-label">${esc(label)}</span><span class="sync-count">${esc(detail)}</span>`;
+      el.title = live
+        ? `Connection: ${label}${lat !== null ? `\nLatency: ${lat}ms` : ''}\nOBS clients: ${obsN}\nDevices: ${count}`
+        : (local ? 'Local fallback mode (file://)' : 'Disconnected from server');
     });
+  }
+
+  function stopHealthPing() {
+    if (health.pingTimer) { clearInterval(health.pingTimer); health.pingTimer = null; }
+  }
+
+  function startHealthPing(ws) {
+    stopHealthPing();
+    const sendPing = () => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      try { ws.send(JSON.stringify({ type: 'PING', ts: Date.now() })); } catch {}
+    };
+    sendPing();
+    health.pingTimer = setInterval(sendPing, 5000);
   }
 
   function hasRosterPatch(payload) {
@@ -726,6 +800,7 @@
       ws.onopen = () => {
         connection.attempt = 0; connection.status = 'live';
         ws.send(JSON.stringify({ type: 'HELLO', payload: { id: DEVICE_ID, mode: MODE, label: DEVICE_LABEL } }));
+        startHealthPing(ws);
         try {
           this.bc = this.bc || new BroadcastChannel('pitchcast_sync');
           this.bc.onmessage = (ev) => {
@@ -740,12 +815,25 @@
         if (m.type === 'INIT_STATE') { remoteInitLoaded = true; applyRemote({ ...m.payload, __init: true }); }
         else if (m.type === 'UPDATE_STATE' || m.type === 'TRIGGER_EVENT') { applyRemote(m.payload); }
         else if (m.type === 'PRESENCE') { presence = m.payload || presence; renderBadge(); }
+        else if (m.type === 'PONG') {
+          const now = Date.now();
+          const sent = typeof m.ts === 'number' ? m.ts : null;
+          health.latencyMs = sent !== null ? Math.max(0, now - sent) : health.latencyMs;
+          health.lastPongAt = now;
+          if (Number.isFinite(Number(m.obsCount))) {
+            health.obsCount = Math.max(0, Number(m.obsCount));
+            presence = { ...presence, obsCount: health.obsCount };
+          }
+          renderBadge();
+        }
         else if (m.type === 'ERROR') { console.warn('[pitchcast]', m.payload?.message); }
       };
       ws.onerror = () => { /* onclose handles retry */ };
       ws.onclose = () => {
         connection.ws = null;
         connection.status = 'reconnecting';
+        stopHealthPing();
+        health.latencyMs = null;
         renderBadge();
         try {
           this.bc = this.bc || new BroadcastChannel('pitchcast_sync');
