@@ -130,18 +130,38 @@ function defaultCustomOverlays() {
 }
 
 function defaultPresets() {
-  return { teamPresets: [], fixtures: [], lowerThirds: [], hotkeys: null, autoHideDurations: null, sfx: null };
+  return { teamPresets: [], fixtures: [], matchQueue: [], lowerThirds: [], hotkeys: null, autoHideDurations: null, sfx: null };
 }
 
 function normalizePresetsPayload(payload) {
   const raw = isPlainObject(payload) ? payload : {};
   const out = defaultPresets();
   if (Array.isArray(raw.teamPresets)) out.teamPresets = raw.teamPresets;
-  if (Array.isArray(raw.fixtures)) out.fixtures = raw.fixtures;
+  const fixtures = Array.isArray(raw.matchQueue) ? raw.matchQueue : (Array.isArray(raw.fixtures) ? raw.fixtures : null);
+  if (Array.isArray(fixtures)) { out.fixtures = fixtures; out.matchQueue = fixtures; }
   if (Array.isArray(raw.lowerThirds)) out.lowerThirds = raw.lowerThirds;
   if (hasOwn(raw, 'hotkeys')) out.hotkeys = isPlainObject(raw.hotkeys) || Array.isArray(raw.hotkeys) || raw.hotkeys === null ? raw.hotkeys : null;
-  if (hasOwn(raw, 'autoHideDurations')) out.autoHideDurations = isObj(raw.autoHideDurations) ? raw.autoHideDurations : null;
+  if (hasOwn(raw, 'autoHideDurations')) out.autoHideDurations = isPlainObject(raw.autoHideDurations) ? raw.autoHideDurations : null;
   if (hasOwn(raw, 'sfx')) out.sfx = isPlainObject(raw.sfx) ? raw.sfx : null;
+  if (hasOwn(raw, 'sponsors')) out.sponsors = isPlainObject(raw.sponsors) ? raw.sponsors : null;
+  if (isPlainObject(raw.tournaments)) out.tournaments = raw.tournaments;
+  if (isPlainObject(raw.standings) && Array.isArray(raw.standings.rows)) {
+    out.standings = { rows: raw.standings.rows.slice(0, 20).map(row => {
+      const clean = {
+        team: String(row?.team ?? '').slice(0, 60),
+        p: String(row?.p ?? '').slice(0, 6),
+        gd: String(row?.gd ?? '').slice(0, 6),
+        pts: String(row?.pts ?? '').slice(0, 6),
+      };
+      ['w', 'd', 'l', 'gf', 'ga'].forEach(k => {
+        if (row && row[k] !== undefined && row[k] !== null && row[k] !== '') clean[k] = String(row[k]).slice(0, 6);
+      });
+      return clean;
+    }) };
+  }
+  if (hasOwn(raw, 'lastAppliedStandingsMatchId')) {
+    out.lastAppliedStandingsMatchId = typeof raw.lastAppliedStandingsMatchId === 'string' ? raw.lastAppliedStandingsMatchId.slice(0, 160) : '';
+  }
   return out;
 }
 
@@ -646,6 +666,7 @@ function defaultMatchState() {
       { team: 'Valley Athletic', p: '5', gd: '-2', pts: '5' },
       { team: 'Eastport City', p: '5', gd: '-4', pts: '3' },
     ] },
+    lastAppliedStandingsMatchId: '',
 
     stats: {
       possession: { home: 50, away: 50 },
@@ -938,13 +959,21 @@ function ensureStateShape(state) {
   state.ticker.row3 = typeof state.ticker.row3 === 'string' ? state.ticker.row3 : '';
   if (!isPlainObject(state.standings)) state.standings = { rows: [] };
   state.standings.rows = Array.isArray(state.standings.rows)
-    ? state.standings.rows.slice(0, 20).map(row => ({
-      team: clampTextValue(row?.team, 60),
-      p: clampTextValue(row?.p, 6),
-      gd: clampTextValue(row?.gd, 6),
-      pts: clampTextValue(row?.pts, 6),
-    }))
+    ? state.standings.rows.slice(0, 20).map(row => {
+      const clean = {
+        team: clampTextValue(row?.team, 60),
+        p: clampTextValue(row?.p, 6),
+        gd: clampTextValue(row?.gd, 6),
+        pts: clampTextValue(row?.pts, 6),
+      };
+      ['w', 'd', 'l', 'gf', 'ga'].forEach(k => {
+        if (row && row[k] !== undefined && row[k] !== null && row[k] !== '') clean[k] = String(row[k]).slice(0, 6);
+      });
+      return clean;
+    })
     : [];
+  state.lastAppliedStandingsMatchId = typeof state.lastAppliedStandingsMatchId === 'string'
+    ? state.lastAppliedStandingsMatchId.slice(0, 160) : '';
   if (typeof state.autoStatsOnGoal !== 'boolean') state.autoStatsOnGoal = true;
   if (!isPlainObject(state.sfx)) state.sfx = {};
   state.sfx = {

@@ -2633,6 +2633,12 @@ function directorTemplate(){
   <header class="app-header">
     <div class="brand"><div class="brand-mark">P</div><div><div>PitchCast Pro</div><div class="brand-sub">Director deck</div></div></div>
     <span data-sync-badge="" class="sync-badge"></span>
+    <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">
+      <span class="tiny muted" style="font-weight:800;letter-spacing:.06em;text-transform:uppercase">Tournament</span>
+      <select id="tournament-select" style="min-width:170px;max-width:260px;padding:7px 10px"></select>
+      <button class="btn sm" id="tournament-new-btn" title="Create a new tournament workspace">+ New</button>
+      <button class="btn sm" id="tournament-manage-btn" title="Rename or delete the active tournament">⋯</button>
+    </div>
     <div class="pc-update-banner hidden" id="update-banner" role="status" aria-live="polite">
       <span class="pc-update-text" id="update-banner-text"></span>
       <button class="btn sm primary" id="update-view-btn">View Release / Download</button>
@@ -2662,10 +2668,10 @@ function directorTemplate(){
     <div>
       <div class="director-preview" id="director-preview"></div>
       <div class="card" id="mini-preview-card">
-        <div class="lb-head" style="margin-bottom:6px">
+        <div class="lb-head" style="margin-bottom:6px;align-items:center">
           <strong style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">Live Preview Monitor</strong>
           <div class="row" style="gap:8px;align-items:center">
-            <label class="check tiny" style="gap:4px"><input type="checkbox" id="mini-preview-toggle" checked> Show</label>
+            <label class="check tiny" style="display:inline-flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="mini-preview-toggle" checked style="margin:0"> <span>Show</span></label>
             <button class="btn sm" id="mini-preview-hide">Hide / Show</button>
           </div>
         </div>
@@ -2694,11 +2700,13 @@ function directorTemplate(){
 
           <div class="dir-section" style="margin-bottom:0">
             <details class="dir-details" id="fixture-drawer" style="margin:0">
-              <summary>📅 Match Queue / Fixtures <span class="tiny muted" id="fixture-count"></span></summary>
-              <div class="tiny muted" style="margin:0 0 8px">Save the current Home/Away teams, kits, formations, XI and bench as a fixture. Load switches to it in one click and resets score to 0-0, clock to 00:00 and the event log.</div>
+              <summary>📅 Matchday Queue <span class="tiny muted" id="fixture-count"></span></summary>
+              <div class="tiny muted" style="margin:0 0 8px">Queue fixtures, then load the next matchup in one click. Loading resets score/clock/cards/overlays but keeps skin, sponsors, ticker, and SFX.</div>
               <div class="row wrap" style="gap:6px;align-items:center">
-                <input id="fixture-new-name" placeholder="Fixture label (optional)" style="width:200px">
-                <button type="button" class="btn sm primary" id="fixture-save">💾 Save Current Fixture</button>
+                <input id="fixture-new-name" placeholder="Fixture label (optional)" style="width:190px">
+                <input id="fixture-new-time" placeholder="Kickoff (optional)" style="width:130px">
+                <button type="button" class="btn sm primary" id="fixture-save">＋ Queue Current Match</button>
+                <button type="button" class="btn sm good" id="fixture-load-next">Load Next Fixture →</button>
                 <span class="tiny muted" id="fixture-status">Stored on this browser.</span>
               </div>
               <div id="fixture-list" class="team-preset-list"></div>
@@ -2723,11 +2731,22 @@ function directorTemplate(){
             </div>
             <div class="grid3" style="margin-top:10px">
               <div class="field"><label>Aggregate (2-leg)</label><label class="check"><input type="checkbox" id="agg-enabled"> Show AGG on scorebug</label></div>
-              <div class="field"><label>First-leg scores</label><div class="row"><input id="agg-home" type="number" min="0" value="0" style="max-width:90px" placeholder="Home"><input id="agg-away" type="number" min="0" value="0" style="max-width:90px" placeholder="Away"></div></div>
+              <div class="field">
+                <label>First-leg scores</label>
+                <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">
+                  <input id="agg-home" type="number" min="0" value="0" style="max-width:90px" placeholder="Home">
+                  <input id="agg-away" type="number" min="0" value="0" style="max-width:90px" placeholder="Away">
+                  <span class="pill subtle" id="agg-preview" aria-live="polite" title="Live aggregate (current match + first leg)" style="font-variant-numeric:tabular-nums;white-space:nowrap">Live AGG: 0 – 0</span>
+                </div>
+              </div>
               <div class="field"><label>Stoppage display</label><div class="tiny muted" style="margin-top:8px">Board shows “+N MIN” beside scorebug. Clock gets a subtle accent after 45:00 / 90:00.</div></div>
             </div>
-            <div class="row wrap" style="margin-top:10px">
+            <div class="row wrap" style="margin-top:10px;align-items:center">
               <button type="button" class="btn good" id="wrap-up-match" title="Stop the clock, mark full time, apply the result to standings, and open the match report">🏁 Wrap Up Match</button>
+              <label class="check tiny" style="margin-left:4px" title="When wrapping up, apply this match result to the standings table automatically (with double-apply guard).">
+                <input type="checkbox" id="wrap-up-auto-standings" checked>
+                Update Standings automatically
+              </label>
             </div>
           </div>
 
@@ -3363,7 +3382,7 @@ function directorTemplate(){
         </div>
         <div class="row wrap" style="gap:8px;margin-top:10px;align-items:center">
           <button class="btn sm" id="toggle-match-ticker">Match Ticker: Off</button>
-          <input id="ticker-custom-text" placeholder="Custom ticker note (optional)" style="flex:1;min-width:160px">
+          <input id="ticker-custom-text" placeholder="Ticker note (optional)" style="flex:1;min-width:160px">
         </div>
         <div class="tiny muted" style="margin-top:10px">Use Home/Away XI to show that team's pitch card/lineup on OBS. Match ticker auto-rotates key events + live stats.</div>
         <div class="hotkey-legend"><strong>Hotkeys</strong> <button type="button" class="btn sm" id="hotkeys-manage-btn" style="padding:2px 6px;font-size:10px">⌨ Customize</button> <button type="button" class="btn sm" id="hotkeys-cheatsheet-btn" style="padding:2px 6px;font-size:10px">? Hotkeys</button><br><span id="hotkey-legend-text">Space: Clock · G: Goal · Y/R: Card · O: Offside · W: Wipe · C: Clear · 1/2/3: Home/Away/Both XI</span><br><span class="tiny muted">Shift+Key = Away (G/Y/R/O)</span></div>
@@ -4258,6 +4277,13 @@ function renderDirector(){
   set('#score-home',state.scores?.home??0); set('#score-away',state.scores?.away??0);
   set('#clock',state.clockSeconds??0); set('#stoppage',state.stoppageTime??0);
   set('#added-time-input', Math.max(1, Math.min(15, Math.floor(Number(state.addedTime) || 1))));
+  const aggPrev = $('#agg-preview');
+  if (aggPrev) {
+    const agg = state.aggregate || {};
+    const liveH = (Number(state.scores?.home) || 0) + (Number(agg.home) || 0);
+    const liveA = (Number(state.scores?.away) || 0) + (Number(agg.away) || 0);
+    aggPrev.textContent = `Live AGG: ${liveH} – ${liveA}`;
+  }
   const period=$('#period'); if(period && document.activeElement!==period) period.value=state.period||'1ST';
   const fh=$('#formation-home'),fa=$('#formation-away');
   if(fh) fh.value=formationFor('home');
@@ -4627,6 +4653,7 @@ function renderStandingsEditor(){
         if(el && document.activeElement!==el) el.value = String(r[key]??'');
       }
     });
+    syncWrapUpStandingsDefault();
     return;
   }
   box.innerHTML=rows.map((r,i)=>{
@@ -4640,26 +4667,84 @@ function renderStandingsEditor(){
   </div>`;
   }).join('');
   box.dataset.count=String(rows.length);
+  syncWrapUpStandingsDefault();
 }
-function commitStandings(rows){
-  sync.update({standings:{rows:rows.slice(0,20).map(r=>{
+const LAST_APPLIED_STANDINGS_KEY = 'pc_lastAppliedStandingsMatchId';
+function commitStandings(rows, extraPatch){
+  const clean=rows.slice(0,20).map(r=>{
     const out={team:String(r.team||''),p:String(r.p??''),gd:String(r.gd??''),pts:String(r.pts??'')};
     ['w','d','l','gf','ga'].forEach(k=>{ if(r[k]!==undefined && r[k]!==null && r[k]!=='') out[k]=String(r[k]); });
     return out;
-  })}});
+  });
+  const patch=isObj(extraPatch)?extraPatch:{};
+  sync.update({...patch, standings:{rows:clean}});
+  const appliedId=patch.lastAppliedStandingsMatchId!==undefined?patch.lastAppliedStandingsMatchId:(state.lastAppliedStandingsMatchId||'');
+  try{ syncActiveTournamentSnapshot({ standings:{rows:clean}, lastAppliedStandingsMatchId:String(appliedId||'') }); }catch{}
+  try{ syncPresetsToServer({standings:{rows:clean}, lastAppliedStandingsMatchId:String(appliedId||'')}); }catch{}
 }
 function normStandingsTeam(s){
   return String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
 }
-function applyResultToStandings(){
+function standingsMatchKey(names, hs, as){
+  const h=normStandingsTeam(names?.home);
+  const a=normStandingsTeam(names?.away);
+  return [h,a,Math.max(0,Math.floor(Number(hs)||0)),Math.max(0,Math.floor(Number(as)||0))].join('|');
+}
+function standingsOutcomePts(gf,ga){
+  if(gf>ga) return {w:1,d:0,l:0,pts:3};
+  if(gf===ga) return {w:0,d:1,l:0,pts:1};
+  return {w:0,d:0,l:1,pts:0};
+}
+function findStandingsRow(rows, name, abbrName){
+  const key=normStandingsTeam(name);
+  const abbrKey=normStandingsTeam(abbrName);
+  return rows.find(r=>normStandingsTeam(r.team)===key)
+    || (abbrKey ? rows.find(r=>normStandingsTeam(r.team)===abbrKey) : null)
+    || null;
+}
+function ensureStandingsRow(rows, name){
+  const row={team:String(name||'Team'),p:'0',gd:'0',pts:'0',w:'0',d:'0',l:'0',gf:'0',ga:'0'};
+  rows.push(row);
+  return row;
+}
+function sortStandingsRows(rows){
+  rows.sort((x,y)=>(Number(y.pts)||0)-(Number(x.pts)||0)
+    || (Number(y.gd)||0)-(Number(x.gd)||0)
+    || (Number(y.gf)||0)-(Number(x.gf)||0)
+    || String(x.team||'').localeCompare(String(y.team||''), undefined, {sensitivity:'base'}));
+  return rows;
+}
+function syncWrapUpStandingsDefault(){
+  const cb=$('#wrap-up-auto-standings'); if(!cb || cb.dataset.userSet==='1') return;
+  const names=reportTeamNames();
+  const rows=standingsRows();
+  const h=findStandingsRow(rows,names.home,abbrev('home'));
+  const a=findStandingsRow(rows,names.away,abbrev('away'));
+  cb.checked=!!(h && a);
+}
+function applyResultToStandings(opts={}){
+  if(!opts || typeof opts!=='object') opts={};
   const names=reportTeamNames();
   const hs=Math.max(0,Math.floor(Number(state.scores?.home)||0));
   const as=Math.max(0,Math.floor(Number(state.scores?.away)||0));
+  const matchKey=standingsMatchKey(names,hs,as);
+  const force=opts.force===true;
+  let storedLast=state.lastAppliedStandingsMatchId||'';
+  try{ if(!storedLast) storedLast=localStorage.getItem(LAST_APPLIED_STANDINGS_KEY)||''; }catch{}
+  if(!force && storedLast && storedLast===matchKey){
+    const msg=`Standings already updated for ${names.home} ${hs}-${as} ${names.away}. Reset for a new match before applying again.`;
+    const status=$('#standings-apply-status'); if(status) status.textContent=msg;
+    toast(msg);
+    return {applied:false, reason:'duplicate', matchKey};
+  }
+
   const rows=standingsRows().map(r=>({...r}));
-  const hKey=normStandingsTeam(names.home), aKey=normStandingsTeam(names.away);
-  const hAbbr=normStandingsTeam(abbrev('home')), aAbbr=normStandingsTeam(abbrev('away'));
-  const findRow=(name,abbrName)=>rows.find(r=>normStandingsTeam(r.team)===name)
-    || (abbrName?rows.find(r=>normStandingsTeam(r.team)===abbrName):null);
+  const hRowExisting=findStandingsRow(rows,names.home,abbrev('home'));
+  const aRowExisting=findStandingsRow(rows,names.away,abbrev('away'));
+  const hRow=hRowExisting || ensureStandingsRow(rows,names.home);
+  let aRow=aRowExisting || ensureStandingsRow(rows,names.away);
+  if(aRow===hRow) aRow=ensureStandingsRow(rows,names.away);
+
   const updateRow=(r,gf,ga)=>{
     const p0=Math.max(0,Math.floor(Number(r.p)||0));
     let w0=Number(r.w), d0=Number(r.d), l0=Number(r.l), gf0=Number(r.gf), ga0=Number(r.ga);
@@ -4667,35 +4752,38 @@ function applyResultToStandings(){
       const pts0=Math.max(0,Math.floor(Number(r.pts)||0));
       const gd0=Math.floor(Number(r.gd)||0);
       const wins=Math.min(p0,Math.floor(pts0/3));
-      const draws=Math.min(p0-wins,pts0-wins*3);
+      const draws=Math.min(p0-wins,Math.max(0,pts0-wins*3));
       w0=wins; d0=draws; l0=Math.max(0,p0-wins-draws);
       gf0=Math.max(0,gd0); ga0=Math.max(0,-gd0);
     }
-    r.w=String(w0+(gf>ga?1:0));
-    r.d=String(d0+(gf===ga?1:0));
-    r.l=String(l0+(gf<ga?1:0));
+    const outcome=standingsOutcomePts(gf,ga);
+    const pts0=Math.max(0,Math.floor(Number(r.pts)||0));
+    r.p=String(p0+1);
+    r.w=String(w0+outcome.w);
+    r.d=String(d0+outcome.d);
+    r.l=String(l0+outcome.l);
     r.gf=String(gf0+gf);
     r.ga=String(ga0+ga);
-    r.p=String(p0+1);
     const gd=(gf0+gf)-(ga0+ga);
     r.gd=gd>0?`+${gd}`:String(gd);
-    r.pts=String(Number(r.w)*3+Number(r.d));
+    r.pts=String(pts0+outcome.pts);
   };
-  let hRow=findRow(hKey,hAbbr);
-  if(!hRow){ hRow={team:names.home,p:'0',gd:'0',pts:'0',w:'0',d:'0',l:'0',gf:'0',ga:'0'}; rows.push(hRow); }
-  let aRow=findRow(aKey,aAbbr);
-  if(aRow===hRow) aRow=null;
-  if(!aRow){ aRow={team:names.away,p:'0',gd:'0',pts:'0',w:'0',d:'0',l:'0',gf:'0',ga:'0'}; rows.push(aRow); }
   updateRow(hRow,hs,as);
   updateRow(aRow,as,hs);
-  rows.sort((x,y)=>(Number(y.pts)||0)-(Number(x.pts)||0)
-    || (Number(y.gd)||0)-(Number(x.gd)||0)
-    || (Number(y.gf)||0)-(Number(x.gf)||0)
-    || String(x.team||'').localeCompare(String(y.team||'')));
-  commitStandings(rows);
-  const summary=`Applied ${hs}-${as} (${names.home} vs ${names.away}) · table updated`;
+  sortStandingsRows(rows);
+  try{ localStorage.setItem(LAST_APPLIED_STANDINGS_KEY, matchKey); }catch{}
+  commitStandings(rows, {lastAppliedStandingsMatchId:matchKey});
+
+  const hDelta=standingsOutcomePts(hs,as).pts;
+  const aDelta=standingsOutcomePts(as,hs).pts;
+  const added=[];
+  if(!hRowExisting) added.push(names.home);
+  if(!aRowExisting) added.push(names.away);
+  const addedNote=added.length?` Added to table: ${added.join(', ')}.`:'';
+  const summary=`Standings updated: ${names.home} +${hDelta} pts, ${names.away} +${aDelta} pts.${addedNote}`;
   const status=$('#standings-apply-status'); if(status) status.textContent=summary;
-  toast(summary);
+  if(!opts.silent) toast(summary);
+  return {applied:true, matchKey, homePts:hDelta, awayPts:aDelta, added};
 }
 function bcLines(id){
   const raw=bcVal(id);
@@ -5640,6 +5728,8 @@ function wireDirector(){
     sync.update({clockSeconds:val,clockSec:val,clockBaseSec:val,clockBaseSeconds:val,clockStartedAt:state.clockRunning?Date.now():null,clockRunning:false});
   });
   $('#wrap-up-match')?.addEventListener('click',wrapUpMatch);
+  $('#wrap-up-auto-standings')?.addEventListener('change',(e)=>{ e.target.dataset.userSet='1'; });
+  syncWrapUpStandingsDefault();
   $('#scorebug-toggle')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
   $('#toggle-scorebug')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
 
@@ -5710,6 +5800,7 @@ function wireDirector(){
       period:'PRE', stoppageTime:0, addedTime:0,
       redCards:{home:0,away:0},
       eventLog:[],
+      lastAppliedStandingsMatchId:'',
       penalties:freshPenalties(),
       stats:{possession:{home:50,away:50},shots:{home:0,away:0},shotsOnTarget:{home:0,away:0},corners:{home:0,away:0},fouls:{home:0,away:0},offsides:{home:0,away:0},yellowCards:{home:0,away:0},redCards:{home:0,away:0},saves:{home:0,away:0}},
       analytics: PC.defaultAnalytics(),
@@ -5717,6 +5808,8 @@ function wireDirector(){
       activeOverlayTriggers:{goal:null,card:null,substitution:null,lowerThird:null,var:null,offside:null,replay:null,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null,matchday:null,referee:null,fixtures:null,form:null,standings:null,lineup:false,lineupShowcase:false,stats:false,...spotlightNullMap(),scoreboard:state.activeOverlayTriggers?.scoreboard!==false,channelBug:state.activeOverlayTriggers?.channelBug!==false,addedTimeBoard:false},
       activeOverlays:{scoreboard:state.activeOverlayTriggers?.scoreboard!==false,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:!!state.ticker?.visible,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null},
     });
+    try{ localStorage.removeItem(LAST_APPLIED_STANDINGS_KEY); }catch{}
+    const stStatus=$('#standings-apply-status'); if(stStatus) stStatus.textContent='New match reset — standings apply guard cleared.';
     toast('New match reset complete. Theme, logos, ticker, presets and standings kept.');
   });
 
@@ -5738,7 +5831,7 @@ function wireDirector(){
     rows.push({team:'New Club',p:'0',gd:'0',pts:'0'});
     commitStandings(rows);
   });
-  $('#standings-apply-result')?.addEventListener('click',applyResultToStandings);
+  $('#standings-apply-result')?.addEventListener('click',()=>applyResultToStandings({source:'manual'}));
   $('#standings-editor')?.addEventListener('click',(e)=>{
     const b=e.target.closest?.('[data-standings-remove]'); if(!b) return;
     const rows=standingsRows(); rows.splice(Number(b.dataset.standingsRemove),1); commitStandings(rows);
@@ -5754,6 +5847,7 @@ function wireDirector(){
   $('#event-log-clear-btn')?.addEventListener('click',clearEventLog);
   $('#btn-export-json')?.addEventListener('click',exportMatchJson);
   $('#btn-import-json')?.addEventListener('click',()=>$('#import-json-file')?.click());
+  wireTournamentSwitcher();
   wireTeamPresets();
   wireFixtures();
   wireLowerThirdPlaylist();
@@ -6583,26 +6677,284 @@ function safeHexColor(value, fallback='#1e40af'){
 /* ---- Server-synced presets (localStorage mirror + /api/presets) ---- */
 let presetsSyncGeneration = 0;
 let presetsPutChain = Promise.resolve();
+const TOURNAMENTS_KEY = 'pitchcast-tournaments-v1';
+let tournamentsStore = { activeId: 't_default', items: [] };
+
+function normalizeTournamentSnapshot(data){
+  const d = isObj(data) ? data : {};
+  const standingsRows = Array.isArray(d?.standings?.rows) ? d.standings.rows.slice(0, 20).map(r=>({team:String(r?.team||''),p:String(r?.p??''),gd:String(r?.gd??''),pts:String(r?.pts??''),...(r&&r.w!==undefined?{w:String(r.w)}:{}),...(r&&r.d!==undefined?{d:String(r.d)}:{}),...(r&&r.l!==undefined?{l:String(r.l)}:{}),...(r&&r.gf!==undefined?{gf:String(r.gf)}:{}),...(r&&r.ga!==undefined?{ga:String(r.ga)}:{})})) : [];
+  const teamPresetsList = Array.isArray(d.teamPresets) ? d.teamPresets.filter(x=>x&&typeof x==='object'&&x.name) : [];
+  const queue = Array.isArray(d.matchQueue) ? d.matchQueue.filter(x=>x&&typeof x==='object'&&(x.home||x.away)).map(normalizeFixtureRecord) : [];
+  const lowerThirdsList = Array.isArray(d.lowerThirds) ? d.lowerThirds.filter(x=>x&&typeof x==='object'&&(x.title||x.sub)) : [];
+  const sponsors = isObj(d.sponsors) ? {
+    enabled: !!d.sponsors.enabled,
+    position: d.sponsors.position === 'ticker' ? 'ticker' : 'scorebug',
+    intervalSec: Math.max(10, Math.min(120, Math.round(Number(d.sponsors.intervalSec)||30))),
+    items: Array.isArray(d.sponsors.items) ? d.sponsors.items.slice(0,12).map((it,i)=>{ const o=isObj(it)?it:{}; const src=String(o.src||o.url||'').trim(); if(!src) return null; return {id:String(o.id||`sp_${i+1}`), name:String(o.name||'').trim().slice(0,40), src}; }).filter(Boolean) : [],
+  } : { enabled:false, position:'scorebug', intervalSec:30, items:[] };
+  const ticker = { customText: String(d?.ticker?.customText || '').slice(0,160) };
+  const skin = isObj(d.skin) ? { ...d.skin } : {};
+  return {
+    standings: { rows: standingsRows },
+    lastAppliedStandingsMatchId: d.lastAppliedStandingsMatchId == null ? null : String(d.lastAppliedStandingsMatchId),
+    matchQueue: queue,
+    teamPresets: teamPresetsList,
+    lowerThirds: lowerThirdsList,
+    sponsors,
+    ticker,
+    activeTheme: String(d.activeTheme || 'pl'),
+    skin,
+  };
+}
+function captureTournamentSnapshot(){
+  const local = collectLocalPresets();
+  const standingsRows = Array.isArray(state?.standings?.rows) ? state.standings.rows : [];
+  return normalizeTournamentSnapshot({
+    standings: { rows: standingsRows },
+    lastAppliedStandingsMatchId: state?.lastAppliedStandingsMatchId ?? null,
+    matchQueue: local.matchQueue || local.fixtures || [],
+    teamPresets: local.teamPresets || [],
+    lowerThirds: local.lowerThirds || [],
+    sponsors: local.sponsors || state?.sponsors || { enabled:false, position:'scorebug', intervalSec:30, items:[] },
+    ticker: { customText: state?.ticker?.customText || '' },
+    activeTheme: state?.activeTheme || 'pl',
+    skin: state?.skin || {},
+  });
+}
+function defaultTournamentSnapshot(){
+  return normalizeTournamentSnapshot({
+    standings:{rows:[]}, lastAppliedStandingsMatchId:null, matchQueue:[], teamPresets:[], lowerThirds:[],
+    sponsors:{enabled:false,position:'scorebug',intervalSec:30,items:[]}, ticker:{customText:''}, activeTheme:'pl', skin:{}
+  });
+}
+function normalizeTournamentsStore(raw){
+  const src = isObj(raw) ? raw : {};
+  let items = Array.isArray(src.items) ? src.items.map((t,i)=>{
+    if(!isObj(t)) return null;
+    return {
+      id: String(t.id || `t_${Date.now().toString(36)}_${i}`),
+      name: String(t.name || `Tournament ${i+1}`).trim().slice(0, 60) || `Tournament ${i+1}`,
+      updatedAt: String(t.updatedAt || new Date().toISOString()),
+      data: normalizeTournamentSnapshot(t.data),
+    };
+  }).filter(Boolean) : [];
+  if(!items.length){
+    items = [{ id:'t_default', name:'Default Tournament', updatedAt:new Date().toISOString(), data:captureTournamentSnapshot() }];
+  }
+  let activeId = String(src.activeId || items[0].id);
+  if(!items.some(t=>t.id===activeId)) activeId = items[0].id;
+  return { activeId, items };
+}
+function loadTournamentsStore(){
+  try{
+    const raw = localStorage.getItem(TOURNAMENTS_KEY);
+    if(raw){
+      tournamentsStore = normalizeTournamentsStore(JSON.parse(raw));
+      return tournamentsStore;
+    }
+  }catch{}
+  // First run migration: create Default Tournament from current live/local state.
+  tournamentsStore = normalizeTournamentsStore({ activeId:'t_default', items:[{ id:'t_default', name:'Default Tournament', updatedAt:new Date().toISOString(), data:captureTournamentSnapshot() }] });
+  saveTournamentsStore();
+  return tournamentsStore;
+}
+function saveTournamentsStore(){
+  try{ localStorage.setItem(TOURNAMENTS_KEY, JSON.stringify(tournamentsStore)); }catch{}
+}
+function activeTournament(){
+  return tournamentsStore.items.find(t=>t.id===tournamentsStore.activeId) || tournamentsStore.items[0] || null;
+}
+function syncActiveTournamentSnapshot(extraPatch){
+  loadTournamentsStore();
+  const t = activeTournament();
+  if(!t) return;
+  t.data = normalizeTournamentSnapshot({ ...captureTournamentSnapshot(), ...(isObj(extraPatch)?extraPatch:{}) });
+  t.updatedAt = new Date().toISOString();
+  saveTournamentsStore();
+}
+
+async function switchTournament(targetId){
+  loadTournamentsStore();
+  if(tournamentsStore.activeId === targetId) return;
+
+  if(state.clockRunning){
+    if(!confirm('Clock is running. Switch tournament anyway?')){
+      renderTournamentSwitcher();
+      return;
+    }
+  }
+
+  // 1. Save the current tournament's live state into its snapshot.
+  syncActiveTournamentSnapshot();
+
+  // 2. Switch the pointer.
+  tournamentsStore.activeId = targetId;
+  saveTournamentsStore();
+
+  // 3. Load the target tournament into the live view.
+  applyTournamentToView(activeTournament());
+}
+
+function applyTournamentToView(t){
+  if(!t) return;
+  const d = t.data;
+
+  // Mirror the snapshot into the per-subsystem localStorage keys.
+  try{ localStorage.setItem(TEAM_PRESET_KEY, JSON.stringify(d.teamPresets)); }catch{}
+  try{
+    const json = JSON.stringify(d.matchQueue);
+    localStorage.setItem(FIXTURE_KEY, json);
+    localStorage.setItem(MATCH_QUEUE_KEY, json);
+  }catch{}
+  try{ localStorage.setItem(LOWER_THIRD_KEY, JSON.stringify(d.lowerThirds)); }catch{}
+  try{ localStorage.setItem(SPONSORS_KEY, JSON.stringify(d.sponsors)); }catch{}
+
+  // Update live state with the snapshot + reset match-in-progress fields so
+  // nothing from a previous match leaks into the new tournament's broadcast.
+  const patch = {
+    standings: d.standings,
+    lastAppliedStandingsMatchId: d.lastAppliedStandingsMatchId,
+    sponsors: d.sponsors,
+    activeTheme: d.activeTheme,
+    skin: d.skin,
+    ticker: { ...(state.ticker||{}), customText: d.ticker.customText },
+    // Reset match state (full clock reset so nothing leaks between matches)
+    scores: { home: 0, away: 0 },
+    clockSeconds: 0,
+    clockSec: 0,
+    clockBaseSec: 0,
+    clockBaseSeconds: 0,
+    clockStartedAt: null,
+    clockRunning: false,
+    stoppageTime: 0,
+    period: 'PRE',
+    eventLog: [],
+    activeOverlays: { scoreboard: true },
+    activeOverlayTriggers: {},
+  };
+
+  // Push to server and other clients (OBS, Matchday Queue, Team Presets, Standings).
+  sync.update(patch);
+  syncPresetsToServer();
+
+  // Refresh in-memory mirrors from the updated localStorage.
+  loadTeamPresets();
+  loadFixtures();
+  loadLowerThirdItems();
+
+  // Re-render the Director Deck UI.
+  renderDirector();
+  renderTournamentSwitcher();
+  renderTeamPresetList();
+  renderFixtureList();
+  renderLowerThirdPlaylist();
+  renderSponsorsUI();
+
+  toast(`Switched to: ${t.name}`);
+}
+
+function wireTournamentSwitcher(){
+  renderTournamentSwitcher();
+  $('#tournament-select')?.addEventListener('change', e => {
+    switchTournament(e.target.value);
+  });
+  $('#tournament-new-btn')?.addEventListener('click', () => {
+    const name = prompt('Enter new tournament name:');
+    if(!name || !name.trim()) return;
+    loadTournamentsStore();
+    const id = `t_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,5)}`;
+    tournamentsStore.items.push({
+      id,
+      name: name.trim().slice(0, 60),
+      updatedAt: new Date().toISOString(),
+      data: defaultTournamentSnapshot()
+    });
+    saveTournamentsStore();
+    switchTournament(id);
+  });
+  $('#tournament-manage-btn')?.addEventListener('click', () => {
+    loadTournamentsStore();
+    const t = activeTournament();
+    if(!t) return;
+    openTournamentManageModal(t);
+  });
+}
+
+function openTournamentManageModal(t){
+  document.querySelector('.tournament-manage-backdrop')?.remove();
+  const overlay=document.createElement('div');
+  overlay.className='modal-backdrop tournament-manage-backdrop';
+  overlay.innerHTML=`<div class="modal" style="max-width:420px;width:min(420px,92vw)">
+    <div class="modal-head"><h2>🏆 Manage tournament</h2><button class="btn icon" id="tm-close">×</button></div>
+    <div class="tiny muted" style="margin-bottom:12px">${esc(t.name)} · updated ${esc(String(t.updatedAt||'').slice(0,10))}</div>
+    <div class="row">
+      <input id="tm-name-input" value="${esc(t.name)}" placeholder="Tournament name" maxlength="60">
+      <button class="btn primary" id="tm-rename">Rename</button>
+    </div>
+    <div class="row" style="margin-top:12px;justify-content:space-between">
+      <span class="tiny muted">${tournamentsStore.items.length<=1?'Last tournament — cannot delete':'Deleting also removes its saved data.'}</span>
+      <button class="btn bad" id="tm-delete" ${tournamentsStore.items.length<=1?'disabled':''}>🗑 Delete</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  const close=()=>overlay.remove();
+  $('#tm-close',overlay).onclick=close;
+  overlay.onclick=(e)=>{ if(e.target===overlay) close(); };
+  $('#tm-rename',overlay).onclick=()=>{
+    const nameEl=$('#tm-name-input',overlay);
+    const name=String(nameEl?.value||'').trim().slice(0,60);
+    if(!name){ toast('Enter a tournament name first.'); nameEl?.focus(); return; }
+    t.name=name;
+    t.updatedAt=new Date().toISOString();
+    saveTournamentsStore();
+    renderTournamentSwitcher();
+    syncPresetsToServer();
+    toast(`Tournament renamed to: ${name}`);
+    close();
+  };
+  $('#tm-delete',overlay).onclick=()=>{
+    if(tournamentsStore.items.length<=1){ toast('Cannot delete the last remaining tournament.'); return; }
+    if(!confirm(`Delete tournament "${t.name}" and all its data? This cannot be undone.`)) return;
+    const idx=tournamentsStore.items.findIndex(x=>x.id===t.id);
+    if(idx>=0) tournamentsStore.items.splice(idx,1);
+    tournamentsStore.activeId=tournamentsStore.items[0].id;
+    saveTournamentsStore();
+    close();
+    applyTournamentToView(activeTournament());
+    toast('Tournament deleted');
+  };
+}
+
+function renderTournamentSwitcher(){
+  const sel = $('#tournament-select'); if(!sel) return;
+  loadTournamentsStore();
+  const cur = String(tournamentsStore.activeId || '');
+  sel.innerHTML = tournamentsStore.items.map(t=>`<option value="${esc(t.id)}"${t.id===cur?' selected':''}>${esc(t.name)}</option>`).join('');
+}
 function isEmptyServerPresets(presets){
   return Array.isArray(presets?.teamPresets) && presets.teamPresets.length===0
     && Array.isArray(presets?.fixtures) && presets.fixtures.length===0
     && Array.isArray(presets?.lowerThirds) && presets.lowerThirds.length===0
     && presets?.hotkeys==null
-    && !isObj(presets?.sponsors);
+    && !isObj(presets?.sponsors)
+    && !isObj(presets?.tournaments);
 }
 function collectLocalPresets(){
-  let team=[], fixture=[], lt=[], hk=null, ah=null, sfx=null, sponsors=null;
+  let team=[], fixture=[], lt=[], hk=null, ah=null, sfx=null, sponsors=null, matchQueue=[];
   try{ const p=JSON.parse(localStorage.getItem(TEAM_PRESET_KEY)||'[]'); team=Array.isArray(p)?p.filter(x=>x&&typeof x==='object'&&x.name):[]; }catch{}
-  try{ const p=JSON.parse(localStorage.getItem(FIXTURE_KEY)||'[]'); fixture=Array.isArray(p)?p.filter(x=>x&&typeof x==='object'&&x.home&&x.away):[]; }catch{}
+  try{ const p=JSON.parse(localStorage.getItem(FIXTURE_KEY)||'[]'); fixture=Array.isArray(p)?p.filter(x=>x&&typeof x==='object'&&(x.home||x.away)):[]; }catch{}
   try{ const p=JSON.parse(localStorage.getItem(LOWER_THIRD_KEY)||'[]'); lt=Array.isArray(p)?p.filter(x=>x&&typeof x==='object'&&(x.title||x.sub)):[]; }catch{}
   try{ const raw=localStorage.getItem(HOTKEY_PREFS_KEY); if(raw){ const p=JSON.parse(raw); if(isObj(p)) hk=p; } }catch{}
   try{ const raw=localStorage.getItem(EVENT_AUTOHIDE_KEY); if(raw){ const p=JSON.parse(raw); if(isObj(p)) ah=p; } }catch{}
   try{ const raw=localStorage.getItem('pitchcast-sfx-prefs-v1'); if(raw){ const p=JSON.parse(raw); if(isObj(p)) sfx={ enabled: p.enabled===true, volume: Math.max(0, Math.min(1, Number.isFinite(Number(p.volume)) ? Number(p.volume) : 0.5)) }; } }catch{}
   try{ const raw=localStorage.getItem(SPONSORS_KEY); if(raw){ const p=JSON.parse(raw); if(isObj(p)) sponsors=p; } }catch{}
-  return { teamPresets:team, fixtures:fixture, lowerThirds:lt, hotkeys:hk, autoHideDurations:ah, sfx, sponsors };
+  matchQueue = fixture;
+  return { teamPresets:team, fixtures:fixture, matchQueue, lowerThirds:lt, hotkeys:hk, autoHideDurations:ah, sfx, sponsors, tournaments: tournamentsStore };
 }
 function syncPresetsToServer(patch){
   const payload={ ...collectLocalPresets(), ...(isObj(patch)?patch:{}) };
+  // Always mirror the current tournament workspace list.
+  try{ loadTournamentsStore(); payload.tournaments = tournamentsStore; }catch{}
   presetsSyncGeneration++;
   // Queue writes so a slower earlier request cannot overwrite a newer snapshot.
   presetsPutChain = presetsPutChain.then(()=>fetch('/api/presets', {
@@ -6631,8 +6983,9 @@ async function hydratePresetsFromServer(){
       teamPresets=presets.teamPresets.filter(x=>x&&typeof x==='object'&&x.name);
       try{ localStorage.setItem(TEAM_PRESET_KEY, JSON.stringify(teamPresets)); }catch{}
     }
-    if(Array.isArray(presets.fixtures)){
-      fixtures=presets.fixtures.filter(x=>x&&typeof x==='object'&&x.home&&x.away);
+    const serverQueue = Array.isArray(presets.matchQueue) ? presets.matchQueue : (Array.isArray(presets.fixtures) ? presets.fixtures : null);
+    if(Array.isArray(serverQueue)){
+      fixtures=serverQueue.filter(x=>x&&typeof x==='object'&&(x.home||x.away)).map(normalizeFixtureRecord);
       try{ localStorage.setItem(FIXTURE_KEY, JSON.stringify(fixtures)); }catch{}
     }
     if(Array.isArray(presets.lowerThirds)){
@@ -6671,6 +7024,11 @@ async function hydratePresetsFromServer(){
       try{ localStorage.setItem(SPONSORS_KEY, JSON.stringify(sponsors)); }catch{}
       sync.update({ sponsors });
       renderSponsorsUI();
+    }
+    if(isObj(presets.tournaments)){
+      tournamentsStore = normalizeTournamentsStore(presets.tournaments);
+      saveTournamentsStore();
+      renderTournamentSwitcher();
     }
     renderTeamPresetList();
     renderFixtureList();
@@ -6796,7 +7154,12 @@ function loadTeamPresets(){
 }
 function persistTeamPresets(list){
   teamPresets=Array.isArray(list)?list:[];
-  try{ localStorage.setItem(TEAM_PRESET_KEY, JSON.stringify(teamPresets)); syncPresetsToServer({teamPresets}); return true; }
+  try{
+    localStorage.setItem(TEAM_PRESET_KEY, JSON.stringify(teamPresets));
+    syncActiveTournamentSnapshot({ teamPresets });
+    syncPresetsToServer({teamPresets});
+    return true;
+  }
   catch{ toast('Could not save team presets — browser storage is full or blocked.'); return false; }
 }
 function captureTeamPreset(name, side){
@@ -6918,20 +7281,43 @@ function wireTeamPresets(){
   });
 }
 
-/* ---- Match Queue / Fixtures drawer (localStorage) ---- */
+/* ---- Matchday Queue (localStorage + /api/presets mirror) ---- */
 const FIXTURE_KEY = 'pitchcast-fixtures-v1';
+const MATCH_QUEUE_KEY = 'pitchcast-matchQueue-v1';
 let fixtures = [];
+function normalizeFixtureRecord(f){
+  const o = isObj(f) ? f : {};
+  const home = isObj(o.home) ? o.home : {};
+  const away = isObj(o.away) ? o.away : {};
+  const label = String(o.label || `${home.name||'Home'} vs ${away.name||'Away'}`).trim() || 'Fixture';
+  return {
+    id: String(o.id || ('fx_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7))),
+    label,
+    kickoff: String(o.kickoff || o.kickoffTime || '').trim().slice(0, 40),
+    venue: String(o.venue || o.matchVenue || home.venue || '').trim().slice(0, 80),
+    referee: String(o.referee || o.matchReferee || '').trim().slice(0, 80),
+    savedAt: String(o.savedAt || new Date().toISOString()),
+    home, away,
+  };
+}
 function loadFixtures(){
   try{
-    const raw=localStorage.getItem(FIXTURE_KEY);
+    const raw=localStorage.getItem(MATCH_QUEUE_KEY) || localStorage.getItem(FIXTURE_KEY);
     const parsed=raw?JSON.parse(raw):[];
-    fixtures=Array.isArray(parsed)?parsed.filter(f=>f&&typeof f==='object'&&f.home&&f.away):[];
+    fixtures=Array.isArray(parsed)?parsed.filter(f=>f&&typeof f==='object'&&(f.home||f.away)).map(normalizeFixtureRecord):[];
   }catch{ fixtures=[]; }
   return fixtures;
 }
 function persistFixtures(list){
-  fixtures=Array.isArray(list)?list:[];
-  try{ localStorage.setItem(FIXTURE_KEY, JSON.stringify(fixtures)); syncPresetsToServer({fixtures}); return true; }
+  fixtures=Array.isArray(list)?list.map(normalizeFixtureRecord):[];
+  try{
+    const json = JSON.stringify(fixtures);
+    localStorage.setItem(FIXTURE_KEY, json);
+    localStorage.setItem(MATCH_QUEUE_KEY, json);
+    syncActiveTournamentSnapshot({ matchQueue: fixtures });
+    syncPresetsToServer({fixtures, matchQueue: fixtures});
+    return true;
+  }
   catch{ toast('Could not save fixtures — browser storage is full or blocked.'); return false; }
 }
 function captureFixtureTeam(side){
@@ -6976,43 +7362,84 @@ function fixtureTeamMaps(side, t){
     [s]:{...base[s], name, abbr:short, logoUrl:logo, primaryColor:primary, secondaryColor:secondary, manager, formation},
   };
 }
-function loadFixture(id){
-  const f=fixtures.find(x=>x.id===id);
-  if(!f) return;
-  if(!confirm(`Load fixture "${f.label}"?\n\nThis switches both teams and resets score to 0-0, clock to 00:00, and clears the event log.`)) return;
+function applyFixtureToState(f, {confirmLoad=true}={}){
+  const fx = normalizeFixtureRecord(f);
+  if(!fx.home && !fx.away) return false;
+  if(confirmLoad && !confirm(`Load fixture "${fx.label}"?\n\nThis switches teams and resets score/clock/cards/overlays for the next match. Skin, sponsors, ticker, and SFX stay the same.`)) return false;
   const patch={};
   ['home','away'].forEach(side=>{
-    const part=fixtureTeamMaps(side, side==='home'?f.home:f.away);
+    const part=fixtureTeamMaps(side, side==='home'?fx.home:fx.away);
     Object.entries(part).forEach(([k,v])=>{
       if(k==='home'||k==='away') patch[k]=v;
       else patch[k]={...(patch[k]||{}), ...v};
     });
   });
+  // Reset match state safely; keep theme/sponsors/ticker/sfx/brand settings untouched.
+  const keepScoreboard = state.activeOverlayTriggers?.scoreboard !== false;
+  const keepChannelBug = state.activeOverlayTriggers?.channelBug !== false;
+  const keepTicker = !!(state.ticker?.visible);
   Object.assign(patch, {
     scores:{home:0,away:0},
     clockSeconds:0, clockSec:0, clockBaseSec:0, clockBaseSeconds:0, clockStartedAt:null, clockRunning:false,
     period:'PRE', stoppageTime:0, addedTime:0,
+    redCards:{home:0,away:0},
+    stats:{possession:{home:50,away:50},shots:{home:0,away:0},shotsOnTarget:{home:0,away:0},corners:{home:0,away:0},fouls:{home:0,away:0},offsides:{home:0,away:0},yellowCards:{home:0,away:0},redCards:{home:0,away:0},saves:{home:0,away:0}},
+    penalties:freshPenalties(),
     eventLog:[],
     activeOverlay:null,
-    activeOverlayTriggers:{...(state.activeOverlayTriggers||{}), goal:null, card:null, substitution:null, lowerThird:null, var:null, offside:null, replay:null, penalties:null},
+    activeOverlayTriggers:{...(state.activeOverlayTriggers||{}), goal:null, card:null, substitution:null, lowerThird:null, var:null, offside:null, replay:null, liveWipe:null, highlightWipe:null, gridGraphic:null, penalties:null, matchday:null, referee:null, fixtures:null, form:null, standings:null, lineup:false, lineupShowcase:false, stats:false, ...spotlightNullMap(), scoreboard:keepScoreboard, channelBug:keepChannelBug, addedTimeBoard:false},
+    activeOverlays:{scoreboard:keepScoreboard,lineup:null,stats:false,lowerThird:null,var:null,eventBanner:null,ticker:keepTicker,liveWipe:null,highlightWipe:null,gridGraphic:null,penalties:null},
   });
+  // Optional match meta (venue/referee) carried by fixture queue.
+  if(fx.venue || fx.referee){
+    patch.activeOverlayTriggers = {
+      ...(patch.activeOverlayTriggers||{}),
+      matchInfo: { ...(state.activeOverlayTriggers?.matchInfo||{}), venue: fx.venue || state.activeOverlayTriggers?.matchInfo?.venue || '', referee: fx.referee || state.activeOverlayTriggers?.matchInfo?.referee || '' }
+    };
+  }
+  // Keep kickoff label in state.meta if present (non-breaking extra field).
+  if(fx.kickoff){
+    patch.meta = { ...(isObj(state.meta)?state.meta:{}), kickoff: fx.kickoff, venue: fx.venue || (isObj(state.meta)?state.meta.venue:'') || '' };
+  } else if(fx.venue){
+    patch.meta = { ...(isObj(state.meta)?state.meta:{}), venue: fx.venue };
+  }
+  clearTimeout(lineupHideTimer); lineupHideTimer=null;
+  clearSpotlightTimersFor();
+  stopLineupShowcase();
   sync.update(patch);
-  toast(`Loaded fixture: ${f.label}`);
+  toast(`Loaded: ${fx.label}`);
+  return true;
+}
+function loadFixture(id, opts){
+  const f=fixtures.find(x=>x.id===id);
+  if(!f) return false;
+  return applyFixtureToState(f, {confirmLoad:false, ...(opts||{})});
+}
+function loadNextFixture(){
+  if(!fixtures.length){ toast('No fixtures in Matchday Queue.'); return; }
+  const next = fixtures[0];
+  if(applyFixtureToState(next, {confirmLoad:false})){
+    persistFixtures(fixtures.slice(1));
+    renderFixtureList();
+  }
 }
 function renderFixtureList(){
-  const count=$('#fixture-count'); if(count) count.textContent=`· ${fixtures.length} saved`;
+  const count=$('#fixture-count'); if(count) count.textContent=`· ${fixtures.length} queued`;
   const box=$('#fixture-list'); if(!box) return;
   if(!fixtures.length){
-    box.innerHTML='<div class="tiny muted">No queued fixtures yet — save the current match above.</div>';
+    box.innerHTML='<div class="tiny muted">No queued fixtures yet — queue the current match above.</div>';
     return;
   }
-  box.innerHTML=fixtures.map(f=>{
+  box.innerHTML=fixtures.map((f,i)=>{
     const h=f.home||{}, a=f.away||{};
+    const meta = [f.kickoff, f.venue].filter(Boolean).map(esc).join(' · ');
     return `<div class="team-preset-row">
       <span class="team-preset-swatch" style="background:linear-gradient(135deg,${safeHexColor(h.primaryColor)} 50%,${safeHexColor(a.primaryColor)} 50%)"></span>
-      <div class="team-preset-info"><strong>${esc(f.label)}</strong><small>${esc(h.shortName||h.name||'Home')} vs ${esc(a.shortName||a.name||'Away')} · ${esc(h.formation||'4-3-3')} / ${esc(a.formation||'4-3-3')} · ${(h.xi||[]).length} / ${(a.xi||[]).length} XI</small></div>
+      <div class="team-preset-info"><strong>${esc(f.label)}</strong><small>${esc(h.shortName||h.name||'Home')} vs ${esc(a.shortName||a.name||'Away')}${meta ? ` · ${meta}` : ''}</small></div>
+      <button type="button" class="btn sm" data-fixture-up="${esc(f.id)}" title="Move up"${i===0?' disabled':''}>↑</button>
+      <button type="button" class="btn sm" data-fixture-down="${esc(f.id)}" title="Move down"${i===fixtures.length-1?' disabled':''}>↓</button>
       <button type="button" class="btn sm primary" data-fixture-load="${esc(f.id)}">Load</button>
-      <button type="button" class="btn sm bad" data-fixture-del="${esc(f.id)}" title="Delete fixture">🗑</button>
+      <button type="button" class="btn sm bad" data-fixture-del="${esc(f.id)}" title="Remove fixture">🗑</button>
     </div>`;
   }).join('');
 }
@@ -7021,10 +7448,14 @@ function wireFixtures(){
   renderFixtureList();
   $('#fixture-save')?.addEventListener('click',()=>{
     const input=$('#fixture-new-name');
+    const timeInput=$('#fixture-new-time');
     const homeName=getTeam('home')?.name||state.teamNames?.home||'Home';
     const awayName=getTeam('away')?.name||state.teamNames?.away||'Away';
     const label=String(input?.value||'').trim() || `${homeName} vs ${awayName}`;
-    const fixture={ id:'fx_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7), label, savedAt:new Date().toISOString(), home:captureFixtureTeam('home'), away:captureFixtureTeam('away') };
+    const kickoff=String(timeInput?.value||'').trim().slice(0,40);
+    const venue=String(state.activeOverlayTriggers?.matchInfo?.venue || state.meta?.venue || $('#match-venue')?.value || '').trim().slice(0,80);
+    const referee=String(state.activeOverlayTriggers?.matchInfo?.referee || state.meta?.referee || $('#match-referee')?.value || '').trim().slice(0,80);
+    const fixture=normalizeFixtureRecord({ id:'fx_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7), label, kickoff, venue, referee, savedAt:new Date().toISOString(), home:captureFixtureTeam('home'), away:captureFixtureTeam('away') });
     const idx=fixtures.findIndex(f=>f.label.toLowerCase()===label.toLowerCase());
     if(idx>=0){
       if(!confirm(`Overwrite queued fixture "${fixtures[idx].label}"?`)) return;
@@ -7033,12 +7464,26 @@ function wireFixtures(){
     } else fixtures.push(fixture);
     if(persistFixtures(fixtures)){
       if(input) input.value='';
+      if(timeInput) timeInput.value='';
       renderFixtureList();
-      const status=$('#fixture-status'); if(status) status.textContent=`Saved "${label}"`;
-      toast(`Queued fixture: ${label}`);
+      const status=$('#fixture-status'); if(status) status.textContent=`Queued "${label}"`;
+      toast(`Queued: ${label}`);
     }
   });
+  $('#fixture-load-next')?.addEventListener('click', loadNextFixture);
   $('#fixture-list')?.addEventListener('click',e=>{
+    const up=e.target?.closest?.('[data-fixture-up]');
+    if(up){
+      const i=fixtures.findIndex(x=>x.id===up.dataset.fixtureUp);
+      if(i>0){ [fixtures[i-1],fixtures[i]]=[fixtures[i],fixtures[i-1]]; persistFixtures(fixtures); renderFixtureList(); }
+      return;
+    }
+    const down=e.target?.closest?.('[data-fixture-down]');
+    if(down){
+      const i=fixtures.findIndex(x=>x.id===down.dataset.fixtureDown);
+      if(i>=0 && i<fixtures.length-1){ [fixtures[i+1],fixtures[i]]=[fixtures[i],fixtures[i+1]]; persistFixtures(fixtures); renderFixtureList(); }
+      return;
+    }
     const load=e.target?.closest?.('[data-fixture-load]');
     if(load){ loadFixture(load.dataset.fixtureLoad); return; }
     const del=e.target?.closest?.('[data-fixture-del]');
@@ -7065,7 +7510,12 @@ function loadLowerThirdItems(){
 }
 function persistLowerThirdItems(list){
   lowerThirdItems=Array.isArray(list)?list:[];
-  try{ localStorage.setItem(LOWER_THIRD_KEY, JSON.stringify(lowerThirdItems)); syncPresetsToServer({lowerThirds:lowerThirdItems}); return true; }
+  try{
+    localStorage.setItem(LOWER_THIRD_KEY, JSON.stringify(lowerThirdItems));
+    syncActiveTournamentSnapshot({ lowerThirds: lowerThirdItems });
+    syncPresetsToServer({lowerThirds:lowerThirdItems});
+    return true;
+  }
   catch{ toast('Could not save lower thirds — browser storage is full or blocked.'); return false; }
 }
 function renderLowerThirdPlaylist(){
@@ -7240,6 +7690,7 @@ function commitSponsors(patch){
   }).filter(Boolean) : [];
   saveSponsorsLocal(next);
   sync.update({ sponsors: next });
+  syncActiveTournamentSnapshot({ sponsors: next });
   syncPresetsToServer({ sponsors: next });
   renderSponsorsUI();
 }
@@ -7517,7 +7968,16 @@ function wrapUpMatch(){
   const names=reportTeamNames();
   const hs=Math.max(0,Math.floor(Number(state.scores?.home)||0));
   const as=Math.max(0,Math.floor(Number(state.scores?.away)||0));
-  if(!confirm(`Wrap up ${names.home} ${hs} - ${as} ${names.away}?\n\nThis stops the clock, sets the period to FT, applies the result to the standings, and opens the Full-Time Match Report.`)) return;
+  const autoStandings = $('#wrap-up-auto-standings')?.checked !== false;
+  const hRow = findStandingsRow(standingsRows(), names.home, abbrev('home'));
+  const aRow = findStandingsRow(standingsRows(), names.away, abbrev('away'));
+  const missingNote = autoStandings && (!hRow || !aRow)
+    ? `\n\nMissing team(s) will be added to standings automatically: ${[!hRow?names.home:null,!aRow?names.away:null].filter(Boolean).join(', ')}.`
+    : '';
+  const standingsNote = autoStandings
+    ? `\n\nStandings will be updated automatically (P/GF/GA/GD/W/D/L/Pts + auto-sort).${missingNote}`
+    : '\n\nStandings will NOT be updated automatically.';
+  if(!confirm(`Wrap up ${names.home} ${hs} - ${as} ${names.away}?\n\nThis stops the clock, sets the period to FT${autoStandings ? ', applies the result to the standings' : ''}, and opens the Full-Time Match Report.${standingsNote}`)) return;
   const elapsed=state.clockRunning && state.clockStartedAt ? Math.max(0,Math.floor((Date.now()-Number(state.clockStartedAt))/1000)) : 0;
   const frozen=Math.max(0,(Number(state.clockBaseSec ?? state.clockBaseSeconds)||0)+elapsed || Number(state.clockSec ?? state.clockSeconds)||0);
   sync.update({
@@ -7529,7 +7989,15 @@ function wrapUpMatch(){
     clockSeconds:frozen,
     period:'FT',
   });
-  applyResultToStandings();
+  if(autoStandings){
+    const res = applyResultToStandings({source:'wrap-up'});
+    if(res && res.applied===false && res.reason==='duplicate'){
+      // Keep wrap-up flow moving (report still opens), but the guard toast/status already explained it.
+    }
+  } else {
+    const status=$('#standings-apply-status');
+    if(status) status.textContent='Wrap up complete. Standings were not changed (auto-update was off).';
+  }
   openMatchReportModal();
 }
 function openMatchReportModal(){

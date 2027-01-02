@@ -364,10 +364,17 @@ function gfxScorebug() {
   const away = getTeam('away');
   const homeRed = Array.from({ length: Math.min(redH, 5) }, () => '<i class="sb-red-dot"></i>').join('');
   const awayRed = Array.from({ length: Math.min(redA, 5) }, () => '<i class="sb-red-dot"></i>').join('');
-  const aggPill = agg.enabled ? `<div class="sb-agg-pill">AGG ${aggH} - ${aggA}</div>` : '';
   const clockSec = getLiveClockSec();
   const period = String(state.period || '').toUpperCase();
   const periodLabel = ({ PRE:'PRE','1ST':'1H','2ND':'2H',HT:'HT',FT:'FT',ET:'ET',ET1:'ET1',ET2:'ET2',PEN:'PENS',PENS:'PENS' })[period] || period || '1H';
+  const aggPhase = (period === 'ET' || period === 'ET1' || period === 'ET2')
+    ? '<span class="sb-agg-phase">ET</span>'
+    : (period === 'PEN' || period === 'PENS')
+      ? '<span class="sb-agg-phase">PEN</span>'
+      : '';
+  const aggBar = agg.enabled
+    ? `<div class="sb-agg-bar"><span class="sb-agg-label">AGG</span> <span class="sb-agg-score">${aggH} - ${aggA}</span>${aggPhase}</div>`
+    : '';
   const inAddedPhase = !!state.clockRunning && ((period === '1ST' && clockSec >= 45 * 60) || (period === '2ND' && clockSec >= 90 * 60));
   if (state.activeOverlayTriggers?.scoreboard === false) return '';
   return `<div class="gfx scorebug${goalFlash ? ' is-goal-flash' : ''}${cardFlash ? ' is-card-flash' : ''}" data-scorebug="main"${flashSide ? ` data-flash-side="${flashSide}"` : ''}${cardFlash ? ` data-card-tone="${cardTrig.type === 'red' ? 'red' : 'yellow'}"` : ''}>
@@ -385,7 +392,6 @@ function gfxScorebug() {
       ${badge('away', 'sb-badge')}
       <div class="sb-info">
         <div class="sb-code">${esc(away.code)}</div>
-        ${aggPill}
       </div>
       <div class="sb-kit"><i style="background:${esc(away.primary)}"></i><i style="background:${esc(away.secondary)}"></i></div>
     </div>
@@ -397,6 +403,7 @@ function gfxScorebug() {
       <span class="sb-added-board-label">ADDED TIME</span>
       <span class="sb-added-board-value">+${esc(added || 0)}'</span>
     </div>
+    ${aggBar}
   </div>`;
 }
 function overlayExiting(key){
@@ -884,6 +891,38 @@ function gfxMatchdayIntro(lt = {}) {
   </div>`;
 }
 
+function gfxStartingSoon(ss = {}) {
+  const home = getTeam('home');
+  const away = getTeam('away');
+  const sponsors = state.sponsors || {};
+  const sponsorItem = (sponsors.enabled && Array.isArray(sponsors.items) && sponsors.items.length) ? sponsors.items[0] : null;
+  const sponsorBadge = sponsorItem && sponsorItem.src
+    ? `<div class="ss-sponsor-badge"><img src="${esc(sponsorItem.src)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'"></div>`
+    : '';
+  const targetTs = Number(ss.targetTs || 0);
+  const now = Date.now();
+  const countdown = targetTs > now ? Math.max(0, Math.ceil((targetTs - now) / 1000)) : 0;
+  const mm = String(Math.floor(countdown / 60)).padStart(2, '0');
+  const ssSec = String(countdown % 60).padStart(2, '0');
+  const label = String(ss.label || 'KICK-OFF IN');
+  const isStartingNow = targetTs > 0 && countdown <= 0;
+  return `<div class="gfx starting-soon-slate${overlayExitClass('startingSoon')}">
+    <div class="ss-top">
+      <div class="ss-comp">${esc(state.eventAssets?.competitionName || 'LIVE MATCH')}</div>
+      <div class="ss-venue">${esc(ss.venue || state.activeOverlayTriggers?.matchInfo?.venue || 'STADIUM')}</div>
+    </div>
+    <div class="ss-teams">
+      <div class="ss-side">${badge('home', 'ss-crest')}<div class="ss-name">${esc(home.name || home.code)}</div></div>
+      <div class="ss-vs">VS</div>
+      <div class="ss-side">${badge('away', 'ss-crest')}<div class="ss-name">${esc(away.name || away.code)}</div></div>
+    </div>
+    <div class="ss-countdown-wrap">
+      <div class="ss-label">${esc(label)}</div>
+      <div class="ss-time" data-target="${targetTs}">${isStartingNow ? 'STARTING NOW' : `${mm}:${ssSec}`}</div>
+    </div>
+    ${sponsorBadge}
+  </div>`;
+}
 function gfxReferee(r = {}) {
   return `<div class="gfx bc-card-slate${overlayExitClass('referee')}">
     <div class="bc-card-head">Match Officials</div>
@@ -949,6 +988,7 @@ function gfxVar(v = {}) {
 }
 function gfxEvent(){
   const t=state.activeOverlayTriggers||{};
+  if(t.startingSoon?.active) return gfxStartingSoon(t.startingSoon);
   if(t.goal) return gfxGoal(t.goal);
   if(t.card) return (t.card.secondYellow||t.card.doubleYellow)?gfxDoubleYellow(t.card):gfxCard(t.card);
   if(t.substitution) return gfxSub(t.substitution);

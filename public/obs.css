@@ -74,6 +74,26 @@ body.is-obs::before,body.is-obs::after{display:none !important}
 .sb-kit{position:absolute;left:14px;right:14px;bottom:0;height:4px;display:flex;gap:4px;margin:0;pointer-events:none}
 .sb-kit i{flex:1;height:100%;border-radius:3px 3px 0 0;display:block;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
 .sb-team.away .sb-kit{justify-content:flex-end}
+/* Aggregate (2-leg) sub-bar docked under scorebug */
+.scorebug{overflow:visible}
+.sb-agg-bar{
+  position:absolute;top:100%;left:0;margin-top:4px;
+  display:inline-flex;align-items:center;gap:8px;padding:4px 12px;
+  font-family:var(--font-display);font-variant-numeric:tabular-nums;
+  font-size:13px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;
+  background:rgba(12,18,30,.96);color:#fff;border:1px solid rgba(255,255,255,.14);
+  border-radius:0 0 8px 8px;white-space:nowrap;z-index:2;
+  box-shadow:0 8px 18px rgba(0,0,0,.28);
+}
+.sb-agg-label{opacity:.78;font-size:10px;letter-spacing:.16em}
+.sb-agg-score{font-size:16px;line-height:1;letter-spacing:.04em}
+.sb-agg-phase{
+  display:inline-flex;align-items:center;padding:2px 7px;border-radius:4px;
+  font-size:10px;font-weight:1000;letter-spacing:.1em;line-height:1;
+  background:rgba(255,255,255,.12);color:#fff;
+}
+/* When the shootout strip is visible it occupies the same dock zone; tuck agg bar. */
+.obs-stage:has(#layer-pens .pens-strip) #layer-scorebug .sb-agg-bar{display:none}
 
 /* Event popouts */
 .event-pop{top:210px;left:48px;min-width:720px;max-width:1080px;opacity:0;pointer-events:none;transform:translate3d(-80px,0,0);transition:transform .38s cubic-bezier(.2,.9,.2,1),opacity .3s ease;z-index:30}
@@ -2305,6 +2325,16 @@ body[data-skin="pl"] .sb-added-board.show{opacity:1;transform:translate3d(0,0,0)
 body[data-skin="pl"] .sb-added-board-label{color:rgba(255,255,255,.72)}
 body[data-skin="pl"] .sb-added-board-value{color:#00ff85;text-shadow:none}
 body[data-skin="pl"] .sb-added-board-unit{color:#ffffff}
+body[data-skin="pl"] .sb-agg-bar{
+  margin-top:0;
+  background:#2a0030;color:#fff;
+  border:0;border-top:2px solid #00ff85;
+  border-radius:0 0 12px 12px;
+  box-shadow:0 10px 20px rgba(0,0,0,.32);
+}
+body[data-skin="pl"] .sb-agg-label{color:rgba(255,255,255,.72)}
+body[data-skin="pl"] .sb-agg-score{color:#fff}
+body[data-skin="pl"] .sb-agg-phase{background:rgba(0,255,133,.14);color:#00ff85}
 /* PL shootout strip: rounded dark-plum bar matching scorebug width, soft circular dots */
 body[data-skin="pl"] .pens-strip{
   top:156px;left:48px;width:470px;
@@ -2441,6 +2471,15 @@ body[data-skin="laliga"] .sb-added-board.show{transform:translate3d(0,0,0)}
 body[data-skin="laliga"] .sb-added-board-label{color:rgba(255,255,255,.68)}
 body[data-skin="laliga"] .sb-added-board-value{color:#ff4b44;text-shadow:none}
 body[data-skin="laliga"] .sb-added-board-unit{color:#ffffff}
+body[data-skin="laliga"] .sb-agg-bar{
+  margin-top:2px;
+  background:#1a1a1a;color:#fff;
+  border:1px solid rgba(255,255,255,.14);border-left:3px solid #ff4b44;
+  border-radius:0;
+  box-shadow:0 8px 18px rgba(0,0,0,.35);
+}
+body[data-skin="laliga"] .sb-agg-label{color:rgba(255,255,255,.68)}
+body[data-skin="laliga"] .sb-agg-phase{background:rgba(255,75,68,.16);color:#ff6a64;border-radius:0}
 body[data-skin="laliga"] .sb-kit{top:0;bottom:0;width:6px;height:auto;left:0;right:auto;flex-direction:column;gap:0}
 body[data-skin="laliga"] .sb-team.away .sb-kit{left:auto;right:0}
 body[data-skin="laliga"] .sb-kit i{width:100%;height:auto;flex:1;border-radius:0;box-shadow:none}
@@ -2585,7 +2624,17 @@ body[data-skin="ucl"] .pcmp-card{
   box-shadow:0 12px 28px rgba(0,0,0,.68),inset 0 1px 0 rgba(255,255,255,.22);
   color:var(--skin-fg);
 }
-body[data-skin="ucl"] .scorebug{overflow:visible;border-left:4px solid #22d3ee;backdrop-filter:blur(10px)}
+body[data-skin="ucl"] .scorebug{overflow:visible;border:0;backdrop-filter:blur(10px);border-radius:4px;--sb-shape:4px;background:transparent;box-shadow:0 12px 28px rgba(0,0,0,.68)}
+body[data-skin="ucl"] .sb-team,
+body[data-skin="ucl"] .sb-score,
+body[data-skin="ucl"] .sb-meta,
+body[data-skin="ucl"] .sb-clock{border-radius:0}
+body[data-skin="ucl"] .sb-team.home{border-radius:4px 0 0 4px;box-shadow:inset 3px 0 0 #22d3ee}
+body[data-skin="ucl"] .sb-team.away{border-radius:0}
+body[data-skin="ucl"] .sb-meta{border-radius:0 4px 4px 0;box-shadow:inset 0 0 0 1px rgba(34,211,238,.22)}
+body[data-skin="ucl"] .sb-score{border-radius:0;box-shadow:inset 0 1px 0 rgba(125,211,252,.35),inset 0 -1px 0 rgba(2,6,23,.45)}
+body[data-skin="ucl"] .sb-team{box-shadow:inset 0 1px 0 rgba(125,211,252,.20),inset 0 -1px 0 rgba(34,211,238,.12)}
+body[data-skin="ucl"] .sb-team.home{box-shadow:inset 3px 0 0 #22d3ee,inset 0 1px 0 rgba(125,211,252,.20),inset 0 -1px 0 rgba(34,211,238,.12)}
 body[data-skin="ucl"] .sb-team,
 body[data-skin="ucl"] .sb-meta{background:linear-gradient(180deg,rgba(14,30,66,.96),rgba(6,14,34,.98));backdrop-filter:blur(12px)}
 body[data-skin="ucl"] .sb-code,
@@ -2621,6 +2670,24 @@ body[data-skin="ucl"] .sb-added-board-unit{color:#f8fafc}
 body[data-skin="ucl"] .sb-red-dots{top:-6px;left:14px;gap:4px}
 body[data-skin="ucl"] .sb-team.away .sb-red-dots{left:auto;right:14px}
 body[data-skin="ucl"] .sb-red-dot{width:12px;height:18px;border-radius:2px;background:linear-gradient(180deg,#ef4444,#b91c1c);box-shadow:0 4px 10px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.2);border-top:0}
+body[data-skin="ucl"] .sb-agg-bar{
+  margin-top:4px;
+  background:#06122b;color:#e2e8f0;
+  border:1px solid rgba(34,211,238,.34);
+  border-radius:0 0 6px 6px;
+  box-shadow:0 10px 22px rgba(0,0,0,.45),inset 0 1px 0 rgba(125,211,252,.12);
+}
+body[data-skin="ucl"] .sb-agg-label{color:rgba(226,232,240,.72)}
+body[data-skin="ucl"] .sb-agg-score{color:#f8fafc}
+body[data-skin="ucl"] .sb-agg-phase{
+  background:rgba(34,211,238,.14);color:#22d3ee;
+  border:1px solid rgba(34,211,238,.28);border-radius:999px;
+}
+body[data-skin="ucl"] .sb-team .sb-kit{left:0;right:0;bottom:0;height:3px;gap:0}
+body[data-skin="ucl"] .sb-team .sb-kit i{border-radius:0;box-shadow:none}
+body[data-skin="ucl"] .sb-team.home .sb-kit i:first-child{border-radius:0 0 0 4px}
+body[data-skin="ucl"] .sb-team.away .sb-kit i:last-child{border-radius:0 0 0 0}
+body[data-skin="ucl"] .sb-added-board{border-radius:0 4px 4px 0}
 body[data-skin="ucl"] .fc-goal-dock,
 body[data-skin="ucl"] .fc-card-event,
 body[data-skin="ucl"] .fc-sub-dock,
@@ -2694,7 +2761,7 @@ body[data-skin="ucl"] .player-plate{border-radius:3px;border:1px solid rgba(34,2
 body[data-skin="ucl"] .lineup-crest,
 body[data-skin="ucl"] .pen-crest,
 body[data-skin="ucl"] .md-crest,
-body[data-skin="ucl"] .sb-badge{box-shadow:0 0 0 1px rgba(34,211,238,.35),0 8px 18px rgba(0,0,0,.45);border-radius:3px;background:rgba(4,11,29,.35)}
+body[data-skin="ucl"] .sb-badge{box-shadow:0 0 0 1px rgba(34,211,238,.35),0 8px 18px rgba(0,0,0,.45);border-radius:4px;background:rgba(2,8,23,.88);color:#f8fafc;text-shadow:0 1px 2px rgba(0,0,0,.75)}
 body[data-skin="ucl"] .stat-bar,
 body[data-skin="ucl"] .poss-bar,
 body[data-skin="ucl"] .xg-bar-track,
