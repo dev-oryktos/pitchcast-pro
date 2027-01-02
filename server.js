@@ -51,11 +51,12 @@ for (const [mime, exts] of ASSET_TYPES) {
 }
 
 let PORT = DEFAULT_PORT;
-let STATE_FILE = path.join(__dirname, 'match_state.json');
-let PRESETS_FILE = path.join(__dirname, 'presets.json');
-let ASSET_DIR = path.join(__dirname, 'assets');
+const DATA_DIR = path.join(__dirname, 'data');
+let STATE_FILE = path.join(DATA_DIR, 'match_state.json');
+let PRESETS_FILE = path.join(DATA_DIR, 'presets.json');
+let ASSET_DIR = path.join(DATA_DIR, 'assets');
 let pairingPin = '';
-let pairingPinFile = path.join(__dirname, 'pairing-pin.json');
+let pairingPinFile = path.join(DATA_DIR, 'pairing-pin.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 function hasOwn(obj, key) {
@@ -1771,6 +1772,52 @@ function pinAllowed(req) {
   return candidates.some((value) => pinEquals(value, pairingPin));
 }
 
+// In-memory rate limit for failed PIN attempts (per remote address).
+const PIN_MAX_FAILURES = 10;
+const PIN_FAILURE_WINDOW_MS = 15 * 60 * 1000;
+const pinFailures = new Map();
+
+function clientAddress(req) {
+  const raw = String(req.socket?.remoteAddress || req.headers?.['x-forwarded-for'] || 'unknown');
+  return raw.startsWith('::ffff:') ? raw.slice(7) : raw;
+}
+
+function pinRetryAfterMs(key) {
+  const entry = pinFailures.get(key);
+  if (!entry) return 0;
+  const remaining = entry.resetAt - Date.now();
+  if (remaining <= 0 || entry.count < PIN_MAX_FAILURES) return 0;
+  return remaining;
+}
+
+function recordPinFailure(key) {
+  const now = Date.now();
+  const entry = pinFailures.get(key);
+  if (!entry || entry.resetAt <= now) {
+    pinFailures.set(key, { count: 1, resetAt: now + PIN_FAILURE_WINDOW_MS });
+    return;
+  }
+  entry.count += 1;
+}
+
+function clearPinFailures(key) {
+  pinFailures.delete(key);
+}
+
+// WebSocket Origin check: allow same-host, localhost, and non-browser clients
+// (no Origin header, e.g. OBS or native tools). Reject third-party web origins.
+function isAllowedWsOrigin(req) {
+  const origin = req.headers?.origin;
+  if (!origin) return true;
+  let parsed;
+  try { parsed = new URL(origin); } catch (_) { return false; }
+  const hostname = parsed.hostname.toLowerCase();
+  if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]') return true;
+  const requestHost = String(req.headers?.host || '').toLowerCase();
+  if (requestHost && parsed.host.toLowerCase() === requestHost) return true;
+  return false;
+}
+
 // ---- In-app update check (cached, short timeout, graceful offline) ----
 let updateCache = { at: 0, data: null };
 let updateInflight = null;
@@ -1854,12 +1901,25 @@ function createAppServer() {
 
   const app = express();
   app.disable('x-powered-by');
-  // LAN mutating requests require the pairing PIN when enabled; localhost (Director
-  // Deck / OBS browser source) bypasses auth so local workflows stay seamless.
+  const PIN_PROTECTED_READS = new Set(['/api/state', '/api/presets', '/api/assets']);
+  // LAN mutating requests and protected read endpoints require the pairing PIN
+  // when enabled; localhost (Director Deck / OBS browser source) bypasses auth.
   app.use((req, res, next) => {
-    if ((req.method === 'POST' || req.method === 'PUT' || req.method === 'DELETE') && !pinAllowed(req)) {
+    const mutating = req.method === 'POST' || req.method === 'PUT' || req.method === 'DELETE';
+    const protectedRead = req.method === 'GET' && PIN_PROTECTED_READS.has(req.path);
+    if (!mutating && !protectedRead) return next();
+    if (!pairingPin || isLocalRequest(req)) return next();
+    const key = clientAddress(req);
+    const retryMs = pinRetryAfterMs(key);
+    if (retryMs > 0) {
+      res.set('Retry-After', String(Math.ceil(retryMs / 1000)));
+      return res.status(429).json({ ok: false, error: 'Too many failed PIN attempts', code: 'PIN_RATE_LIMITED' });
+    }
+    if (!pinAllowed(req)) {
+      recordPinFailure(key);
       return res.status(401).json({ ok: false, error: 'Pairing PIN required', code: 'PIN_REQUIRED' });
     }
+    clearPinFailures(key);
     return next();
   });
   app.use(express.json({ limit: '256kb' }));
@@ -1870,6 +1930,12 @@ function createAppServer() {
     index: false,
     dotfiles: 'deny',
     maxAge: '1h',
+    setHeaders: (res, filePath) => {
+      if (path.extname(filePath).toLowerCase() === '.svg') {
+        res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+      }
+    },
   }));
 
   app.post('/api/assets', (req, res, next) => {
@@ -1952,10 +2018,8 @@ function createAppServer() {
     });
   });
 
-  // Multi-page public/ assets take precedence over legacy root-level files.
   // /?obs=1 serves public/obs.html, /?mode=phone serves public/phone.html, and
-  // /studio serves public/studio.html; remaining query routes fall through to
-  // index.html until extracted.
+  // /studio serves public/studio.html; public/ is the only static directory served.
   app.get(['/studio', '/studio.html'], (_req, res, next) => {
     const pagePath = path.join(PUBLIC_DIR, 'studio.html');
     if (fs.existsSync(pagePath)) return res.sendFile(pagePath);
@@ -1973,7 +2037,6 @@ function createAppServer() {
     return next();
   });
   app.use(express.static(PUBLIC_DIR, { extensions: ['html'], fallthrough: true, dotfiles: 'deny' }));
-  app.use(express.static(__dirname, { extensions: ['html'], fallthrough: true }));
 
   app.get('/api/network-info', (req, res) => {
     const lanIp = getLanIPv4();
@@ -2086,9 +2149,7 @@ function createAppServer() {
 
   app.get(/^(?!\/api\/).*/, (req, res, next) => {
     if (req.method !== 'GET') return next();
-    const indexPath = path.join(__dirname, 'index.html');
-    if (fs.existsSync(indexPath)) return res.sendFile(indexPath);
-    return next();
+    return res.status(404).type('text/plain').send('Not found');
   });
 
   const server = http.createServer(app);
@@ -2107,6 +2168,10 @@ let shuttingDown = false;
 
 function attachWsHandlers() {
   wss.on('connection', (ws, req) => {
+    if (!isAllowedWsOrigin(req)) {
+      try { ws.close(4403, 'Origin not allowed'); } catch (_) { try { ws.terminate(); } catch (_) { /* ignore */ } }
+      return;
+    }
     if (!pinAllowed(req)) {
       try { ws.close(4401, 'Pairing PIN required'); } catch (_) { try { ws.terminate(); } catch (_) { /* ignore */ } }
       return;
@@ -2199,12 +2264,13 @@ async function startServer(options = {}) {
   PORT = Number(options.port || DEFAULT_PORT) || DEFAULT_PORT;
   const userDataDir = options.userDataDir
     ? path.resolve(options.userDataDir)
-    : process.env.PITCHCAST_USER_DATA_DIR ? path.resolve(process.env.PITCHCAST_USER_DATA_DIR) : __dirname;
+    : process.env.PITCHCAST_USER_DATA_DIR ? path.resolve(process.env.PITCHCAST_USER_DATA_DIR) : DATA_DIR;
   STATE_FILE = path.join(userDataDir, 'match_state.json');
   PRESETS_FILE = path.join(userDataDir, 'presets.json');
   ASSET_DIR = path.join(userDataDir, 'assets');
   pairingPinFile = path.join(userDataDir, 'pairing-pin.json');
   pairingPin = normalizePin(options.pin !== undefined ? options.pin : process.env[PIN_ENV]) || readPersistedPin();
+  fs.mkdirSync(userDataDir, { recursive: true });
   fs.mkdirSync(ASSET_DIR, { recursive: true });
 
   matchState = loadMatchState();

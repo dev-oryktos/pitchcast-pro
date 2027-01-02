@@ -1,6 +1,6 @@
 {
   "name": "pitchcast-pro",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "description": "PitchCast Pro broadcast graphics and control suite",
   "main": "electron-main.js",
   "scripts": {
@@ -29,8 +29,10 @@
   },
   "license": "MIT",
   "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
-    "cors": "^2.8.6",
     "express": "^5.3.0",
     "multer": "^2.5.0",
     "ws": "^8.23.2"

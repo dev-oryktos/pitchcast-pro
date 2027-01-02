@@ -767,10 +767,16 @@
   function hasRosterPatch(payload) {
     return ['__init', 'home', 'away', 'lineups', 'bench'].some((key) => hasOwn(payload, key));
   }
-  function applyRemote(payload, forceInit = false) {
+  function applyRemote(payload, forceInit = false, meta = null) {
     if (!isObj(payload)) return;
     const normalize = forceInit || payload.__init || hasRosterPatch(payload);
     state = deepMerge(state, normalize ? normalizeRemoteState(payload, state) : payload);
+    // Clock-only ticks update the clock DOM text without rebuilding overlay layers.
+    if (meta && meta.clockTick === true) {
+      renderBadge();
+      syncClockDom();
+      return;
+    }
     render();
   }
 
@@ -784,7 +790,7 @@
       this.bc = new BroadcastChannel('pitchcast_sync');
       this.bc.onmessage = (ev) => {
         const m = ev.data; if (!isObj(m) || m.senderId === DEVICE_ID) return;
-        if (m.type === 'INIT_STATE' || m.type === 'UPDATE_STATE' || m.type === 'TRIGGER_EVENT') { if (m.type === 'INIT_STATE') remoteInitLoaded = true; applyRemote(m.payload, m.type === 'INIT_STATE'); }
+        if (m.type === 'INIT_STATE' || m.type === 'UPDATE_STATE' || m.type === 'TRIGGER_EVENT') { if (m.type === 'INIT_STATE') remoteInitLoaded = true; applyRemote(m.payload, m.type === 'INIT_STATE', m.meta); }
         if (m.type === 'PRESENCE_REQUEST') this.bc.postMessage({ type: 'PRESENCE', senderId: DEVICE_ID, payload: { count: 1, devices: [{ id: DEVICE_ID, mode: MODE, label: DEVICE_LABEL }] } });
       };
       this.bc.postMessage({ type: 'PRESENCE_REQUEST', senderId: DEVICE_ID });
@@ -812,8 +818,8 @@
       };
       ws.onmessage = (ev) => {
         let m; try { m = JSON.parse(ev.data); } catch { return; }
-        if (m.type === 'INIT_STATE') { remoteInitLoaded = true; applyRemote({ ...m.payload, __init: true }); }
-        else if (m.type === 'UPDATE_STATE' || m.type === 'TRIGGER_EVENT') { applyRemote(m.payload); }
+        if (m.type === 'INIT_STATE') { remoteInitLoaded = true; applyRemote({ ...m.payload, __init: true }, true, m.meta); }
+        else if (m.type === 'UPDATE_STATE' || m.type === 'TRIGGER_EVENT') { applyRemote(m.payload, false, m.meta); }
         else if (m.type === 'PRESENCE') { presence = m.payload || presence; renderBadge(); }
         else if (m.type === 'PONG') {
           const now = Date.now();
@@ -839,7 +845,7 @@
           this.bc = this.bc || new BroadcastChannel('pitchcast_sync');
           this.bc.onmessage = (ev) => {
             const m = ev.data; if (!isObj(m) || m.senderId === DEVICE_ID) return;
-            if (m.type === 'INIT_STATE' || m.type === 'UPDATE_STATE' || m.type === 'TRIGGER_EVENT') { if (m.type === 'INIT_STATE') remoteInitLoaded = true; applyRemote(m.payload, m.type === 'INIT_STATE'); }
+            if (m.type === 'INIT_STATE' || m.type === 'UPDATE_STATE' || m.type === 'TRIGGER_EVENT') { if (m.type === 'INIT_STATE') remoteInitLoaded = true; applyRemote(m.payload, m.type === 'INIT_STATE', m.meta); }
             else if (m.type === 'PRESENCE') { presence = m.payload || presence; renderBadge(); }
             else if (m.type === 'PRESENCE_REQUEST') this.bc.postMessage({ type: 'PRESENCE', senderId: DEVICE_ID, payload: presence });
           };

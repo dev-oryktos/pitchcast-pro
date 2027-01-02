@@ -1,0 +1,262 @@
+PITCHCAST PRO - FULL APP REVIEW
+Date: 2027-01-02
+Version reviewed: 2.1.4 (working tree, uncommitted changes)
+Method: code reading, config review, live HTTP route checks, and the smoke test.
+I did NOT click through the UI in a browser. Anything that needs visual or
+interaction testing is marked as unverified.
+
+
+============================================================
+1. WHAT THE APP IS NOW
+============================================================
+
+PitchCast Pro is a local football broadcast graphics tool. One Node server
+(server.js) holds match state, runs an authoritative clock, saves state to
+disk, serves uploaded assets, and talks to clients over WebSocket.
+
+Four clients sit on top of it:
+
+- Director deck (/): public/index.html + public/director.js (~9,000 lines).
+  This is the main control room.
+- OBS overlay (/?obs=1): public/obs.html + public/obs.js + public/obs.css.
+  14 fixed layers; a layer is only rewritten when its HTML changes.
+- Phone remote (/?mode=phone): public/phone.html, one 1,160-line file with
+  inline script.
+- Visual CMS Studio (/studio): public/studio.html + public/studio.js.
+  A 1920x1080 canvas editor with scenes, layers, templates and HTML paste.
+- Electron desktop app: electron-main.js starts the same server, opens a
+  window, adds a tray and manu, and sandboxes the renderer.
+
+The pages share public/shared.js. It holds the default state, skin themes,
+the sync engine, clock logic and normalisation helpers.
+
+
+============================================================
+2. FEATURES AND FUNCTIONALITY
+============================================================
+
+SERVER AND STATE
+- Express 5 + ws, binds 0.0.0.0:3000.
+- State saved to match_state.json every 5 seconds and right away for key
+  changes (score, period, clock, events, rosters, stats). Writes are atomic
+  (temp file then rename).
+- Presets saved to presets.json through /api/presets.
+- Asset library with upload (25 MB max, PNG/JPG/SVG/GIF/WebP/MP4/WebM),
+  list and delete.
+- Optional LAN pairing PIN, generated and stored in pairing-pin.json.
+- Routes for network info, update check, OBS launch, health check, PWA
+  manifest.
+- WebSocket presence list, heartbeat, state init on connect.
+
+DIRECTOR FEATURES
+- Match tab: teams/kits, score, clock, period, added time, extra time,
+  penalty shootout, aggregate, red cards, event log, one-tap events (goal,
+  card, sub, VAR, offside, replay, etc.).
+- Events tab: broadcast graphics set (20+ overlays), show mode (pre/post
+  match), talking points strip, up-next card, starting-soon countdown,
+  full-time wrap sequence, custom overlays, ticker, sponsor bug, SFX.
+- Lineups: formations, XI/bench roster editing, player stats, auto-swap on
+  subs, lineup output views, showcase mode.
+- Stats: match stats, standings editor with apply-to-table guard, momentum,
+  xG, top performers, player card/compare.
+- Assets and custom overlays: upload, URL save, presets, sponsor rotation,
+  hotkeys editor, pairing QR and PIN panel, update check, export/import
+  match JSON.
+- Skins tab: PL, LaLiga, UCL and custom skin, custom geometry and motion.
+- Multi-tournament workspace switcher (in the current uncommitted changes).
+- Customisable hotkeys with typing guard, preview-to-take staging mode.
+
+OBS OVERLAY
+- Persistent layers for scorebug, event, lower third, stats, lineup, ticker,
+  sponsor, penalties, wipes, studio scenes.
+- Clock text updates through the DOM only, so the layer is not rebuilt every
+  frame.
+- Three skins, penalty shootout logic (dots, sudden death, winner),
+  starting-soon slate, matchday intro, working studio scene bindings.
+- Web Audio SFX built in, no external sound files needed.
+
+STUDIO
+- Scenes with canvas background, layers (heading, text, score, image, shape,
+  ticker, rect, title, badge, logo, line, sandboxed HTML), animations,
+  anchors, bindings ({{home.name}} etc.), templates, undo/redo, paste
+  SVG/PNG/HTML from Figma/Stitch.
+- Slot overrides: replace live scorebug/goal/card/sub/lower third/stats with
+  a studio scene.
+
+PHONE REMOTE
+- Quick events, cards, subs with roster modal, review, event log, penalties,
+  bottom strip, lineup output, overlay switches, pairing link and QR.
+
+This is a strong feature set for a local broadcast tool. The
+server-authoritative clock, atomic state writes, DOM-only clock updates and
+the normalisation helpers in both shared.js and server.js are the right
+design choices.
+
+
+============================================================
+3. WHAT IS BROKEN OR RISKY
+============================================================
+
+Confirmed by code reading and HTTP checks:
+
+1. THE SERVER EXPOSES PROJECT SOURCE FILES OVER HTTP.
+   server.js does app.use(express.static(__dirname, ...)). I tested it:
+   /server.js, /package.json, /README.md, /electron-main.js and
+   /scripts/smoke-test.js all return 200 on the network. In standalone mode
+   (node server.js), the data folder is the project root, so match_state.json,
+   presets.json and pairing-pin.json sit there too. If you turn the PIN on in
+   standalone mode, anyone on the LAN can read the PIN at /pairing-pin.json.
+   This is the most serious problem in the app.
+
+2. THE PIN ONLY GUARDS WRITES, NOT READS, AND THE WEBSOCKET HAS NO ORIGIN CHECK.
+   With a PIN enabled, I tested GET /api/state and GET /api/presets without a
+   PIN: both return 200. The static pages and /assets/* are also open. The PIN
+   is 4-6 digits with no rate limit. Localhost requests bypass the PIN, and
+   the WebSocket accepts connections without checking the browser Origin, so
+   any web page open on the director machine can connect to
+   ws://localhost:3000 and control the overlay.
+
+3. A BROKEN DUPLICATE BUTTON AND DUPLICATE FORM CONTROLS IN THE DIRECTOR DECK.
+   public/director.js has two elements with id="penalty-show". The first one,
+   "Toggle penalty board", has no click handler, so it does nothing. The SFX
+   block is rendered twice, once in Events and once in Assets, with the same
+   IDs (sfx-enabled, sfx-volume, sfx-test-goal, sfx-test-card, sfx-test-wipe).
+   The page picks only the first element by ID, so the Assets-tab SFX controls
+   do not bind or update. This is clear from the code; I did not verify it in
+   the browser.
+
+4. THE OLD MONOLITH index.html IS STILL SHIPPED AND SERVED.
+   The root index.html is a 5,098-line, 215 KB copy of the old app. The server
+   serves public/index.html at /, but the catch-all route returns the root
+   index.html for any unknown GET path, including /favicon.ico. That old copy
+   lacks current features (no starting-soon, xG, full-time wrap, tournaments).
+   It also doubles the page code and invites edits in the wrong file.
+
+5. THE PHONE PWA CANNOT INSTALL OR WORK OFFLINE OVER LAN HTTP.
+   The README says the phone remote is installable as a PWA, but shared.js
+   registers the service worker only on https: or localhost/127.0.0.1. On
+   http://192.168.x.x:3000 there is no service worker, so no offline shell
+   and no Chrome install prompt. iOS Add to Home Screen still works, but the
+   full PWA claim is not true over LAN HTTP.
+
+6. THE PWA ICONS ARE WRONG.
+   icon-192.png and icon-512.png are byte-identical files, both 2.2 MB and
+   1582x1568 pixels, while the manifest declares 192x192 and 512x512. sw.js
+   also precaches /logo.png, which does not exist in the repo (the install
+   tolerates the failure, but it is wasted work).
+
+7. TESTING IS VERY THIN.
+   - npm test prints "No automated tests configured" even though
+     scripts/smoke-test.js exists and passes.
+   - The smoke test checks only the HTTP 200 status of six routes. It does not
+     test WebSocket, state save/load, clock, penalties, asset upload, PIN, or
+     any overlay output.
+   - CI syntax check skips electron-main.js, preload.js, sw.js, scripts, and
+     the inline script in phone.html.
+   - No lint or format config exists, and the CSS brace check is a manual step.
+
+8. VERSION AND RELEASE DRIFT.
+   - package.json is 2.1.4, but the latest git tag is v2.0.0, and the last
+     commit is "WIP: multi-tournament workspace switcher". The current work is
+     uncommitted (five modified files).
+   - The newest AppImage in dist/ is 1.7.2; only the .deb was built for 2.x.
+     dist/ is 8.2 GB with 75 old artifacts.
+   - SECURITY.md still says supported versions are 1.0.x.
+   - README.md still describes index.html as the single-page UI and does not
+     list public/ files. It says screenshots are not bundled.
+   - PROGRESS.md and CLAUDE.md are gitignored, so the project history the agent
+     relies on is not in the repo.
+
+9. ELECTRON FAILURE AND UPDATE BEHAVIOUR.
+   - The port is fixed at 3000. If it is busy, startup fails, the app logs to
+     the console and quits without showing a dialog.
+   - There is no auto-update. "Check for Updates" is manual and calls the
+     GitHub API without a token, so it can hit rate limits.
+   - Builds are unsigned (documented, but still a friction point).
+   - Standalone node server.js and the desktop app use different data folders
+     (project root vs user data folder), so moving between them can look like
+     lost data.
+
+10. PERFORMANCE AND CODE STRUCTURE.
+    - The server broadcasts a clock state message every second. The client
+      does not check meta.clockTick, so it runs the full render every second
+      and rebuilds HTML strings for every layer. The layer cache prevents DOM
+      rewrites, so flicker is controlled, but CPU work is still repeated.
+    - director.js is 9,000 lines, obs.css is 4,461 lines, and phone.html
+      duplicates a lot of Director logic inline. That makes every fix slower
+      and riskier.
+    - 40 inline onclick handlers exist in director.js; inline HTML is assembled
+      with innerHTML and esc(). It is mostly escaped, but one missed spot
+      becomes XSS.
+    - SVG uploads are allowed and served from the same origin. Opening
+      /assets/somefile.svg directly in a browser can run scripts as the app
+      origin. Inside <img> it is safe; direct navigation is the risk.
+    - cors is listed in package.json but never required. No engines field even
+      though the README asks for Node 20+.
+
+
+============================================================
+4. WHERE THE APP LACKS AND HOW TO IMPROVE
+============================================================
+
+PRIORITY 0: FIX THE SECURITY HOLES
+1. Stop serving the project root. Serve only public/, the overlay assets you
+   need, and uploaded assets. Remove the express.static(__dirname) line.
+   Delete or move the legacy root index.html.
+2. Never put pairing-pin.json, match_state.json or presets.json under a static
+   folder. In standalone mode, use a separate data folder (e.g. ./data) or the
+   OS app-data folder, and keep that folder out of static serving.
+3. Add a PIN check to the read APIs (/api/state, /api/presets, /api/assets,
+   /assets/*) when a PIN is enabled, or at least document clearly that state
+   is readable.
+4. Check the WebSocket Origin header; allow only same-origin. Add simple rate
+   limiting on PIN attempts.
+5. Restrict SVG uploads, or serve SVG with a Content-Security-Policy sandbox or
+   Content-Disposition attachment. Strip scripts on upload.
+
+PRIORITY 1: FIX CONCRETE BUGS
+- Remove the duplicate IDs. Wire the first penalty-show or delete it. Move the
+  shared SFX block to one tab and update handlers to bind all matching
+  elements.
+- Delete the legacy root index.html and make the catch-all return a proper 404
+  or redirect to /. Remove index.html from the build files list.
+- Fix the PWA icons to real 192x192 and 512x512 files, and remove /logo.png
+  from the service-worker list or add the file.
+- Wire npm test to run scripts/smoke-test.js, and extend the smoke test to
+  cover /api/state, /api/presets, WebSocket connect, and an asset
+  upload/delete cycle.
+- Extend CI syntax checks to electron-main.js, preload.js, sw.js,
+  scripts/*.js, and use a simple extractor for the inline scripts in HTML.
+- Show a dialog in Electron when the server fails to start (port in use), and
+  add a configurable port fallback.
+
+PRIORITY 2: PRODUCT AND ENGINEERING QUALITY
+- Update README.md, SECURITY.md and docs to match the real structure (public
+  folder, tests, supported 2.x, screenshots).
+- Tag versions on release and clean old dist/ artifacts; keep only the current
+  build set.
+- Remove the unused cors dependency and add engines: { node: ">=20" }.
+- Skip the full render on meta.clockTick messages so only the clock DOM
+  updates each second.
+- Split director.js into modules (state, tabs, events, assets, hotkeys,
+  tournaments) and move phone.html inline logic into a shared file to stop
+  drift.
+- Add a "Backup / Restore state" button in Director (snapshot match_state.json
+  and presets), and keep a previous-state backup so a corrupt file does not
+  silently reset the show.
+- Add lint/format (ESLint + Prettier or similar) and a few focused tests for
+  clock, penalty state, state normalisation and overlay HTML output.
+- Real browser verification for OBS skins and phone remote sizes is still
+  missing; that is a gap for any overlay change.
+
+
+============================================================
+5. SUMMARY
+============================================================
+
+The app has a big, genuinely useful broadcast feature set and a sound state
+and clock core. Its main weaknesses are security (source files and PIN file
+exposed over HTTP, open WebSocket origin), a few real UI bugs (duplicate IDs
+with a dead button), aging duplicate files and docs, thin test coverage, and
+very large monolithic front-end files. Fixing the static serving and duplicate
+IDs first gives the most value for the smallest change.

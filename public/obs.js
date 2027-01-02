@@ -376,8 +376,12 @@ function gfxScorebug() {
     ? `<div class="sb-agg-bar"><span class="sb-agg-label">AGG</span> <span class="sb-agg-score">${aggH} - ${aggA}</span>${aggPhase}</div>`
     : '';
   const inAddedPhase = !!state.clockRunning && ((period === '1ST' && clockSec >= 45 * 60) || (period === '2ND' && clockSec >= 90 * 60));
+  const isPenPhase = period === 'PEN' || period === 'PENS' || !!(state.penalties?.visible || state.activeOverlayTriggers?.penalties);
   if (state.activeOverlayTriggers?.scoreboard === false) return '';
-  return `<div class="gfx scorebug${goalFlash ? ' is-goal-flash' : ''}${cardFlash ? ' is-card-flash' : ''}" data-scorebug="main"${flashSide ? ` data-flash-side="${flashSide}"` : ''}${cardFlash ? ` data-card-tone="${cardTrig.type === 'red' ? 'red' : 'yellow'}"` : ''}>
+  const showMode = isObj(state.showMode) ? state.showMode : {};
+  const showActive = showMode.active === 'pre' || showMode.active === 'post' ? showMode.active : 'off';
+  if (showActive !== 'off') return gfxShowBug(showActive, showMode);
+  return `<div class="gfx scorebug${isPenPhase ? ' is-pens-phase' : ''}${goalFlash ? ' is-goal-flash' : ''}${cardFlash ? ' is-card-flash' : ''}" data-scorebug="main"${flashSide ? ` data-flash-side="${flashSide}"` : ''}${cardFlash ? ` data-card-tone="${cardTrig.type === 'red' ? 'red' : 'yellow'}"` : ''}>
     <div class="sb-team home" style="--team:${esc(home.primary)}">
       ${redH > 0 ? `<div class="sb-red-dots" aria-label="Home red cards">${homeRed}</div>` : ''}
       ${badge('home', 'sb-badge')}
@@ -404,6 +408,52 @@ function gfxScorebug() {
       <span class="sb-added-board-value">+${esc(added || 0)}'</span>
     </div>
     ${aggBar}
+  </div>`;
+}
+function gfxShowBug(mode, showMode = {}) {
+  const home = getTeam('home');
+  const away = getTeam('away');
+  const subtitle = String(showMode.subtitle || '').trim();
+  if (mode === 'pre') {
+    const ko = String(showMode.kickoff || state.meta?.kickoff || state.activeOverlayTriggers?.matchInfo?.kickoff || '').trim();
+    return `<div class="gfx show-bug is-pre">
+      <div class="show-bug-tag"><span class="show-bug-dot"></span>PRE-MATCH SHOW</div>
+      <div class="show-bug-main">
+        <span class="show-bug-team">${esc(home.name || home.code)}</span>
+        <span class="show-bug-vs">vs</span>
+        <span class="show-bug-team">${esc(away.name || away.code)}</span>
+      </div>
+      ${(ko || subtitle) ? `<div class="show-bug-sub">${ko ? `<span class="show-bug-ko">${esc(ko)}</span>` : ''}${subtitle ? `<span>${esc(subtitle)}</span>` : ''}</div>` : ''}
+    </div>`;
+  }
+  const hs = Math.max(0, Math.floor(Number(state.scores?.home) || 0));
+  const as = Math.max(0, Math.floor(Number(state.scores?.away) || 0));
+  return `<div class="gfx show-bug is-post">
+    <div class="show-bug-tag"><span class="show-bug-dot"></span>POST-MATCH ANALYSIS</div>
+    <div class="show-bug-main">
+      <span class="show-bug-ft">FT</span>
+      <span class="show-bug-score">${hs} - ${as}</span>
+    </div>
+    ${subtitle ? `<div class="show-bug-sub"><span>${esc(subtitle)}</span></div>` : ''}
+  </div>`;
+}
+function gfxShowPoints(sp = {}) {
+  const lines = (Array.isArray(sp.lines) ? sp.lines : String(sp.text || '').split(/\r?\n/))
+    .map(s => String(s || '').trim()).filter(Boolean).slice(0, 3);
+  if (!lines.length) return '';
+  return `<div class="gfx show-points-strip${overlayExitClass('showPoints')}">
+    <div class="sp-head">${esc(sp.title || 'TALKING POINTS')}</div>
+    <div class="sp-list">${lines.map((line, i) => `<div class="sp-line"><span class="sp-num">${i + 1}</span><span class="sp-text">${esc(line)}</span></div>`).join('')}</div>
+  </div>`;
+}
+function gfxUpNext(un = {}) {
+  const home = String(un.home || '').trim();
+  const away = String(un.away || '').trim();
+  const kickoff = String(un.kickoff || '').trim();
+  if (!home && !away) return '';
+  return `<div class="gfx up-next-card${overlayExitClass('upNext')}">
+    <div class="un-head">UP NEXT${kickoff ? ` · ${esc(kickoff)}` : ''}</div>
+    <div class="un-match">${esc(home || 'Home')} <span>vs</span> ${esc(away || 'Away')}</div>
   </div>`;
 }
 function overlayExiting(key){
@@ -807,7 +857,6 @@ function gfxPenalties() {
 
   return `<div class="gfx pens-strip${overlayExitClass('penalties')}">
     <div class="pens-side home">
-      <span class="pens-code">${esc(home.code)}</span>
       <div class="pens-marks">${renderPenDots(st.h, st.totalSlots, pen.turn === 'home' || (!pen.turn && st.hTaken <= st.aTaken), st.winner)}</div>
     </div>
     <div class="pens-center">
@@ -816,7 +865,6 @@ function gfxPenalties() {
     </div>
     <div class="pens-side away">
       <div class="pens-marks">${renderPenDots(st.a, st.totalSlots, pen.turn === 'away' || (!pen.turn && st.aTaken < st.hTaken), st.winner)}</div>
-      <span class="pens-code">${esc(away.code)}</span>
     </div>
   </div>`;
 }
@@ -908,8 +956,8 @@ function gfxStartingSoon(ss = {}) {
   const isStartingNow = targetTs > 0 && countdown <= 0;
   return `<div class="gfx starting-soon-slate${overlayExitClass('startingSoon')}">
     <div class="ss-top">
-      <div class="ss-comp">${esc(state.eventAssets?.competitionName || 'LIVE MATCH')}</div>
-      <div class="ss-venue">${esc(ss.venue || state.activeOverlayTriggers?.matchInfo?.venue || 'STADIUM')}</div>
+      <div class="ss-comp">${esc(ss.competition || state.eventAssets?.competitionName || 'LIVE MATCH')}</div>
+      <div class="ss-venue">${esc(ss.venue || state.meta?.venue || state.activeOverlayTriggers?.matchInfo?.venue || 'STADIUM')}</div>
     </div>
     <div class="ss-teams">
       <div class="ss-side">${badge('home', 'ss-crest')}<div class="ss-name">${esc(home.name || home.code)}</div></div>
@@ -999,6 +1047,8 @@ function gfxEvent(){
   if(t.fixtures) return gfxFixtures(Array.isArray(t.fixtures)?t.fixtures:(t.fixtures.list||[]));
   if(t.form) return gfxTeamForm(t.form?.home,t.form?.away);
   if(t.standings) return gfxStandings(Array.isArray(t.standings)?t.standings:(t.standings.rows||[]));
+  if(t.showPoints?.active) return gfxShowPoints(t.showPoints);
+  if(t.upNext?.active) return gfxUpNext(t.upNext);
   return '';
 }
 function gfxReplayLayer(){
@@ -2310,6 +2360,13 @@ function sceneForSlot(slot){
   });
   PC.setRender(renderObs);
   PC.setClockHook((sec, text) => {
+    $$('.starting-soon-slate .ss-time[data-target]').forEach(el => {
+      const target = Number(el.dataset.target || 0);
+      if(!target) return;
+      const remaining = Math.max(0, Math.ceil((target - Date.now()) / 1000));
+      const nextText = remaining <= 0 ? 'STARTING NOW' : `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`;
+      if(el.textContent !== nextText) el.textContent = nextText;
+    });
     $$('#layer-grid [data-sc-clock]').forEach(el => {
       const html = resolveBinding(el.dataset.scClock || '');
       if (el.innerHTML !== html) el.innerHTML = html;

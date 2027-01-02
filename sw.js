@@ -2,13 +2,13 @@
 
 const CACHE_NAME = 'pitchcast-phone-shell-v1';
 const PHONE_PATH = '/phone.html';
-const SHELL_PATHS = ['/phone.html', '/shared.js', '/shared.css', '/manifest.webmanifest', '/logo.png'];
+const SHELL_PATHS = ['/phone.html', '/shared.js', '/shared.css', '/manifest.webmanifest'];
 const SHELL_SET = new Set(SHELL_PATHS);
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    // Tolerant precache: optional assets (e.g. /logo.png) must not block install.
+    // Tolerant precache: missing optional assets must not block install.
     await Promise.allSettled(SHELL_PATHS.map((p) => cache.add(new Request(p, { method: 'GET' }))));
     await self.skipWaiting();
   })());

@@ -2743,10 +2743,19 @@ function directorTemplate(){
             </div>
             <div class="row wrap" style="margin-top:10px;align-items:center">
               <button type="button" class="btn good" id="wrap-up-match" title="Stop the clock, mark full time, apply the result to standings, and open the match report">🏁 Wrap Up Match</button>
+              <button type="button" class="btn primary" id="full-time-wrap-btn" title="Auto-sequence post-match cards every 8 seconds">🎬 Start Wrap</button>
+              <span class="tiny muted" id="full-time-wrap-status"></span>
               <label class="check tiny" style="margin-left:4px" title="When wrapping up, apply this match result to the standings table automatically (with double-apply guard).">
                 <input type="checkbox" id="wrap-up-auto-standings" checked>
                 Update Standings automatically
               </label>
+            </div>
+            <div class="row wrap" style="margin-top:10px;align-items:center">
+              <span class="tiny muted" style="font-weight:800;letter-spacing:.06em;text-transform:uppercase">Pre-Match Countdown</span>
+              <input id="prematch-countdown-mins" type="number" min="1" max="120" step="1" value="5" style="max-width:72px" title="Minutes until kick-off">
+              <span class="tiny muted">min</span>
+              <button type="button" class="btn sm good" id="show-starting-soon" title="Show the full-screen Starting Soon countdown slate on OBS">Show Starting Soon</button>
+              <button type="button" class="btn sm" id="hide-starting-soon" title="Hide the Starting Soon slate">Hide</button>
             </div>
           </div>
 
@@ -2758,7 +2767,7 @@ function directorTemplate(){
               <button class="btn sm" data-match-phase="ET2">2nd extra time</button>
               <button class="btn sm" data-match-phase="PENS">Penalty shootout</button>
               <button class="btn sm" data-match-phase="FT">Back to full time</button>
-              <button class="btn sm primary" id="penalty-show">Toggle penalty board</button>
+              <button type="button" class="btn sm primary" id="penalty-show" data-pen-bar-toggle>Toggle penalty board</button>
             </div>
             <div class="grid3" style="margin-top:10px">
               <div class="field"><label>Penalties — home</label><input id="pen-home" type="number" min="0" value="0"></div>
@@ -2772,7 +2781,7 @@ function directorTemplate(){
               <button type="button" class="btn sm bad" data-pen-step="away-miss" title="Away miss">Away ✗</button>
               <button type="button" class="btn sm" data-pen-step="undo">Undo Shot</button>
               <button type="button" class="btn sm" data-pen-step="reset">Reset Shootout</button>
-              <button type="button" class="btn sm primary" id="penalty-show" data-pen-bar-toggle>Show/Hide Shootout Bar</button>
+              <button type="button" class="btn sm primary" data-pen-bar-toggle>Show/Hide Shootout Bar</button>
               <span class="pill" id="pen-bar-state">OFF</span>
             </div>
             <div class="row wrap" style="margin-top:6px;gap:10px;align-items:center">
@@ -2812,15 +2821,6 @@ function directorTemplate(){
                 <div class="field"><label>Wipe</label><input id="ah-wipe" type="number" min="1" max="60" step="1" value="2"></div>
               </div>
             </details>
-            <details class="dir-details" style="margin:0 0 10px">
-              <summary>🔊 Broadcast SFX</summary>
-              <div class="tiny muted" style="margin-top:8px">Plays only in the OBS Browser Source. Built-in Web Audio stingers (offline, no files). Muted by default.</div>
-              <div class="grid3" style="gap:8px;margin-top:8px;align-items:end">
-                <label class="check" style="margin:0"><input type="checkbox" id="sfx-enabled"> Enable SFX</label>
-                <div class="field" style="margin:0"><label>Volume — <span id="sfx-volume-val">50%</span></label><input type="range" id="sfx-volume" min="0" max="100" step="5" value="50"></div>
-                <div class="field" style="margin:0"><label>Test</label><div class="row wrap" style="gap:6px"><button type="button" class="btn sm" id="sfx-test-goal">Goal</button><button type="button" class="btn sm" id="sfx-test-card">Card</button><button type="button" class="btn sm" id="sfx-test-sub">Sub</button><button type="button" class="btn sm" id="sfx-test-wipe">Wipe</button></div></div>
-              </div>
-            </details>
             <div class="event-list">
               <button class="event-card goal" data-event="goal-home" data-ah="goal"><span class="emoji">⚽</span><strong>Goal</strong><small>Home / Away modal</small><span class="event-on-air-badge">● ON AIR</span><div class="event-progress-bar"></div></button>
               <button class="event-card card-ev" data-event="yellow-home" data-ah="card"><span class="emoji">🟨</span><strong>Yellow card</strong><small>Home / Away modal</small><span class="event-on-air-badge">● ON AIR</span><div class="event-progress-bar"></div></button>
@@ -2838,6 +2838,36 @@ function directorTemplate(){
               <button class="event-card" data-event="standings"><span class="emoji">🏆</span><strong>Table standings</strong><small>League table</small></button>
               <button class="event-card" data-event="channelbug"><span class="emoji">🔴</span><strong>Channel bug</strong><small>On / off + LIVE</small></button>
             </div>
+          </div>
+
+          <div class="dir-section">
+            <details class="dir-details" id="show-graphics-drawer" style="margin:0">
+              <summary>🎬 Show Graphics — Pre-Match / Post-Match</summary>
+              <div class="tiny muted" style="margin:0 0 8px">Switch the scorebug to a pre-match or post-match show bug, and trigger talking points or the next-fixture teaser.</div>
+              <div class="grid2" style="gap:8px">
+                <div class="field"><label>Show mode (replaces scorebug)</label>
+                  <select id="show-mode-select">
+                    <option value="off">Off (live scorebug)</option>
+                    <option value="pre">Pre-Match Show</option>
+                    <option value="post">Post-Match Show</option>
+                  </select>
+                </div>
+                <div class="field"><label>Show bug subtitle (optional)</label><input id="show-mode-subtitle" maxlength="60" placeholder="e.g. Live from the studio"></div>
+              </div>
+              <div class="field" style="margin-top:8px">
+                <label>Talking Points Strip (up to 3 lines)</label>
+                <textarea id="show-points-input" rows="3" maxlength="300" placeholder="Title race heats up&#10;Key player returns&#10;Kick-off at 20:00"></textarea>
+              </div>
+              <div class="row wrap" style="margin-top:8px;gap:6px">
+                <button type="button" class="btn sm primary" id="show-points-show">Show Talking Points</button>
+                <button type="button" class="btn sm" id="show-points-hide">Hide Points</button>
+              </div>
+              <div class="row wrap" style="margin-top:10px;gap:6px;align-items:center">
+                <button type="button" class="btn sm primary" id="show-up-next-btn">Show Up Next</button>
+                <button type="button" class="btn sm" id="show-up-next-hide">Hide Up Next</button>
+                <span class="tiny muted" id="show-up-next-status"></span>
+              </div>
+            </details>
           </div>
 
           <div class="dir-section">
@@ -4329,6 +4359,8 @@ function renderDirector(){
     sbPreview.dataset.url=sb.url||'';
     sbPreview.innerHTML=sb.url?mediaLayer(sb.url,'sponsor-preview-media'):'<span class="empty">No sponsor bug assigned yet.</span>';
   }
+  const showModeSel=$('#show-mode-select'); if(showModeSel && document.activeElement!==showModeSel) showModeSel.value=['pre','post'].includes(state.showMode?.active)?state.showMode.active:'off';
+  const showModeSub=$('#show-mode-subtitle'); if(showModeSub && document.activeElement!==showModeSub) showModeSub.value=String(state.showMode?.subtitle||'');
   renderSponsorsUI();
   renderPresetList();
   const pens=penaltiesState();
@@ -4848,6 +4880,7 @@ function triggerBroadcastOverlay(kind){
 }
 let clearWipeTimer = null;
 function wipeAndClearOverlays() {
+  cancelFullTimeWrapTimer();
   clearTimeout(clearWipeTimer);
   clearTimeout(lineupHideTimer);
   lineupHideTimer = null;
@@ -4864,7 +4897,7 @@ function wipeAndClearOverlays() {
         goal: null, card: null, substitution: null, lowerThird: null, var: null,
         offside: null, liveWipe: null, highlightWipe: null, gridGraphic: null,
         penalties: null, matchday: null, referee: null, fixtures: null,
-        form: null, standings: null, lineup: false, lineupShowcase: null,
+        form: null, standings: null, showPoints: null, upNext: null, lineup: false, lineupShowcase: null,
         stats: false, ...spotlightNullMap(), scoreboard: state.activeOverlayTriggers?.scoreboard !== false,
       },
       activeOverlays: {
@@ -5730,6 +5763,22 @@ function wireDirector(){
   $('#wrap-up-match')?.addEventListener('click',wrapUpMatch);
   $('#wrap-up-auto-standings')?.addEventListener('change',(e)=>{ e.target.dataset.userSet='1'; });
   syncWrapUpStandingsDefault();
+  $('#full-time-wrap-btn')?.addEventListener('click',()=>{ if(fullTimeWrapActive) stopFullTimeWrap(); else startFullTimeWrap(); });
+  updateFullTimeWrapUi();
+  $('#show-starting-soon')?.addEventListener('click',showStartingSoonSlate);
+  $('#hide-starting-soon')?.addEventListener('click',hideStartingSoonSlate);
+  $('#show-mode-select')?.addEventListener('change',(e)=>updateShowMode({ active: e.target.value }));
+  $('#show-mode-subtitle')?.addEventListener('change',(e)=>updateShowMode({ subtitle: String(e.target.value||'').slice(0,60) }));
+  $('#show-points-show')?.addEventListener('click',showTalkingPointsStrip);
+  $('#show-points-hide')?.addEventListener('click',()=>{
+    sync.update({ activeOverlayTriggers: { showPoints: null } });
+    toast('Talking Points strip hidden');
+  });
+  $('#show-up-next-btn')?.addEventListener('click',showUpNextTeaser);
+  $('#show-up-next-hide')?.addEventListener('click',()=>{
+    sync.update({ activeOverlayTriggers: { upNext: null } });
+    toast('Up Next card hidden');
+  });
   $('#scorebug-toggle')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
   $('#toggle-scorebug')?.addEventListener('click',()=>sync.update({activeOverlayTriggers:{scoreboard:state.activeOverlayTriggers?.scoreboard===false}}));
 
@@ -6808,7 +6857,12 @@ function applyTournamentToView(t){
   }catch{}
   try{ localStorage.setItem(LOWER_THIRD_KEY, JSON.stringify(d.lowerThirds)); }catch{}
   try{ localStorage.setItem(SPONSORS_KEY, JSON.stringify(d.sponsors)); }catch{}
+  try{
+    if(d.lastAppliedStandingsMatchId) localStorage.setItem(LAST_APPLIED_STANDINGS_KEY, String(d.lastAppliedStandingsMatchId));
+    else localStorage.removeItem(LAST_APPLIED_STANDINGS_KEY);
+  }catch{}
 
+  const scoreboardOn = state.activeOverlayTriggers?.scoreboard !== false;
   // Update live state with the snapshot + reset match-in-progress fields so
   // nothing from a previous match leaks into the new tournament's broadcast.
   const patch = {
@@ -6817,7 +6871,7 @@ function applyTournamentToView(t){
     sponsors: d.sponsors,
     activeTheme: d.activeTheme,
     skin: d.skin,
-    ticker: { ...(state.ticker||{}), customText: d.ticker.customText },
+    ticker: { ...(state.ticker||{}), customText: d.ticker.customText, visible: false },
     // Reset match state (full clock reset so nothing leaks between matches)
     scores: { home: 0, away: 0 },
     clockSeconds: 0,
@@ -6829,8 +6883,21 @@ function applyTournamentToView(t){
     stoppageTime: 0,
     period: 'PRE',
     eventLog: [],
-    activeOverlays: { scoreboard: true },
-    activeOverlayTriggers: {},
+    // Explicit null/false keys so deep-merge clears every overlay trigger.
+    activeOverlay: null,
+    activeStudioScene: null,
+    activeOverlayTriggers: {
+      goal: null, card: null, substitution: null, lowerThird: null, var: null,
+      offside: null, liveWipe: null, highlightWipe: null, gridGraphic: null,
+      penalties: null, matchday: null, referee: null, fixtures: null,
+      form: null, standings: null, lineup: false, lineupShowcase: null,
+      stats: false, ...spotlightNullMap(), scoreboard: scoreboardOn,
+    },
+    activeOverlays: {
+      scoreboard: scoreboardOn, lineup: null, stats: false, lowerThird: null, var: null,
+      eventBanner: null, ticker: false, liveWipe: null, highlightWipe: null,
+      gridGraphic: null, penalties: null, offside: null, replay: null, lineupShowcase: null,
+    },
   };
 
   // Push to server and other clients (OBS, Matchday Queue, Team Presets, Standings).
@@ -8000,6 +8067,138 @@ function wrapUpMatch(){
   }
   openMatchReportModal();
 }
+
+/* ---- Pre-Match "Starting Soon" Countdown ---- */
+function startingSoonMinutes(){
+  const raw = Number($('#prematch-countdown-mins')?.value);
+  const mins = Number.isFinite(raw) && raw > 0 ? raw : 5;
+  return Math.max(1, Math.min(120, mins));
+}
+function showStartingSoonSlate(){
+  const mins = startingSoonMinutes();
+  const input = $('#prematch-countdown-mins');
+  if(input) input.value = String(mins);
+  const targetTs = Date.now() + mins * 60000;
+  const competition = bcVal('bc-competition')
+    || state.eventAssets?.competitionName
+    || ({ pl:'PREMIER LEAGUE', laliga:'LALIGA EA SPORTS', ucl:'CHAMPIONS LEAGUE', custom:'LIVE BROADCAST' }[String(state.activeTheme||'pl')])
+    || 'LIVE MATCH';
+  const venue = bcVal('bc-venue') || state.meta?.venue || state.activeOverlayTriggers?.matchInfo?.venue || 'STADIUM';
+  sync.update({
+    activeOverlayTriggers: {
+      ...(state.activeOverlayTriggers || {}),
+      startingSoon: { active: true, targetTs, label: 'KICK-OFF IN', competition, venue },
+    },
+  });
+  toast(`Starting Soon slate live — ${mins} min to kick-off`);
+}
+function hideStartingSoonSlate(){
+  sync.update({ activeOverlayTriggers: { startingSoon: null } });
+  toast('Starting Soon slate hidden');
+}
+
+/* ---- Show Graphics: pre/post show mode + talking points + up next ---- */
+function updateShowMode(patch){
+  const cur = isObj(state.showMode) ? state.showMode : { active: 'off', subtitle: '' };
+  const nextActive = ['off', 'pre', 'post'].includes(patch.active ?? cur.active) ? (patch.active ?? cur.active) : 'off';
+  const nextSubtitle = String(patch.subtitle ?? cur.subtitle ?? '').slice(0, 60);
+  sync.update({ showMode: { active: nextActive, subtitle: nextSubtitle } });
+}
+function showTalkingPointsStrip(){
+  const raw = String($('#show-points-input')?.value || '');
+  const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 3);
+  if(!lines.length){ toast('Add at least one talking point first.'); return; }
+  sync.update({ activeOverlayTriggers: { ...(state.activeOverlayTriggers || {}), showPoints: { active: true, lines, title: 'TALKING POINTS', hold: true } } });
+  toast('Talking Points strip live on OBS');
+}
+function showUpNextTeaser(){
+  loadFixtures();
+  const fx = Array.isArray(fixtures) && fixtures.length ? fixtures[0] : null;
+  if(!fx){ toast('No fixtures queued — add one in Matchday Queue first.'); return; }
+  const home = String(fx.home?.name || 'Home').trim();
+  const away = String(fx.away?.name || 'Away').trim();
+  const kickoff = String(fx.kickoff || '').trim();
+  sync.update({ activeOverlayTriggers: { ...(state.activeOverlayTriggers || {}), upNext: { active: true, kickoff, home, away, label: 'UP NEXT', hold: true } } });
+  const status = $('#show-up-next-status');
+  if(status) status.textContent = `On air: ${home} vs ${away}${kickoff ? ` · ${kickoff}` : ''}`;
+  toast(`Up Next card live: ${home} vs ${away}`);
+}
+
+/* ---- Post-Match Full-Time Wrap auto-sequence ---- */
+const FULL_TIME_WRAP_INTERVAL_MS = 8000;
+let fullTimeWrapActive = false;
+let fullTimeWrapStep = 0;
+let fullTimeWrapTimer = null;
+let fullTimeWrapToken = 0;
+function updateFullTimeWrapUi(){
+  const btn = $('#full-time-wrap-btn');
+  if(btn){
+    btn.textContent = fullTimeWrapActive ? '⏹ Stop Wrap' : '🎬 Start Wrap';
+    btn.classList.toggle('bad', fullTimeWrapActive);
+    btn.classList.toggle('primary', !fullTimeWrapActive);
+  }
+  const st = $('#full-time-wrap-status');
+  if(st) st.textContent = fullTimeWrapActive ? `Full-Time Wrap ${fullTimeWrapStep + 1}/4` : '';
+}
+function cancelFullTimeWrapTimer(){
+  fullTimeWrapToken++;
+  clearTimeout(fullTimeWrapTimer);
+  fullTimeWrapTimer = null;
+  fullTimeWrapActive = false;
+  fullTimeWrapStep = 0;
+  updateFullTimeWrapUi();
+}
+function startFullTimeWrap(){
+  cancelFullTimeWrapTimer();
+  const token = fullTimeWrapToken;
+  fullTimeWrapActive = true;
+  fullTimeWrapStep = 0;
+  updateFullTimeWrapUi();
+  toast('Full-Time Wrap started');
+  runFullTimeWrapStep(0, token);
+}
+function runFullTimeWrapStep(step, token){
+  if(token !== fullTimeWrapToken || !fullTimeWrapActive) return;
+  fullTimeWrapStep = step;
+  updateFullTimeWrapUi();
+  if(step === 0){
+    clearSpotlightTimersFor(SPOTLIGHT_OVERLAY_KEYS);
+    sync.update({
+      activeOverlayTriggers: { stats: true, lowerThird: null, ...spotlightNullMap() },
+      activeOverlays: { stats: true, lowerThird: null },
+    });
+  } else if(step === 1){
+    const an = PC.normalizeAnalytics(state.analytics);
+    showSpotlightTrigger('xgSummary', { minute: minuteNow(), home: an.xgSummary.home, away: an.xgSummary.away }, { autoHide: false, exclusive: SPOTLIGHT_OVERLAY_KEYS });
+  } else if(step === 2){
+    const an = PC.normalizeAnalytics(state.analytics);
+    showSpotlightTrigger('topPerformers', { minute: minuteNow(), mode: an.motm.mode, manualKeys: an.motm.manualKeys }, { autoHide: false, exclusive: SPOTLIGHT_OVERLAY_KEYS });
+  } else if(step === 3){
+    const names = reportTeamNames();
+    const payload = {
+      type: 'lowerThird', overlay: 'lowerThird', variant: 'full-time',
+      tag: 'FULL-TIME', title: 'FULL-TIME', sub: `${names.home} vs ${names.away}`,
+      hold: true, duration: 0,
+    };
+    state.activeOverlayTriggers = { ...(state.activeOverlayTriggers || {}), lowerThird: payload };
+    state.activeOverlays = { ...(state.activeOverlays || {}), lowerThird: payload };
+    sync.trigger(payload);
+    cancelFullTimeWrapTimer();
+    toast('Full-Time Wrap complete');
+    return;
+  }
+  fullTimeWrapTimer = setTimeout(() => runFullTimeWrapStep(step + 1, token), FULL_TIME_WRAP_INTERVAL_MS);
+}
+function stopFullTimeWrap(){
+  const was = fullTimeWrapActive;
+  cancelFullTimeWrapTimer();
+  clearSpotlightTimersFor(SPOTLIGHT_OVERLAY_KEYS);
+  sync.update({
+    activeOverlayTriggers: { stats: false, ...spotlightNullMap(), lowerThird: null },
+    activeOverlays: { stats: false, lowerThird: null },
+  });
+  if(was) toast('Full-Time Wrap stopped');
+}
 function openMatchReportModal(){
   const txt=buildMatchReportTxt();
   const overlay=document.createElement('div');
@@ -8797,9 +8996,9 @@ function wireObsBridge() {
 
 /* Boot: Director Deck only. State, sync, clock loop and skin tokens come from public/shared.js. */
 document.getElementById('app').innerHTML = directorTemplate();
+PC.hydrateForPage();
 wireDirector();
 wireObsBridge();
 wireUpdateNotifications();
-PC.hydrateForPage();
 PC.registerServiceWorker();
 void hydratePresetsFromServer();
